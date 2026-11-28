@@ -4,7 +4,7 @@ import { makeRng, clamp, gauss, poisson, money, monthOf, yearOf, dateStr, MONTHS
 import { TYPES, SITES, INSURERS, STANDARDS } from './catalog.js';
 import { econ0, econMonth, snowSeason, marketValue } from './economy.js';
 import { ENSO, SEASON, PERILS, FDR, drFire, floodDepth, drFlood, drSlip, drHail, inSwath, drWind, lakeRise, ensureMaps, siteHaz } from './hazard.js';
-import { modelRates, techCost, insurerQuote, mutualQuote, chooseCover, underwrite, riskObj, vulOf, EXPENSE_RATIO } from './insurance.js';
+import { modelRates, techCost, insurerQuote, mutualQuote, mutualCapacity, chooseCover, underwrite, riskObj, vulOf, EXPENSE_RATIO } from './insurance.js';
 import * as D from './develop.js';
 
 export const SAVE_VERSION = 3;
@@ -79,8 +79,9 @@ export function quotesFor(S, p) {
 export function renewProp(S, p) {
   if (p.owner !== 'region' || p.status === 'destroyed') return;
   const q = quotesFor(S, p), best = chooseCover(S, p, q, !!p.pol);
-  if (!best) { if (p.pol) { p.lapsed = S.day; if (S.ins[p.pol.ins]) S.ins[p.pol.ins].n--; } p.pol = null; return; }
+  if (!best) { if (p.pol) { p.lapsed = S.day; if (p.pol.ins === 'mutual' && S.mutual) S.mutual.book -= p.pol.prem; if (S.ins[p.pol.ins]) S.ins[p.pol.ins].n--; } p.pol = null; return; }
   const prem = best.k === 'mutual' ? best.q.prem : best.price, sub = best.k === 'mutual' ? best.q.sub : 0;
+  if (S.mutual) S.mutual.book = (S.mutual.book || 0) + (best.k === 'mutual' ? prem : 0) - (p.pol?.ins === 'mutual' ? p.pol.prem : 0); // keeps the capacity check current between monthly recounts
   if (!p.pol || p.pol.ins !== best.k) { if (p.pol && S.ins[p.pol.ins]) S.ins[p.pol.ins].n--; if (S.ins[best.k]) S.ins[best.k].n++; }
   p.pol = { ins: best.k, X: best.k === 'mutual' ? S.mutual.X : 1000, SI: p.V, prem, sub, since: p.pol && p.pol.ins === best.k ? p.pol.since : S.day, excl: {} };
 }
@@ -90,7 +91,7 @@ export function marketStats(S) {
   let homes = 0, under = 0;
   for (const p of S.props) { if (p.status === 'destroyed' || p.status === 'construction' || (p.owner === 'player' && p.status === 'sold')) continue; if (p.kind === 'commercial') continue; homes++;
     if (!p.pol) { n.none++; continue; } n[p.pol.ins]++; if (p.owner === 'region') prem[p.pol.ins] += p.pol.prem; tiv[p.pol.ins] += p.pol.SI; if (p.pol.SI < p.V * 0.9) under++; }
-  S.stats.market = { n, prem, tiv, homes }; S.stats.protectionGap = homes ? n.none / homes : 0; S.stats.underins = homes ? under / homes : 0;
+  S.stats.market = { n, prem, tiv, homes }; mutualBook(S); S.stats.protectionGap = homes ? n.none / homes : 0; S.stats.underins = homes ? under / homes : 0;
   for (const k of Object.keys(INSURERS)) { S.ins[k].n = n[k]; S.ins[k].prem = prem[k]; S.ins[k].tiv = tiv[k]; }
 }
 
@@ -226,14 +227,14 @@ function loansMonth(S) {
 function forcedSale(S, pr, u, L) { const price = u.mv * 0.88 * (1 - u.dmg); ext(S, price, 'sales', 'Forced sale'); const pay = Math.min(L.bal, price); L.bal -= pay; ext(S, -pay, 'loan-repay', 'Forced sale repayment'); u.status = 'sold'; u.owner = 'region'; u.kind = 'home'; u.pol = null; }
 
 // --------------------------------------------- player property insurance ----
-export function bindPlayerCover(S, u, ins, X, SI, prem, excl) { u.pol = { ins, X, SI, prem: Math.round(prem), since: S.day, excl: excl || {}, sub: 0 }; u.renew = S.day % 360; transfer(S, 'dev', ins, prem, ins === 'mutual' ? 'premium' : 'insurance', `Building insurance (${ins === 'mutual' ? 'High Country Mutual' : INSURERS[ins].name})`); if (ins === 'mutual') S.mutual.ytd.prem += prem; }
+export function bindPlayerCover(S, u, ins, X, SI, prem, excl) { u.pol = { ins, X, SI, prem: Math.round(prem), since: S.day, excl: excl || {}, sub: 0 }; u.renew = S.day % 360; transfer(S, 'dev', ins, prem, ins === 'mutual' ? 'premium' : 'insurance', `Building insurance (${ins === 'mutual' ? 'High Country Mutual' : INSURERS[ins].name})`); if (ins === 'mutual') { S.mutual.ytd.prem += prem; S.mutual.book = (S.mutual.book || 0) + prem; } }
 function playerRenewals(S, G, lib) {
   const R = modelRates(S);
   for (const u of S.props) { if (u.owner !== 'player' || !u.pol || (u.renew !== S.day % 360)) continue; if (u.status === 'destroyed') continue;
     const t = techCost(G, lib, R, u, u.pol.X, u.pol.SI, u.pol.excl); u._t = t; let prem = u.pol.ins === 'mutual' ? mutualQuote(S, t, u)?.prem : insurerQuote(S, u.pol.ins, t, u, u.pol.X);
     if (prem == null) { note(S, `${u.pol.ins === 'mutual' ? 'The Mutual' : INSURERS[u.pol.ins].name} will not renew the policy on a ${TYPES[u.type].name.toLowerCase()} at ${S.projects.find(p => p.id === u.projId)?.name}. It's uninsured until we find other cover.`, 'alarm', 'Alex', { prop: u.id }); u.pol = null; continue; }
     if (S.acc.dev.cash < prem) { note(S, 'We could not afford a renewal premium, so a policy lapsed.', 'alarm', 'Rhys'); u.pol = null; continue; }
-    const old = u.pol.prem; transfer(S, 'dev', u.pol.ins, prem, 'insurance', 'Insurance renewal'); u.pol.prem = Math.round(prem);
+    const old = u.pol.prem; transfer(S, 'dev', u.pol.ins, prem, 'insurance', 'Insurance renewal'); u.pol.prem = Math.round(prem); if (u.pol.ins === 'mutual') S.mutual.book = (S.mutual.book || 0) + u.pol.prem - old;
     if (prem > old * 1.25) note(S, `Insurance renewal on one of our properties came in at ${money(prem)}, up ${Math.round((prem / old - 1) * 100)}%.`, 'warn', 'Alex', { prop: u.id });
   }
 }
@@ -351,8 +352,15 @@ export function insuranceCrisis(S) {
 export function foundMutual(S, capital) {
   transfer(S, 'dev', 'mutual', capital, 'capital', 'Founding capital for High Country Mutual');
   S.mutual = { founded: S.day, price: 1.1, k: 0.75, X: 1000, sub: 0, tower: { R: 3e6, layers: [{ lim: 8e6, reinst: 1 }, { lim: 15e6, reinst: 1 }, { lim: 0, reinst: 1 }], bond: { lim: 0, minCls: 3 } },
-    uses: [2, 2, 2], bondPaid: 0, outstanding: 0, ytd: m0(), fy: null, strikes: 0, dead: 0, reinsPaid: 0, q: null, capHist: [], tw0: null, lastSim: null };
+    uses: [2, 2, 2], bondPaid: 0, capLimit: 1.3, book: 0, outstanding: 0, ytd: m0(), fy: null, strikes: 0, dead: 0, reinsPaid: 0, q: null, capHist: [], tw0: null, lastSim: null };
   note(S, 'High Country Mutual is open for business. Policies start as household renewals come up.', 'good', 'Jon');
+}
+// the Mutual's annual premium book (households and Harry's own buildings), and a one-off warning when it is full
+function mutualBook(S) {
+  const m = S.mutual; if (!m || m.dead) return; let b = 0; for (const p of S.props) if (p.pol && p.pol.ins === 'mutual' && p.status !== 'destroyed') b += p.pol.prem; m.book = b;
+  if (!(m.capLimit ?? 1)) return; const full = mutualCapacity(S).room < 2500;
+  if (full && !m.full) note(S, `The Mutual is full. Taking on more homes would push our solvency below ${Math.round((m.capLimit ?? 1.3) * 100)}%, so we're turning new customers away. Existing customers still renew. More capital, cheaper reinsurance or a less risky book would make room.`, 'warn', 'Kristine');
+  m.full = full ? 1 : 0;
 }
 const m0 = () => ({ prem: 0, exp: 0, att: 0, cat: 0, rec: 0, reins: 0, inv: 0, claimsPaid: 0 });
 export const capOf = S => S.mutual ? S.acc.mutual.cash - S.mutual.outstanding : 0;
@@ -380,7 +388,8 @@ function mutualMonth(S, r) {
 }
 export function bindReinsurance(S, cost, stats) {
   const m = S.mutual; post(S, 'mutual', -cost, 'reinsurance', 'Reinsurance programme premium'); post(S, 'external', cost, 'reins', ''); m.ytd.reins += cost; m.reinsPaid = cost; m.uses = m.tower.layers.map(l => 1 + (l.reinst ?? 1)); m.bondPaid = 0; m.rnPending = 0; m.bound = S.day;
-  const ratio = capOf(S) / Math.max(1, stats.scr); m.solv = ratio; if (ratio < 1) { m.strikes++; note(S, `Solvency is ${Math.round(ratio * 100)}% of the requirement. The regulator has written to us. Fix it by next July.`, 'alarm', 'Kristine'); } else m.strikes = 0;
+  const ratio = capOf(S) / Math.max(1, stats.scr); m.solv = ratio;
+  mutualBook(S); if (m.book > 2e5) { m.scrRatio = Math.max(stats.net995 ?? stats.scr, 0.12 * m.book) / m.book; m.reinsRatio = cost / m.book; m.reinsMultAtBind = S.reins.mult; } // capacity estimates if (ratio < 1) { m.strikes++; note(S, `Solvency is ${Math.round(ratio * 100)}% of the requirement. The regulator has written to us. Fix it by next July.`, 'alarm', 'Kristine'); } else m.strikes = 0;
   if (m.strikes >= 2) S.decisions.push({ k: 'mutual-regulator', d: S.day });
 }
 

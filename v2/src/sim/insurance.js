@@ -46,11 +46,42 @@ export function insurerQuote(S, key, t, p, X) {
   const prem = (t.cat * conc * (key === 'summit' ? 1 : 1) + t.att) * I.load * st.mult / (1 - I.exp) * 0.82 + 180;
   return Math.round(prem);
 }
+// ---- Mutual capacity (V2 balance change, 28 Nov 2026) ----
+// Capital is capacity: the Mutual stops accepting NEW homes once taking more would push its expected
+// solvency below its limit (default 130%, like a real insurer's risk appetite). Existing customers always
+// renew. The estimate scales the capital requirement and next July's reinsurance bill with the premium book,
+// using the ratios measured at the last reinsurance binding (or cautious defaults before the first one).
+// capLimit = 0 switches it off, which reproduces V1's rules (the V1 baseline test does this).
+export const MUTUAL_CAP_LIMIT = 1.3;
+export const MUTUAL_SCR_MIN = 1.5e6;            // the regulator's minimum capital requirement (same as the tower panel)
+const DEF_SCR_RATIO = 1.2, DEF_REINS_RATIO = 0.6; // capital requirement and reinsurance cost per $ of premium before the first binding
+const SCR_RATIO_FLOOR = 0.85;                   // the model's 1-in-200 estimate is noisy, so the limit never assumes less than this
+// Projected solvency at the next 1 July renewal for a premium book B. If an average year breaks even, the premium
+// still to be earned before July pays that share of next July's reinsurance bill, so only the rest of the bill is
+// set aside: none just after 1 July, all of it just before (or when cover has lapsed or was never bought).
+function capParts(S) {
+  const m = S.mutual, cap = S.acc.mutual.cash - (m.outstanding || 0), scrR = Math.max(m.scrRatio ?? DEF_SCR_RATIO, SCR_RATIO_FLOOR);
+  const reR = (m.reinsRatio ?? DEF_REINS_RATIO) * (S.reins?.mult ?? 1) / (m.reinsMultAtBind ?? 1);
+  const toJuly = (180 - (S.day % 360) + 360) % 360, f = m.rnPending || !m.bound ? 1 : 1 - toJuly / 360;
+  return { cap, scrR, reR: reR * f };
+}
+export function mutualSolvencyEst(S, B = S.mutual?.book || 0) {
+  if (!S.mutual || S.mutual.dead) return 0; const { cap, scrR, reR } = capParts(S); return (cap - reR * B) / Math.max(MUTUAL_SCR_MIN, scrR * B);
+}
+export function mutualCapacity(S) {
+  const m = S.mutual; if (!m || m.dead) return { lim: 0, max: 0, book: 0, room: 0 };
+  const lim = m.capLimit ?? MUTUAL_CAP_LIMIT; const book = m.book || 0; if (!lim) return { lim: 0, max: Infinity, book, room: Infinity };
+  const { cap, scrR, reR } = capParts(S);
+  // largest book B with (cap - reR * B) / max(SCR_MIN, scrR * B) >= lim
+  const max = Math.max(0, Math.min(cap / (lim * scrR + reR), reR > 0 ? (cap - lim * MUTUAL_SCR_MIN) / reR : cap >= lim * MUTUAL_SCR_MIN ? Infinity : 0));
+  return { lim, max, book, room: max - book };
+}
 // Mutual quote: Harbourline's blend of community rating and risk rating
 export function mutualQuote(S, t, p) {
   const m = S.mutual; if (!m || m.dead) return null;
   const blended = (1 - m.k) * (S.stats.avgRate ?? 0.004) + m.k * t.rate;
   let prem = p.V * blended * m.price / (1 - EXPENSE_RATIO) + 120;
+  if (!(p.pol && p.pol.ins === 'mutual') && (m.capLimit ?? MUTUAL_CAP_LIMIT) && mutualCapacity(S).room < prem) return null; // full: no new homes
   const hi = t.rate > 0.012; const sub = hi ? prem * (m.sub || 0) : 0;
   return { prem: Math.round(prem), sub: Math.round(sub), net: Math.round(prem - sub) };
 }

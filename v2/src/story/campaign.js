@@ -3,6 +3,7 @@
 // always knows what the player has actually done.
 import { money, monthOf } from '../core/util.js';
 import { TYPES } from '../sim/catalog.js';
+import { mutualSolvencyEst } from '../sim/insurance.js';
 
 const own = (S, id) => S.sites[id]?.owned;
 const projOn = (S, id) => S.projects.find(p => p.siteId === id);
@@ -103,7 +104,7 @@ export const CHAPTERS = [
   { n: 13, title: 'The Uninsurable Mountain', cast: ['ralph', 'alex', 'kristine', 'roxanne', 'jon'], unlock: ['subsidy', 'retrofit'], scripted: 'crisis',
     intro: [['ralph', 'concerned', "We're repricing the whole Snowy Mountains book. Our reinsurers have looked at the fire models and they want more."], ['roxanne', 'concerned', "If premiums jump, the people on the bush edge simply won't insure. Then one fire takes their savings and the town's recovery with it."], ['jon', 'neutral', "We've successfully converted a profitable insurance enterprise into a charitable organisation."], ['roxanne', 'amused', 'Without the tax advantages.']],
     steps: [
-      { id: 'gap', obj: 'Get the protection gap below 12% while keeping solvency above 120%', t: "Tools: the Mutual's prices and risk-based dial, a targeted subsidy from the regional fund, and the bushfire retrofit programme in the 'Region' tab. Each one costs someone. Let renewals run so households can respond.", check: S => (S.stats.protectionGap || 1) < 0.12 && S.mutual && (S.mutual.solv || 0) >= 1.2 }],
+      { id: 'gap', obj: 'Get the protection gap below 20% while keeping solvency above 120%', t: "Tools: the Mutual's prices and risk-based dial, more capital, a targeted subsidy from the regional fund, and the bushfire retrofit programme in the 'Region' tab. Each one costs someone. The Mutual can only take on as many homes as its capital supports, so retrofits that make homes cheaper to insure go further than discounts. Let renewals run for about nine months so every household has decided, bind reinsurance on the first of July, and keep the solvency forecast on the Mutual's Overview above 120%.", check: S => gapMet(S) }],
     outro: [['kristine', 'relieved', 'The book is smaller in the places it should be and cheaper in the places that did the work.'], ['roxanne', 'enthusiastic', "And more people on the bush edge are insured. That's a better town."]] },
   { n: 14, title: 'The Great Alpine Expansion', cast: ['harry', 'ollie'], unlock: ['hilltop'],
     intro: [['harry', 'enthusiastic', "Hill Top Panorama. Sixty dwellings, a village centre, worker housing. I've had a render done."], ['ollie', 'concerned', "It's a long way from the water main, Haz."], ['harry', 'confident', "That's why I've got you, mate."]],
@@ -120,6 +121,14 @@ export const CHAPTERS = [
     outro: [['roxanne', 'enthusiastic', "More people on the bush edge are insured, and the houses themselves are tougher. That's a better town."], ['ralph', 'neutral', "Our board noticed. The Snowy Mountains book is back on the approved list. For now."]] },
 ];
 export const FEATURE_CH = {}; CHAPTERS.forEach(c => (c.unlock || []).forEach(u => FEATURE_CH[u] = c.n));
+// Chapter 13's protection-gap target (V2 balance change): 20%, or a little above the gap just before the crisis if
+// the region already had more uninsured homes than that. V1's 12% was below the pre-crisis gap in most games.
+export const gapTarget = S => S.campaign.gapT ?? 0.2;
+// met when the gap is below target, at least nine months of renewals have run since the crisis, reinsurance has been
+// bound since it began, and the projected solvency at the next renewal is at least 120%
+export const gapMet = S => { const m = S.mutual, d0 = S.campaign.flags.crisisDay ?? 0; return !!m && !m.dead && (S.stats.protectionGap ?? 1) < gapTarget(S) && S.day - d0 >= 270 && (m.bound || 0) > d0 && mutualSolvencyEst(S) >= 1.2; };
+export function setGapTarget(S, gapBefore) { S.campaign.gapT = Math.max(0.2, Math.ceil(((gapBefore || 0) + 0.03) * 100) / 100); }
+export function gapStep(S, ch) { const st = ch?.steps?.find(x => x.id === 'gap'); if (st) st.obj = `Get the protection gap below ${Math.round(gapTarget(S) * 100)}% while keeping solvency above 120%`; }
 export const has = (S, f) => S.unlocked.ch >= (FEATURE_CH[f] ?? 1) || S.mode !== 'campaign';
 export const chapter = S => CHAPTERS.find(c => c.n === S.campaign.ch) || CHAPTERS[CHAPTERS.length - 1];
 export function fill(t, S, ui) {

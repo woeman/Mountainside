@@ -1,5 +1,31 @@
 # Test results
 
+## Mountainside 2.2 (High Country Mutual balance), run 28 November 2026
+
+### Simulation (`npm test`)
+17 of 17 pass. The V1 baseline fingerprint (seeds 11, 23 and 2027) still matches V1 exactly. It now runs with the
+Mutual's capacity limit switched off, because the Mutual's numbers differ from V1 on purpose; it never prices
+reinsurance, so the cheaper pricing does not enter it. Three new tests in `tests/mutual_balance.test.mjs`: the
+reinsurer's margin is under 60% of V1's for the same tower, while prices stay above expected losses; a capped
+Mutual holds fewer homes than an uncapped one, stays within its capacity and still renews its customers; and the
+chapter 13 gap target, which can no longer be met on the day the crisis starts.
+
+### Chapter 13, headless (`$8m` founding capital, Kristine's tower bound every 1 July, crisis about 13 months in)
+The goal check is the game's own (`gapMet()`): gap below target, nine months since the crisis, reinsurance bound
+since the crisis, projected solvency at least 120%. "Active play" is ×1.25 prices, 90% risk-based, 2,500 retrofits
+with the regional fund paying 20%, a 40% subsidy and $8m more capital.
+
+| | Before the change | After |
+|---|---|---|
+| Active play | 0 of 4 seeds (3, 7, 9, 11), two strategies each, met even the old 12% goal. Solvency at the first post-crisis binding 33–108%, then near zero: the Mutual absorbed the dropped homes and could not pay for reinsurance | 5 of 6 seeds met it: seeds 3 and 9 about 10 months after the crisis, 11 and 7 after 2.6–2.8 years, and 42 (gap already 24% before the crisis, target 28%) after 10 months. Seed 23, hit by catastrophes, did not |
+| Doing nothing after the crisis (×1.1) | Insolvent by the second July (seed 7) | Not met in any of 6 seeds (gap 26–44%): the chapter needs the tools |
+| Reinsurance as a share of premium, before the crisis | 65–88% (proposal's runs) | 43–76% (3 seeds, 5 years, no crisis) |
+
+Trade-off, as the proposal expected: with the cap, the gap after the crisis is higher (16–30% at the end of the
+active-play runs, against 10–14% when an uncapped Mutual absorbed everyone and went bust). Solvency still drifts
+down in the second and third years after the crisis if prices are left alone, because reinsurance stays dear; the
+player has to keep pricing. Analysis scripts: `mutual-balance-analysis/` next to the proposal in the project files.
+
 ## Mountainside 2.1 (campaign validation and art pack), run 28 November 2026
 
 Headless Chromium with software WebGL (SwiftShader), as before. Screenshots in `screenshots/` (`m01`–`m08`).
@@ -39,8 +65,7 @@ $30m of "earlier profits" to stand in for a company that has grown through Acts 
 
 ### Still not verified, or known
 * Acts I to IV were not replayed end to end in this round; the earlier `v2_campaign.cjs` results stand. The
-  chapter 13 Mutual goal may be unwinnable after the insurance crisis: see
-  `/mnt/project-files/mountainside/proposals/mutual-reinsurance-balance.md` (no simulation change made).
+  chapter 13 Mutual goal was unwinnable after the insurance crisis; fixed in 2.2 (see above).
 * Insurance Titan targets and the Titan landmark were not reached in play.
 * Hill Top houses lose money in small stages until the late 2030s, so the Magnate landmark is costly in an early
   Act V. Paying from our own cash works; this is by design ("a long way from the water main"), but play-test it.

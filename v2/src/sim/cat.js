@@ -57,8 +57,13 @@ export function towerStats(sim, tw, fires) {
     expNet: nets.reduce((a, b) => a + b, 0) / sim.Y, net995: quantile(sorted, 0.995), net99: quantile(sorted, 0.99), netsSorted: sorted };
 }
 // Layer pricing: expected loss x market multiplier x load, plus a minimum rate on line.
-export function priceTower(stats, tw, market) {
-  const m = market.mult, prem = tw.layers.map((l, i) => { if (!l.lim) return 0; const el = stats.expLayer[i]; const minRol = [0.02, 0.011, 0.007, 0.005][i] ?? 0.005; return el * (1.2 + 0.15 * i) * m * (market.loads?.[i] ?? 1) + minRol * l.lim * m; });
+// V2 balance change (28 Nov 2026): the reinsurer's margin is lower than V1's, which left the Mutual paying
+// about 77% of its premium for reinsurance and losing money every average year. V1 used loads of
+// 1.2 + 0.15 x layer and minimum rates on line of [2.0%, 1.1%, 0.7%, 0.5%]; the V1 values are kept in V1_REINS.
+export const REINS = { load: i => 1.1 + 0.1 * i, minRol: [0.012, 0.006, 0.004, 0.003] };
+export const V1_REINS = { load: i => 1.2 + 0.15 * i, minRol: [0.02, 0.011, 0.007, 0.005] };
+export function priceTower(stats, tw, market, P = REINS) {
+  const m = market.mult, prem = tw.layers.map((l, i) => { if (!l.lim) return 0; const el = stats.expLayer[i]; const minRol = P.minRol[i] ?? P.minRol[P.minRol.length - 1]; return el * P.load(i) * m * (market.loads?.[i] ?? 1) + minRol * l.lim * m; });
   const bondPrem = tw.bond && tw.bond.lim ? stats.expBond * 1.6 + 0.018 * tw.bond.lim : 0;
   return { layers: prem, bond: bondPrem, total: prem.reduce((a, b) => a + b, 0) + bondPrem };
 }

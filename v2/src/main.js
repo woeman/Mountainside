@@ -12,7 +12,7 @@ import * as GM from './sim/game.js';
 import { ENSO } from './sim/hazard.js';
 import { World, worldPos } from './render/world.js';
 import { CAST, portraitSVG } from './story/portraits.js';
-import { CHAPTERS, has, chapter, fill } from './story/campaign.js';
+import { CHAPTERS, has, chapter, fill, gapStep, setGapTarget } from './story/campaign.js';
 import { scan, why } from './guide/rhys.js';
 import { GLOSSARY } from './guide/glossary.js';
 import { OVERLAYS, computeOverlay, legendHTML } from './ui/overlays.js';
@@ -315,9 +315,10 @@ function startChapter(n) {
   if (n >= 9) S.campaign.flags.noCat = 0;
   if (n === 6) S.campaign.flags.workerGrant = 1;
   if (n === 9 && !S.campaign.flags.firePlanned) { S.campaign.flags.firePlanned = 1; const m = monthOf(S.day); const ev = GM.scriptFire(S, A.ctx.lib, A.ctx); ev.day = S.day + (m >= 10 || m <= 2 ? 25 : 45); }
-  if ((n === 13 || n === 16) && !S.campaign.flags.crisis) { S.campaign.flags.crisis = 1; GM.insuranceCrisis(S); GM.priceMarket(S, A.ctx.G, A.ctx.lib); GM.marketStats(S); }
+  if ((n === 13 || n === 16) && !S.campaign.flags.crisis) { S.campaign.flags.crisis = 1; S.campaign.flags.crisisDay = S.day; setGapTarget(S, S.stats.protectionGap); GM.insuranceCrisis(S); GM.priceMarket(S, A.ctx.G, A.ctx.lib); GM.marketStats(S); }
   if (n === 16) S.campaign.gap0 = Math.max(S.stats.protectionGap || 0.2, 0.16);
   if (n === 14) landmarkStep(S, ch);
+  if (n === 13) gapStep(S, ch);
   if (n === 7) A.ui.flags.winterStart = S.day;
   A.refreshPins(); refreshHUD(); renderRhys(true); renderTracker(ch, ch.steps[0], true); A.toast(`Chapter ${n > 15 ? '' : n + ': '}${ch.title}`, 'good', ch.cast[0]);
   A.dialogue(ch.intro, () => { renderRhys(true); const st = ch.steps[0]; if (S.guide === 'hand' && st?.where) setTimeout(() => A.showWhere(st.where), 500); });
@@ -516,6 +517,7 @@ function startGame(S, fresh) {
   GM.migrateV2(S); pending.length = 0; if (A.inScene) SC.closeScene(A); catBanner(null);
   $('#menu').classList.add('off'); showChrome(true); A.closeModal(); A.closePanel(); setSpeed(0); refreshHUD(); renderRhys(true);
   if (S.mode === 'campaign' && S.campaign.ch === 14) landmarkStep(S, chapter(S));
+  if (S.mode === 'campaign' && S.campaign.ch === 13) gapStep(S, chapter(S));
   AUDIO.setState({ mood: null, season: seasonOf(S.day).toLowerCase(), building: S.projects.some(p => p.stage === 'construction') ? 1 : 0 });
   A.world.flyTo(262, 420, 9000, 0.8, 0.4, 2.5);
   if (fresh && S.mode === 'campaign') setTimeout(() => SC.ambitionPicker(A, () => beginAct(actOf(S), S.campaign.ch > 1 ? S.campaign.ch : 0), true), 900);

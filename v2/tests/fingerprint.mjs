@@ -8,7 +8,7 @@ export function fingerprint(seed = 11, years = 6) {
   const p = { type: 'house', units: 4, std: 'std', mit: {}, tenure: 'sell', X: 2000, equityShare: 0.4 };
   const est = D.estimate(S, site, a, p);
   const r = Gm.startProject(S, T, site, a, p, est, { cw: { ins: 'sag', prem: Math.round(est.cwIns), X: 2000, excl: {} } }); r.pr.cover = { ins: 'sag', X: 2000, excl: {} };
-  Gm.foundMutual(S, 5e6);
+  Gm.foundMutual(S, 5e6); S.mutual.capLimit = 0; // V1 rules for the Mutual: V2 adds a capacity limit (see docs/CHANGELOG.md)
   run(S, c, 360 * years);
   const R = v => Math.round(v);
   return { est: { margin: +est.margin.toFixed(6), tdc: R(est.tdc), grv: R(est.grv), profit: R(est.profit) },

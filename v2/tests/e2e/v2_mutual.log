@@ -1,0 +1,22 @@
+found ok
+{"ch":11,"step":1,"day":0,"cash":5100000,"scene":null}
+capacity row New customers accepting: room for about $1.57m more premium a year
+slider true jon hint true preview Homes that would choose us 649 (now 343), after turning away 492 we have no room for
+shot mu01_pricing
+apply ok
+to July true {"ch":12,"step":0,"day":150,"cash":5100000,"scene":null}
+model true
+rec ok
+model2 true
+shot mu02_tower
+bind ok
+bound {"n":438,"book":3006434,"solv":2.3,"reinsShare":0.67,"scrRatio":0.95}
+ch13 {"ch":13,"step":0,"day":150,"cash":5100000,"scene":null} target 0.2 objective – ACT IV · 2027 The Protection Gap Chapter 13 · The Uninsurable Mountain Get the protection gap below 20% while keeping solvency above 120% ACT MILESTONES ✓ Homes with no insurance 13% ✓ Mutual solven
+shot mu03_ch13_overview
+to next July true {"gap":0.154,"n":465,"full":1}
+bind2 ok
+after {"solv":1.09,"gap":0.154,"cap":3223503}
+est 13 
+ch13 still open after binding true
+save/load 0.2 – ACT IV · 2027 The Protection Gap Chapter 13 · The Uninsurable Mountain Get the protection gap below 20% while keeping 
+errors 0

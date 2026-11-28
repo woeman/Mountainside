@@ -5,7 +5,7 @@ import { money, moneyFull, pct, fmt, dateStr, monthStr, yearOf, monthOf, MONTHS,
 import * as T from '../geo/terrain.js';
 import { TYPES, STANDARDS, MITIGATION, TENURE, SITES, INSURERS } from '../sim/catalog.js';
 import * as D from '../sim/develop.js';
-import { modelRates, techCost, insurerQuote, mutualQuote, underwrite, OUTCOME_TEXT, chooseCover, wtpOf, EXPENSE_RATIO } from '../sim/insurance.js';
+import { modelRates, techCost, insurerQuote, mutualQuote, mutualCapacity, mutualSolvencyEst, MUTUAL_CAP_LIMIT, underwrite, OUTCOME_TEXT, chooseCover, wtpOf, EXPENSE_RATIO } from '../sim/insurance.js';
 import { siteHaz, objEAL, PERIL_NAME } from '../sim/hazard.js';
 import { siteById, buyLand, startProject, bindPlayerCover, foundMutual, capOf, bindReinsurance, retrofit, RETROFIT_COST, devNetWorth, transfer, post, note, quotesFor, ENTITIES, reconcile } from '../sim/game.js';
 import { riskObjs } from '../sim/context.js';
@@ -250,6 +250,9 @@ export function claimsPanel(A) {
 }
 
 // ---------------------------------------------------------------- mutual ----
+// overview row: is the Mutual still taking new customers?
+function capRow(S) { const c = mutualCapacity(S); if (!c.lim) return ['New customers', 'no limit'];
+  return c.room >= 2500 ? ['New customers', `accepting: room for about ${money(c.room)} more premium a year`] : ['New customers', `full: turning new homes away to keep solvency above ${Math.round(c.lim * 100)}%`, null, 'bad']; }
 export function kristineTower(A) {
   const r = A.ui.mcRes; const S = A.S, m = S.mutual; if (!r) return null;
   const R = Math.max(5e5, Math.round(r.rp[5] / 5e5) * 5e5), top = r.rp[250] * 1.05, l1 = Math.max(1e6, Math.round((r.rp[50] - R) / 5e5) * 5e5), l2 = Math.max(0, Math.round((top - R - l1) / 5e5) * 5e5);
@@ -281,7 +284,7 @@ export function mutualPanel(A) {
   const n = S.stats.market?.n?.mutual || 0, gwp = S.props.reduce((s, p) => s + (p.pol?.ins === 'mutual' ? p.pol.prem : 0), 0), cap = capOf(S);
   if (tab === 'overview') {
     body += kv([['Policies', fmt(n)], ['Premium a year (annualised)', money(gwp)], ['Capital (cash less outstanding claims)', money(cap), null, cap < 0 ? 'bad' : ''], ['Solvency ratio', m.solv != null ? pct(m.solv, 0) : 'run the model', 'solvency', m.solv != null && m.solv < 1 ? 'bad' : ''], ['Outstanding claims', money(m.outstanding)],
-      ['Reinsurance', m.bound ? `bound ${dateStr(m.bound)}` : 'none bought', 'reinsurance'], ['Regulator warnings', m.strikes || 0]]);
+      ['Reinsurance', m.bound ? `bound ${dateStr(m.bound)}` : 'none bought', 'reinsurance'], ['Regulator warnings', m.strikes || 0], ['Solvency forecast for next 1 July', pct(mutualSolvencyEst(S), 0), 'solvency', mutualSolvencyEst(S) < 1.2 ? 'bad' : ''], capRow(S)]);
     body += lineChart([{ label: 'Capital', col: '#2f9a7a', pts: m.capHist.map(([d, c]) => [d, c]) }], { fx: v => yearOf(v) + '' });
     body += `<h3>This financial year</h3>${kv([['Premiums', money(m.ytd.prem)], ['Expenses', money(-m.ytd.exp)], ['Everyday claims', money(-m.ytd.att)], ['Catastrophe claims', money(-m.ytd.cat)], ['Reinsurance recoveries', money(m.ytd.rec)], ['Reinsurance cost', money(-m.ytd.reins)], ['Investment income', money(m.ytd.inv)],
       ['<b>Result</b>', `<b>${money(m.ytd.prem - m.ytd.exp - m.ytd.att - m.ytd.cat + m.ytd.rec - m.ytd.reins + m.ytd.inv)}</b>`, null, 'tot']])}`;
@@ -289,14 +292,17 @@ export function mutualPanel(A) {
     body += `<h3>Capital</h3><button class="btn sm sec" data-act="inject">Inject $1m from Harry's company</button>`;
   }
   if (tab === 'price') {
-    const p = ui.mp || (ui.mp = { price: m.price, k: m.k, X: m.X, sub: m.sub || 0 });
+    const p = ui.mp || (ui.mp = { price: m.price, k: m.k, X: m.X, sub: m.sub || 0, lim: m.capLimit || MUTUAL_CAP_LIMIT });
     body += `<div id="mutPrice"><h3>Price level <span class="who">×${p.price.toFixed(2)} of expected cost</span></h3><input type="range" min="0.8" max="2" step="0.01" value="${p.price}" data-in="mp_price" aria-label="Price level">
     <h3>Risk-based pricing <span class="who">${Math.round(p.k * 100)}% follows each home's own risk</span></h3><input type="range" min="0" max="1" step="0.05" value="${p.k}" data-in="mp_k" aria-label="Risk-based share">
     <div class="sub">0% = everyone pays the same (community rating, like Harbourline's flat pricing). 100% = pure risk pricing.</div>
     <h3>Standard excess</h3><div class="chips">${[500, 1000, 2000, 5000].map(x => `<button class="chip ${p.X === x ? 'on' : ''}" data-act="mpX" data-v="${x}">${money(x)}</button>`).join('')}</div>
+    <h3>Capacity limit <span class="who">stop taking new homes if solvency would fall below ${Math.round(p.lim * 100)}%</span></h3><input type="range" min="1.1" max="2" step="0.05" value="${p.lim}" data-in="mp_lim" aria-label="Capacity limit">
+    <div class="sub">Capital is capacity. Existing customers always renew; new ones are turned away once the Mutual is full.</div>
     ${has(S, 'subsidy') ? `<h3>Subsidy for high-risk homes <span class="who">${Math.round(p.sub * 100)}% paid by the regional fund (${money(S.acc.council.cash)} left)</span></h3><input type="range" min="0" max="0.6" step="0.05" value="${p.sub}" data-in="mp_sub" aria-label="Subsidy">` : ''}</div>`;
     const pv = pricePreview(A, p); ui.pv = pv;
-    body += `<h3>If we set these prices</h3>${kv([['Homes that would choose us', `${fmt(pv.n)} (now ${fmt(n)})`], ['Premium a year', money(pv.prem)], ['Expected claims a year', money(pv.exp)], ['Expected loss ratio', pct(pv.exp / Math.max(1, pv.prem), 0), null, pv.exp / Math.max(1, pv.prem) > 0.75 ? 'bad' : ''], ['Average risk of our customers vs. the region', `${(pv.risk / Math.max(1e-9, pv.regRisk)).toFixed(2)}×`, 'adverse'], ['Uninsured homes in the region', `${fmt(pv.none)} (${pct(pv.none / Math.max(1, pv.homes), 0)})`, 'gap'], pv.subCost ? ['Subsidy cost to the fund', money(pv.subCost) + ' a year'] : null])}`;
+    if (p.price < 1.25) body += say('jon', 'thoughtful', "Remember the reinsurance bill: it takes well over half of every premium dollar. Below about ×1.25 of expected cost, an average year loses money.");
+    body += `<h3>If we set these prices</h3>${kv([['Homes that would choose us', `${fmt(pv.n)} (now ${fmt(n)})${pv.turned ? `, after turning away ${fmt(pv.turned)} we have no room for` : ''}`], ['Premium a year', money(pv.prem)], ['Expected claims a year', money(pv.exp)], ['Expected loss ratio', pct(pv.exp / Math.max(1, pv.prem), 0), null, pv.exp / Math.max(1, pv.prem) > 0.75 ? 'bad' : ''], ['Average risk of our customers vs. the region', `${(pv.risk / Math.max(1e-9, pv.regRisk)).toFixed(2)}×`, 'adverse'], ['Uninsured homes in the region', `${fmt(pv.none)} (${pct(pv.none / Math.max(1, pv.homes), 0)})`, 'gap'], pv.subCost ? ['Subsidy cost to the fund', money(pv.subCost) + ' a year'] : null])}`;
     if (pv.risk / Math.max(1e-9, pv.regRisk) > 1.4) body += say('jon', 'concerned', "We're cheaper than everyone for the riskiest homes and dearer for the safest. Guess which ones are signing up. That's adverse selection.");
     body += `<button class="btn go" data-act="apply">Apply prices</button> <span class="sub">Households respond as their policies come up for renewal.</span>`;
   }
@@ -308,7 +314,7 @@ export function mutualPanel(A) {
     tw.layers.forEach((l, i) => { body += `<h3>Layer ${i + 1} limit <span class="who">${money(l.lim)}</span></h3><input type="range" min="0" max="60000000" step="1000000" value="${l.lim}" data-in="tw_L${i}" aria-label="Layer ${i + 1} limit"><div class="row"><span class="sub">Reinstatements</span>${[0, 1, 2].map(k => `<button class="chip ${l.reinst === k ? 'on' : ''}" data-act="reinst" data-v="${i}:${k}">${k}</button>`).join('')}</div>`; });
     body += `<h3>Catastrophe bond <span class="who">${money(tw.bond.lim)}, pays out on any Extreme-danger fire</span></h3><input type="range" min="0" max="20000000" step="1000000" value="${tw.bond.lim}" data-in="tw_B" aria-label="Cat bond">`;
     body += `<div class="row"><button class="btn sec" data-act="run">${ui.mcBusy ? 'Running 20,000 years…' : 'Run the catastrophe model'}</button><button class="btn sec" data-act="rec" ${r ? '' : 'disabled'}>Kristine's recommendation</button></div>`;
-    if (r && r.towers?.[0]) { const t = r.towers[0], price = t.price.total, scr = Math.max(t.net995, 0.12 * gwp, 1.5e6), sol = (cap - (m.rnPending || !m.bound ? price : 0)) / scr; ui.towerQuote = { price, scr, sol, key: JSON.stringify(tw) };
+    if (r && r.towers?.[0]) { const t = r.towers[0], price = t.price.total, scr = Math.max(t.net995, 0.12 * gwp, 1.5e6), sol = (cap - (m.rnPending || !m.bound ? price : 0)) / scr; ui.towerQuote = { price, scr, net995: t.net995, sol, key: JSON.stringify(tw) };
       body += `<h3>Programme price and effect</h3>${kv([['Reinsurance premium', money(price)], ['Expected recoveries a year', money(t.expRec + t.expBond)], ['Net 1-in-200-year annual loss after the tower', money(t.net995), 'returnPeriod'], ['Capital requirement', money(scr)], ['Solvency after paying for it', pct(sol, 0), 'solvency', sol < 1 ? 'bad' : sol < 1.2 ? '' : 'good'], ...t.exhaustP.map((p, i) => tw.layers[i].lim ? [`Chance layer ${i + 1} is used up in a year`, pct(p, 1)] : null)])}`;
       if (ui.towerQuote.key !== JSON.stringify(tw)) body += `<div class="note">You've changed the tower since the last model run.</div>`; }
     body += `<button class="btn go" data-act="bind" ${r && ui.towerQuote ? '' : 'disabled'}>Bind programme</button> ${m.bound && !m.rnPending ? `<span class="sub">Current programme bound ${dateStr(m.bound)}. Binding again replaces it at full price.</span>` : ''}`;
@@ -327,22 +333,25 @@ export function mutualPanel(A) {
     ui.mcBusy = 1; A.render(); A.mc({ objs, R: modelRates(S), Y: 20000, seed: 1000 + Math.floor(S.day / 30), towers: [m.tower], market: { mult: S.reins.mult, loads: m.loads } }).then(res => { ui.mcBusy = 0; ui.mcRes = res; m.lastSim = { aal: res.aal, rp200: res.rp[200], d: S.day }; A.render(); }).catch(e => { ui.mcBusy = 0; A.toast('Model failed: ' + e, 'alarm'); A.render(); }); };
   return { title: 'High Country Mutual', sub: `${fmt(n)} policies · capital ${money(cap)}`, tabs, tab, body, setTab: t => { ui.mutTab = t; A.render(); },
     acts: { inject: () => { if (S.acc.dev.cash < 1e6) return A.toast("Harry's company doesn't have $1m spare.", 'alarm', 'leila'); transfer(S, 'dev', 'mutual', 1e6, 'capital', 'Capital injection into the Mutual'); A.toast('$1m moved into the Mutual.', 'good', 'kristine'); A.render(); },
-      mpX: v => { ui.mp.X = +v; A.render(); }, apply: () => { Object.assign(m, { price: ui.mp.price, k: ui.mp.k, X: ui.mp.X, sub: ui.mp.sub }); ui.flags.mutualPriced = 1; A.toast('New prices apply at each renewal.', 'good', 'jon'); A.render(); },
+      mpX: v => { ui.mp.X = +v; A.render(); }, apply: () => { Object.assign(m, { price: ui.mp.price, k: ui.mp.k, X: ui.mp.X, sub: ui.mp.sub, capLimit: ui.mp.lim }); ui.flags.mutualPriced = 1; A.toast('New prices apply at each renewal.', 'good', 'jon'); A.render(); },
       run: runMC, rec: () => { const t = kristineTower(A); if (t) { m.tower = t; A.toast("Kristine's suggestion: keep events up to about 1-in-5, buy cover up to about 1-in-250. Run the model again to price it.", 'info', 'kristine'); runMC(); } },
       reinst: v => { const [i, k] = v.split(':').map(Number); m.tower.layers[i].reinst = k; A.render(); },
       bind: () => { const q = ui.towerQuote; if (!q) return; if (q.key !== JSON.stringify(m.tower)) return A.toast('Run the model again: the tower has changed since it was priced.', 'warn', 'kristine'); if (S.acc.mutual.cash < q.price) return A.toast("The Mutual can't afford that programme.", 'alarm', 'kristine');
-        bindReinsurance(S, q.price, { scr: q.scr }); S.decisions = S.decisions.filter(d => d.k !== 'reinsurance'); A.toast(`Reinsurance bound for ${money(q.price)}. Solvency ${pct(m.solv, 0)}.`, m.solv >= 1 ? 'good' : 'alarm', 'kristine'); A.render(); } },
-    inputs: { mp_price: v => { ui.mp.price = +v; A.render(); }, mp_k: v => { ui.mp.k = +v; A.render(); }, mp_sub: v => { ui.mp.sub = +v; A.render(); },
+        bindReinsurance(S, q.price, { scr: q.scr, net995: q.net995 }); S.decisions = S.decisions.filter(d => d.k !== 'reinsurance'); A.toast(`Reinsurance bound for ${money(q.price)}. Solvency ${pct(m.solv, 0)}.`, m.solv >= 1 ? 'good' : 'alarm', 'kristine'); A.render(); } },
+    inputs: { mp_price: v => { ui.mp.price = +v; A.render(); }, mp_lim: v => { ui.mp.lim = +v; A.render(); }, mp_k: v => { ui.mp.k = +v; A.render(); }, mp_sub: v => { ui.mp.sub = +v; A.render(); },
       tw_R: v => { m.tower.R = +v; A.render(); }, tw_L0: v => { m.tower.layers[0].lim = +v; A.render(); }, tw_L1: v => { m.tower.layers[1].lim = +v; A.render(); }, tw_L2: v => { m.tower.layers[2].lim = +v; A.render(); }, tw_B: v => { m.tower.bond.lim = +v; A.render(); } } };
 }
 // what would happen to the Mutual's book under a set of prices (households choose at renewal)
 function pricePreview(A, p) {
-  const S = A.S, m = S.mutual, saved = { price: m.price, k: m.k, X: m.X, sub: m.sub }; Object.assign(m, p);
-  let n = 0, prem = 0, exp = 0, risk = 0, none = 0, homes = 0, regRisk = 0, rv = 0, subCost = 0;
+  const S = A.S, m = S.mutual, saved = { price: m.price, k: m.k, X: m.X, sub: m.sub, capLimit: m.capLimit }; Object.assign(m, { price: p.price, k: p.k, X: p.X, sub: p.sub, capLimit: p.lim });
+  let room = mutualCapacity(S).room; m.capLimit = 0; // households choose freely; new ones then fill the room in turn
+  let n = 0, prem = 0, exp = 0, risk = 0, none = 0, homes = 0, regRisk = 0, rv = 0, subCost = 0, turned = 0;
   for (const h of S.props) { if (h.owner !== 'region' || h.kind !== 'home' || h.status === 'destroyed' || !h._t) continue; homes++; regRisk += h._t.rate; rv += h.V;
-    const q = quotesFor(S, h); const best = chooseCover(S, h, q, !!h.pol); if (!best) { none++; continue; } if (best.k !== 'mutual') continue; n++; prem += best.q.prem; subCost += best.q.sub; exp += h._t.rate * h.V; risk += h._t.rate; }
+    const q = quotesFor(S, h); let best = chooseCover(S, h, q, !!h.pol); if (!best) { none++; continue; }
+    if (best.k === 'mutual' && h.pol?.ins !== 'mutual') { if (best.q.prem <= room) room -= best.q.prem; else { turned++; best = chooseCover(S, h, { ...q, mutual: null }, !!h.pol); if (!best) { none++; continue; } } }
+    if (best.k !== 'mutual') continue; n++; prem += best.q.prem; subCost += best.q.sub; exp += h._t.rate * h.V; risk += h._t.rate; }
   Object.assign(m, saved);
-  return { n, prem, exp, risk: n ? risk / n : 0, regRisk: homes ? regRisk / homes : 0, none, homes, subCost };
+  return { n, prem, exp, risk: n ? risk / n : 0, regRisk: homes ? regRisk / homes : 0, none, homes, subCost, turned };
 }
 
 // ---------------------------------------------------------------- region ----

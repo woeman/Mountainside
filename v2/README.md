@@ -10,8 +10,9 @@ You run Harry's development company and work through a five-act campaign. Choose
 take the advice of a team who often disagree. Get through fires, floods and insurance crises, and leave the company
 and the town better off by 2050.
 
-V2 keeps the V1 economic, development, catastrophe, insurance and reinsurance models unchanged. A test proves the
-results match. On top of that model, V2 adds a campaign structure, victory paths, headquarters and board meetings, a
+V2 keeps the V1 economic, development, catastrophe, insurance and reinsurance models unchanged, with one deliberate
+exception: High Country Mutual's balance (cheaper reinsurance and a capacity limit, so the Mutual can break even and
+chapter 13 can be won; see `docs/CHANGELOG.md`). A test proves everything else still matches V1. On top of that model, V2 adds a campaign structure, victory paths, headquarters and board meetings, a
 newspaper, cinematic catastrophe reports, rebuilt 3D buildings, audio and a new visual identity built on the four
 supplied artworks.
 
@@ -39,7 +40,7 @@ NODE_PATH=<playwright> node tests/e2e/v2_campaign.cjs   # browser play-through
 |---|---|
 | `assets/art/` | The four supplied artworks (WebP), embedded at build time |
 | `src/assets.js` | Asset manifest: every illustrated asset, its role, and slots for future art (see `docs/ASSET_MANIFEST.md`) |
-| `src/sim/` | Simulation: hazards, catastrophe model, insurers, economy, development finance, accounts (unchanged from V1 apart from two neutral hooks) |
+| `src/sim/` | Simulation: hazards, catastrophe model, insurers, economy, development finance, accounts (unchanged from V1 apart from two neutral hooks and the V2.2 Mutual balance) |
 | `src/sim/paths.js` | **V2:** the five ambitions, act milestones, the board stress test. Read-only on the state |
 | `src/sim/board.js` | **V2:** board resolutions (money-conserving), advisers' data-driven views on resolutions and plans |
 | `src/story/campaign.js` | Chapters, now grouped into acts. Includes the new Act IV route, *A Safer Mountain* |

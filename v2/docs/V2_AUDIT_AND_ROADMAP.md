@@ -30,6 +30,10 @@ Both are neutral unless a V2 board decision or act reward turns them on. `tests/
 runs a fixed six-year game for three seeds and compares the full financial and risk output with V1's figures,
 stored in `tests/baseline_v1.json`. The two must match exactly.
 
+**Exception (V2.2, 28 November 2026):** the Mutual's balance was changed on purpose (cheaper reinsurance, a
+capacity limit, a reachable chapter 13 goal). The baseline run switches the capacity limit off and never prices
+reinsurance, so it still proves the rest of the simulation matches V1. See `CHANGELOG.md`.
+
 ## 2. What made V1 feel like a tech demo
 
 | Problem | Cause | V2 answer |

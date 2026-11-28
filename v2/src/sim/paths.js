@@ -87,7 +87,7 @@ export const ACTS = [
   { n: 4, title: 'The Protection Gap', ch: [11, 12, 13, 16], art: 'boardroom', kicker: 'Act IV',
     brief: [['kristine', 'thoughtful', "The big insurers are pulling back. Either somebody local carries this risk, properly capitalised, or a lot of people go without."], ['jon', 'neutral', "There are two ways at this. Start your own Mutual, or make the town safe enough that the market comes back. The board will decide."], ['roxanne', 'thoughtful', "The resilience route asks a different question: what can we reduce before the next loss?"], ['harry', 'thoughtful', "Then let's be honest about what we're choosing, and what we can afford to stand behind."]],
     ms: (x, S) => S.campaign.route === 'retrofit' ? [ge('Homes retrofitted', x.retrofits, 300, N), ge('Homes in the region made safer', x.safer, 0.1, P), ge('Every finished property you hold insured', x.insuredShare, 1, P)]
-      : [le('Homes with no insurance', x.gap, 0.12, P), ge('Mutual solvency', x.solv ?? 0, 1.2, P)],
+      : [le('Homes with no insurance', x.gap, S.campaign.gapT ?? 0.2, P), ge('Mutual solvency', x.solv ?? 0, 1.2, P)],
     reward: { text: 'Regulators and reinsurers trust you: reinsurance 10% cheaper at renewal, and the Insurance Titan ambition is in reach.', apply: S => { S.reins.mult *= 0.9; } } },
   { n: 5, title: 'The Last Frontier', ch: [14], art: 'dusk', kicker: 'Act V',
     brief: [['harry', 'enthusiastic', "Hill Top Panorama. The last big site above the lake. This is the one they'll remember."], ['jon', 'thoughtful', "Or remember us for something else. Pick a landmark that fits what we've become, then prove we'd survive a terrible year."]],

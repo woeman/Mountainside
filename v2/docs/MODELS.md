@@ -33,7 +33,13 @@ at a time; monthly processes run on day 30 of each month.
 * Outputs: average annual loss, OEP and AEP at 2–500 years, TVaR at 99.5%, a convergence check
   (1-in-200 from each half of the sample), per-peril AAL, and for a reinsurance tower the
   expected recoveries, the chance each layer is exhausted and the net 1-in-200 loss.
-* Layer prices: expected layer loss × market multiplier × load + a minimum rate on line.
+* Layer prices: expected layer loss × market multiplier × load + a minimum rate on line. Since V2.2 the load is
+  1.1 + 0.1 × layer and the minimum rates on line are 1.2% / 0.6% / 0.4% / 0.3% (V1: 1.2 + 0.15 × layer and
+  2.0% / 1.1% / 0.7% / 0.5%), because V1's prices left a small mutual paying most of its premium to reinsurers.
+* **Mutual capacity** (V2.2): the Mutual declines new homes once its expected solvency would fall below its limit
+  (130% by default). Projected solvency = (capital − unfunded part of next July's reinsurance bill) ÷ capital
+  requirement, both scaled with the premium book at the ratios measured at the last binding; an average year is
+  assumed to break even.
 * **Solvency ratio** = (cash − outstanding claims) ÷ max(net 1-in-200 annual loss, 12% of
   premium, $1.5m): an abstraction inspired by prudential capital standards, not a replica.
 

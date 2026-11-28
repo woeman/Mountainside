@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.2.0, 28 November 2026: High Country Mutual balance
+
+The only deliberate change to the simulation since V1. It affects High Country Mutual and nothing else:
+development, the other insurers, the player's own property insurance and the catastrophe model are unchanged.
+
+**Why.** Reinsurance took about 77% of the Mutual's premium (65–100% across test runs), so the Mutual lost money in
+an average year whatever the player did, and every extra home made it worse. In the chapter 13 insurance crisis it
+took on about 2,500 homes overnight and went insolvent at every setting tried, so chapter 13 could not be won. Full
+analysis: `mutual-reinsurance-balance.md` in the project's proposals folder.
+
+* **Cheaper reinsurance** (`priceTower()` in `src/sim/cat.js`). The reinsurer's load falls from 1.2 + 0.15 × layer to
+  1.1 + 0.1 × layer, and the minimum rate on line from 2.0% / 1.1% / 0.7% / 0.5% to 1.2% / 0.6% / 0.4% / 0.3% of the
+  layer. The V1 values are kept as `V1_REINS`. Reinsurance now takes about 45–75% of premium before the crisis.
+  At ×1.25 the Mutual roughly breaks even in an average year; at the default ×1.1 it loses a little.
+* **A capacity limit** (`mutualCapacity()` in `src/sim/insurance.js`). The Mutual turns away new homes once taking
+  more would push its projected solvency at the next 1 July renewal below 130%. Existing customers always renew. The
+  projection uses the capital requirement and reinsurance cost per dollar of premium measured at the last binding
+  (cautious defaults before the first one) and assumes an average year breaks even, so the part of next July's
+  reinsurance bill not yet covered by premium still to come is set aside. The player can move the
+  limit between 110% and 200% on the Pricing tab. The Overview tab shows whether the Mutual is accepting new
+  customers, the price preview shows homes turned away, and Kristine warns once when the Mutual is full.
+* **Jon's pricing hint.** Below ×1.25 on the Pricing tab, Jon reminds the player that reinsurance takes well over
+  half of every premium dollar.
+* **Chapter 13 goal.** "Protection gap below 12%" becomes "below 20%", or 3 points above the gap just before the
+  crisis if that was already higher. V1's 12% was below the pre-crisis gap in most games. It now also needs nine
+  months of renewals since the crisis (otherwise it was met on day one, before households had been dropped), a
+  reinsurance binding since the crisis, and a projected solvency of at least 120% (shown on the Mutual's Overview as
+  "Solvency forecast for next 1 July"). The Act IV milestone uses the same gap target.
+* **V1 baseline test.** The Mutual's numbers now differ from V1 on purpose. `tests/fingerprint.mjs` switches the
+  capacity limit off (`capLimit = 0`), which restores V1's rules for that run; the fingerprint never prices
+  reinsurance, so the cheaper pricing does not enter it. Seeds 11, 23 and 2027 still match V1 exactly, which proves
+  nothing outside the Mutual moved. `tests/mutual_balance.test.mjs` checks the deliberate differences.
+
 ## 2.1.0, 28 November 2026: campaign validation and the art pack
 
 ### Fixes found by playing Act V and Legacy
