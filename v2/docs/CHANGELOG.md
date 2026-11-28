@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.2.1, 28 November 2026: steadier water, painted portraits everywhere
+
+No simulation changes (all 17 tests pass, including the V1 baseline fingerprint).
+
+* **Water no longer flashes when the camera moves.** The lake's ripple texture had no mipmaps and used nearest-pixel
+  sampling, so from any distance the tiny ripples aliased into a sparkling pattern that changed with every small
+  camera movement. It now uses mipmaps and anisotropic filtering (the shoreline mask too). The camera's near clip
+  plane also moves out as the camera rises (4 m to 150 m), which gives the depth buffer about 35 times more
+  precision at normal viewing heights, so the lake surface no longer fights with the lakebed 0.6 m below it.
+  Measured with `tests/e2e/water_flicker.cjs`: lake pixels that change when the camera is nudged by 35 cm fell from
+  3.4% / 1.6% / 2.2% to 2.0% / 0.2% / 0.6% in the three widest views.
+* **Painted portraits in every mood.** Characters now always show their painted portrait, at every size and in every
+  place (dialogue, Rhys card, speech bubbles, toasts, board views, icons). This replaces the earlier rule that only
+  the neutral mood was painted. A mood now shows as a thin tinted ring around the portrait (gold for upbeat, blue
+  for thoughtful, amber for worried, red for alarmed) and in the hover title. The procedural faces remain only as a
+  fallback for a character with no painting.
+
 ## 2.2.0, 28 November 2026: High Country Mutual balance
 
 The only deliberate change to the simulation since V1. It affects High Country Mutual and nothing else:
