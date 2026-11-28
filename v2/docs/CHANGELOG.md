@@ -1,0 +1,115 @@
+# Changelog
+
+## 2.0.0 (Mountainside), 28 November 2026
+
+### Campaign and goals
+* Five acts plus Legacy:
+  * I *The First Million*;
+  * II *The Alpine Boom*;
+  * III *The Mountain Burns*;
+  * IV *The Protection Gap*;
+  * V *The Last Frontier*;
+  * Legacy, which runs to 2050.
+* Each act has a painted briefing, milestones with progress bars, a reward and an act summary. An act ends only when
+  its milestones are met.
+* Act I milestones:
+  * finish and sell or let a project;
+  * reach $1m of profit, counting profit made and profit expected on projects under way;
+  * keep loans in good standing and cash above zero.
+* Act rewards change real parameters:
+  * Act I: loan rate −0.25%;
+  * Act II: sales demand +10% for a year;
+  * Act IV: reinsurance −10%.
+* Act IV starts with a board decision. Found the Mutual (chapters 11 to 13), or take the new route, *A Safer
+  Mountain*: fund the regional resilience fund, retrofit 300 homes on the bush edge and keep all your own properties insured through the crisis. (Tested: retrofits lower premiums for the homes they touch but do not by themselves undo an insurer withdrawing, so this route does not promise a smaller protection gap.)
+* Act V's landmark depends on your ambition:
+  * Property Magnate: 30 dwellings at Hill Top;
+  * Insurance Titan: 800 Mutual policies at 150% solvency;
+  * Community Builder: 120 worker beds;
+  * Resilience Architect: 300 retrofits.
+  * Act V also requires passing the board stress test.
+* Five ambitions with published targets:
+  * Property Magnate;
+  * Insurance Titan;
+  * Community Builder;
+  * Resilience Architect;
+  * Mountainside Dynasty (all four at 75% or better).
+* You choose an ambition at the start and can change it in HQ. The sandbox can use one too.
+* A 2050 epilogue judges the record against the chosen ambition.
+* Company failure:
+  * Running short of cash is survivable, with the existing warning.
+  * Six months overdrawn while owing more than you own ends the company, on a failure screen with options.
+
+### Company
+* Headquarters, with six tabs:
+  * Portfolio: projects with cost and profit, holdings and the land bank;
+  * Funding: loans, plus gifts to the regional fund;
+  * Insurance: cover by insurer, and an "insure everything" button;
+  * Risk: the stress test, the catastrophe history and modelled exposure;
+  * Board;
+  * Ambition.
+* Annual review every January: the year's figures against last year, what happened, progress on your ambition, and
+  the advisers' views.
+* One board resolution a year. Each has real, money-conserving effects. The options are:
+  * hold cash;
+  * a marketing campaign;
+  * a dividend, which lowers the loan rate for a year;
+  * a regional resilience fund contribution;
+  * recapitalising the Mutual.
+* Each director takes a position computed from the live numbers.
+* In the planner, Harry, Leila, Liam and Roxanne each take a position on the plan in front of you.
+
+### The world
+* *The Alpine Chronicle*: a monthly fictional paper generated from events, with an archive of 60 editions. It
+  covers:
+  * catastrophes, with damage and uninsured shares;
+  * completions, land deals and planning;
+  * insurer withdrawal, the Mutual and retrofits;
+  * snow seasons, rates, rents and the protection gap.
+* Catastrophes:
+  * a warning banner, with a shortcut to our cover;
+  * the fire spread animation;
+  * a full loss report.
+* The bushfire aftermath painting appears only for fires, captioned as an illustration.
+
+### Look and sound
+* New visual identity:
+  * the brief's palette;
+  * Cormorant Garamond headings with tabular Inter figures;
+  * glass chrome over the map, parchment for documents.
+* New main menu on the dawn painting, with the tagline, a one-sentence goal, Continue, New Campaign, Sandbox,
+  Scenarios, Load game, Settings, How to play and Credits.
+* A persistent objective tracker shows the act, the current step, the milestones and your ambition. It can be
+  collapsed.
+* Rhys's card is now compact, with a *More…* toggle.
+* A season indicator in the top bar.
+* Buildings rebuilt:
+  * eight types with seeded variants (materials, roof forms, decks, carports, awnings, pools, solar);
+  * a driveway, fence, garden and a parked car;
+  * visible mitigation: cleared defensible space, tanks, raised floors, retaining walls, drainage swales and
+    impact-rated roofs;
+  * seven construction stages: surveyed lot, earthworks with an excavator, slab, frame, roof (with a crane on
+    multi-storey jobs), lock-up with wrap and scaffold, then finished;
+  * damaged buildings scaffolded and tarped until repaired;
+  * windows that light up at night.
+  * Each building is merged into one mesh per material.
+* A property catalogue with pictures rendered from the game's own models.
+* Camera presets: whole lake, town, selected site, close-up. Any drag cancels a move.
+* Light presets: planning daylight, living light, dawn, dusk, night.
+* Winter and autumn mist. A darker, properly lit night.
+* Procedural audio:
+  * music that shifts between calm, winter, tension and menu moods, with a fanfare for milestones;
+  * wind, lake water, birds and building-site sounds;
+  * fire crackle;
+  * separate master, music, ambience and effects volumes, and a mute.
+
+### Saves and settings
+* V2 saves use the `msv2-save-` namespace and V2 settings use `msv2-settings`. V1 saves are left untouched and can be
+  opened as a copy.
+* A save file from V1 loads with neutral V2 defaults (`migrateV2`).
+* Reduced motion now also stops the menu pan. Large and extra-large text are unchanged from V1.
+* New keyboard shortcuts: B for headquarters, N for the Chronicle, V for camera views.
+
+### Unchanged on purpose
+* All economic, development, catastrophe, insurance and reinsurance calculations. The baseline test passes for
+  seeds 11, 23 and 2027.

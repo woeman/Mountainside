@@ -1,0 +1,95 @@
+// Insurance: risk objects, technical pricing, competing insurers, underwriting, policy choice.
+// Adapted from Harbourline Mutual's techOf / fillQuote / pick / renewPolicy architecture,
+// extended with sums insured, peril exclusions, mitigation-driven vulnerability and
+// separate replacement cost versus market value.
+import { clamp } from '../core/util.js';
+import { INSURERS, STANDARDS, MITIGATION } from './catalog.js';
+import { siteHaz, objEAL, attritional, rates } from './hazard.js';
+
+export const EXPENSE_RATIO = 0.22;   // mutual's operating expenses as share of premium
+export const CAP_COST = 0.08;        // cost of capital held against tail risk (annual)
+
+// vulnerability vector for a building given construction choices and site mitigation
+export function vulOf(p) {
+  const st = STANDARDS[p.std || 'std'], m = p.mit || {};
+  let fire = st.fireV * (p.old ? 1.12 : 1), flood = 1, slip = 1, hail = 1, wind = p.old ? 1.1 : 1;
+  for (const k of Object.keys(m)) if (m[k]) { const d = MITIGATION[k]; if (d.fire) fire *= d.fire; if (d.flood) flood *= d.flood; if (d.slip) slip *= d.slip; if (d.hail) hail *= d.hail; }
+  const brig = (p.dTown ?? 3000) < 4000 ? 0.6 : (p.dTown ?? 3000) < 12000 ? 0.9 : 1.05;
+  return { fire, flood, slip, hail, wind, brig: brig * (m.access ? 0.92 : 1), floor: m.elevated ? 1.4 : 0.3 };
+}
+export function riskObj(G, p) {
+  if (!p._h) p._h = siteHaz(G, p.gx, p.gy, p.devSlope);
+  return { k: p._h.k, gx: p.gx, gy: p.gy, V: p.V, vul: vulOf(p), h: p._h, X: p.pol ? p.pol.X : 0, lim: p.pol ? p.pol.SI : p.V, excl: p.pol ? p.pol.excl : null };
+}
+// model view of risk: insurers update climate assumptions at their own pace
+export function modelRates(S, view = 'model') {
+  const yrs = view === 'true' ? S.day / 360 : S.modelYear;
+  const cf = 1 + S.climate.trend * yrs; const ensoW = view === 'true' ? { [S.enso]: 1 } : { nino: .25, neutral: .5, nina: .25 };
+  const R = rates(ensoW, { fire: cf * S.climate.fire, rain: (1 + .5 * (cf - 1)) * S.climate.rain, hail: S.climate.hail, wind: S.climate.wind }); R.key = view + ':' + yrs.toFixed(2) + ':' + (view === 'true' ? S.enso : '') + ':' + S.climate.fire + S.climate.rain + S.climate.hail; return R;
+}
+// Technical (expected) cost of one policy: catastrophe EAL above excess + attritional
+export function techCost(G, lib, R, p, X, SI, excl) {
+  const key = `${R.key}|${X}|${SI ?? p.V}|${excl && excl.rain ? 1 : 0}|${p.std}|${JSON.stringify(p.mit || {})}|${p.V}`; if (p._tk === key && p._tc) return p._tc;
+  const o = riskObj(G, p); o.X = X; o.lim = SI ?? p.V;
+  const e = objEAL(lib, R, o.h, o, X, o.lim);
+  if (excl && excl.rain) { e.total -= e.rain; e.rain = 0; }
+  const att = attritional(o, o.h, X);
+  const res = { cat: e.total, att, byPeril: e, rate: (e.total + att) / Math.max(1, p.V), catRate: e.total / Math.max(1, p.V) }; p._tk = key; p._tc = res; return res;
+}
+// Quote from a corporate insurer (null = declined)
+export function insurerQuote(S, key, t, p, X) {
+  const I = INSURERS[key], st = S.ins[key]; if (!st || st.withdrawn) return null;
+  const maxRate = I.maxRate * (st.appetite ?? 1);
+  if (t.catRate > maxRate) return null;
+  if (key === 'meridian' && st.n >= (st.capN ?? 650) && !(p.pol && p.pol.ins === 'meridian')) return null; // a new entrant with limited capacity
+  const conc = p.concF ?? 1; // portfolio concentration loading for big precincts
+  const prem = (t.cat * conc * (key === 'summit' ? 1 : 1) + t.att) * I.load * st.mult / (1 - I.exp) * 0.82 + 180;
+  return Math.round(prem);
+}
+// Mutual quote: Harbourline's blend of community rating and risk rating
+export function mutualQuote(S, t, p) {
+  const m = S.mutual; if (!m || m.dead) return null;
+  const blended = (1 - m.k) * (S.stats.avgRate ?? 0.004) + m.k * t.rate;
+  let prem = p.V * blended * m.price / (1 - EXPENSE_RATIO) + 120;
+  const hi = t.rate > 0.012; const sub = hi ? prem * (m.sub || 0) : 0;
+  return { prem: Math.round(prem), sub: Math.round(sub), net: Math.round(prem - sub) };
+}
+// what a household will pay for home insurance (simulated)
+export function wtpOf(p) { const h = ((p.id * 2654435761) >>> 0) % 997 / 997; return p.V * (p.owner === 'player' ? 0.03 : 0.0055 + 0.012 * h) + 350; }
+
+// Alex's underwriting assessment of a planned or existing development
+export function underwrite(S, G, lib, plan, units) {
+  const R = modelRates(S);
+  const ts = units.map(u => techCost(G, lib, R, u, plan.X ?? 2000, u.V));
+  const V = units.reduce((s, u) => s + u.V, 0), cat = ts.reduce((s, t) => s + t.cat, 0), att = ts.reduce((s, t) => s + t.att, 0);
+  const rate = cat / Math.max(1, V);
+  const by = { fire: 0, rain: 0, hail: 0, wind: 0 }; for (const t of ts) for (const k in by) by[k] += t.byPeril[k];
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+  const cond = [], notes = [];
+  let outcome = 'standard';
+  const fireShare = by.fire / Math.max(1, cat);
+  if (rate > 0.0035) outcome = 'loaded';
+  if (fireShare > .5 && rate > 0.005 && (plan.std || 'std') === 'std' && !plan.mit?.apz) { outcome = 'mitigation'; cond.push({ k: 'std', v: 'bal29', t: 'Build to BAL-29 or better' }); cond.push({ k: 'apz', t: 'or establish defensible space' }); }
+  if (rate > 0.009) { outcome = 'excess'; notes.push('A higher excess of $10,000 applies.'); }
+  if (units.length >= 20 && fireShare > .4 && !plan.mit?.access) { cond.push({ k: 'access', t: 'A second emergency access road for a precinct this size' }); if (outcome === 'standard' || outcome === 'loaded') outcome = 'referral'; }
+  const slipShare = ts.reduce((s, t) => s + 0, 0);
+  const avgSusc = units.reduce((s, u) => s + (riskObj(G, u).h.susc), 0) / Math.max(1, units.length);
+  let exclSlip = false, exclFlood = false;
+  if (avgSusc > 0.25 && !plan.mit?.retaining) { exclSlip = true; notes.push('Landslip is excluded until the retaining and stabilisation works are certified.'); if (outcome === 'standard') outcome = 'restricted'; }
+  if (by.rain / Math.max(1, V) > 0.004 && !plan.mit?.elevated && !plan.mit?.drainage) { exclFlood = true; notes.push('Flood is excluded: the modelled depth is too high without raised floors or better drainage.'); outcome = 'restricted'; }
+  if (rate > INSURERS.sag.maxRate) outcome = 'declined';
+  const sagPrem = outcome === 'declined' ? null : Math.round(units.reduce((s, u, i) => s + (ts[i].cat * (units.length > 12 ? 1.12 : 1) + ts[i].att) * INSURERS.sag.load * S.ins.sag.mult / (1 - INSURERS.sag.exp) * .82 + 180, 0));
+  return { rate, cat, att, V, by, top: top[0], outcome, cond, notes, sagPrem, exclSlip, exclFlood, perUnit: ts };
+}
+export const OUTCOME_TEXT = {
+  standard: 'Standard acceptance', loaded: 'Accepted with a higher premium', mitigation: 'Accepted subject to mitigation', excess: 'Accepted with a higher excess',
+  referral: 'Referred for additional assessment', restricted: 'Restricted cover (exclusions apply)', declined: 'Declined',
+};
+
+// choose an insurer for a property given quotes and willingness to pay (adverse selection lives here)
+export function chooseCover(S, p, quotes, sticky) {
+  const wtp = wtpOf(p); let best = null;
+  for (const [k, q] of Object.entries(quotes)) { if (q == null) continue; const price = typeof q === 'object' ? q.net : q; if (price > wtp) continue;
+    const f = sticky && p.pol && p.pol.ins === k ? 0.92 : 1; if (!best || price * f < best.price) best = { k, price: Math.round(price), q }; }
+  return best;
+}
