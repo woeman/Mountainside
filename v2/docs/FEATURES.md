@@ -51,6 +51,8 @@
 | Real Sentinel-2 satellite imagery on the terrain, with close-up surface detail and steep-slope rock | ✓ | 10 m imagery from March 2024; adds about 1.2 MB |
 | Close-up ground cover (tussocks, shrubs, rocks) coloured from the imagery; boats on the lake; more traffic | ✓ | Only drawn near the camera |
 | Seasons: snow line, greener grass in winter and spring, burnt ground | ✓ | Blended over the imagery |
+| Surrounding real landscape to the horizon, matched haze and sky (V2.3) | ✓ | 90 × 90 km, display only; adds about 1.2 MB |
+| Live title-screen flyover with a dawn-to-dusk light cycle (V2.3) | ✓ | Static painting when *Reduce motion* is on |
 | Traffic, weather particles, day–night cycle | ✓ | |
 | Procedural sound | ◐ | Wind ambience and interface tones only, no music |
 | Choosing your own site anywhere on the map | ◐ | Sandbox and chapter 15; zoning and national park not modelled |

@@ -95,7 +95,9 @@ details.layers{background:#e9e0cf}select{background:#faf6ee;border-color:var(--l
 
 /* ---------- main menu ---------- */
 #menu{padding:0;align-items:stretch;background:#0f1413}
-#menu .mart{position:absolute;inset:0;background-size:cover;background-position:62% 45%;animation:kenburns 60s ease-in-out infinite alternate}
+#menu .mart{position:absolute;inset:0;background-size:cover;background-position:62% 45%;animation:kenburns 60s ease-in-out infinite alternate;transition:opacity 3s ease}
+#menu.live .mart{opacity:0}
+#menu.live{background:transparent}
 @keyframes kenburns{from{transform:scale(1.02)}to{transform:scale(1.08) translate(-1%,-.5%)}}
 #menu .mshade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,16,15,.92) 0%,rgba(12,16,15,.72) 30%,rgba(12,16,15,.15) 58%,rgba(12,16,15,0) 75%),linear-gradient(0deg,rgba(12,16,15,.7),rgba(12,16,15,0) 30%)}
 #menu .mcol{position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 5vw;width:min(560px,100%)}

@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.3.0, 28 November 2026: a landscape worth looking at
+
+No simulation changes (all 17 tests pass, including the V1 baseline fingerprint). Display only.
+
+* **Less patchy land.** The satellite image is now colour graded when it is prepared (`tools/imgrade.py`): the big
+  brightness jumps between dark eucalypt forest and sunburnt March pasture are evened out over a ~400 m neighbourhood
+  while roads, houses and tree texture are kept, the orange of the cured grass is softened and the shadows lifted.
+  The terrain shader no longer multiplies two large, blotchy noise layers over the image (they added patchiness of
+  their own). Instead it adds close-up texture by land cover (clumped canopy in forest, fine grain in grass, granite
+  on steep faces) that fades in near the camera, and soft valley shading from the DEM (gullies and hollows slightly
+  darker, ridges slightly lighter).
+* **No more white edges.** The map is now surrounded by the real landscape: 90 × 90 km of Copernicus elevation and
+  Sentinel-2 colour from the same March 2024 pass (`tools/prep_region.py`, `src/data/region.js`, about 1.2 MB), drawn
+  as rings that start exactly on the map's edge, out to about 35 km (the Main Range and Kosciuszko on the western
+  horizon), then fading into haze. The old dark base box is gone. The distance haze is now blue-grey by day and warm
+  at sunrise and sunset, and the lowest part of the sky melts into exactly the same colour, so the hills fade into the
+  horizon instead of stopping against a white band. Fog distance now grows with camera height.
+* **A living title screen.** The menu opens on the painted dawn and then dissolves into a live flyover of the real
+  landscape: a slow, wide orbit of the lake with the light running from a misty golden morning through midday to dusk
+  with the first lit windows, every three minutes. The menu column keeps its dark backing so it stays readable. Going
+  back to a game restores its camera and light exactly; starting a game glides from the flyover into the start view.
+  With *Reduce motion* on, the painted dawn stays and the camera does not move.
+* New screenshot harness `tests/e2e/terrain_shots.cjs` (title screen at chosen times, six terrain views).
+
 ## 2.2.1, 28 November 2026: steadier water, painted portraits everywhere
 
 No simulation changes (all 17 tests pass, including the V1 baseline fingerprint).

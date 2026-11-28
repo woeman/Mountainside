@@ -102,6 +102,12 @@ development, catastrophe, insurance and reinsurance results match V1 exactly. No
 | Low | 883 ms per frame | 905 ms | 19 / 1,405 |
 | High | 3,491 ms | 3,705 ms | 20 / 1,406 |
 
+V2.3 (surrounding landscape, new terrain shader), measured back to back with the V2.2.1 build on the same machine:
+low 1,426 / 1,422 ms (V2.2.1: 1,608 / 1,641 ms), high 5,034 / 5,275 ms (V2.2.1: 5,352 / 5,446 ms). The surrounding
+landscape adds about 33k triangles on low and 170k on high; frame time did not get worse (differences are within
+the noise of software rendering). Water flicker check (`water_flicker.cjs high`): worst lakebed-through 0.17%, lake
+pixels changed by a 35 cm nudge 2.0% / 0.2% / 0.6% / 0.1% / 0.2%, the same as V2.2.1.
+
 The terrain is most of the cost (1.4m triangles on low, 5.8m on high). 210 buildings add about 3–6% to frame time
 and 100k triangles. Each building is one mesh per material, so a very large town reaches about 1,400 draw calls;
 merging buildings by material across a whole site is the next optimisation if a Mac struggles late in a game.

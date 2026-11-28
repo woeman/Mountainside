@@ -442,8 +442,10 @@ function menu() {
     if (k === 'cont' && sl) loadText(localStorage.getItem(SAVE_NS + sl[0]));
     if (k === 'sandbox') sandboxModal(); if (k === 'load') savesModal(true);
     if (k === 'sc') scenariosModal(); if (k === 'set') settingsModal(); if (k === 'how') howModal(); if (k === 'cred') creditsModal();
-    if (k === 'back') { $('#menu').classList.add('off'); showChrome(true); AUDIO.setState({ mood: null }); } } });
+    if (k === 'back') { $('#menu').classList.add('off'); A.world.setMenuFly(false); showChrome(true); AUDIO.setState({ mood: null }); } } });
   showChrome(false); $('#panel').classList.remove('open'); AUDIO.setState({ mood: 'menu' });
+  // the title screen opens on the painted dawn, then dissolves into a live flyover of the real landscape
+  A.world.setMenuFly(true); if (!SET.reduced) setTimeout(() => $('#menu').classList.add('live'), 1200);
 }
 function showChrome(on) { $('#top').hidden = $('#tools').hidden = $('#rhys').hidden = !on; $('#objt').hidden = !on || !A.S; }
 function sandboxModal() { A.modal('Sandbox', `<p class="sub">Everything is unlocked from the start. Choose an ambition to get targets, or just build.</p><div class="grid2"><button class="card" data-sb="g" style="text-align:left"><b>Guided sandbox</b><br><small>The standard world, with Rhys on hand to help.</small></button><button class="card" data-sb="a" style="text-align:left"><b>Advanced sandbox</b><br><small>Set the seed, starting capital, climate and catastrophe settings yourself.</small></button></div>`, m => $$('[data-sb]', m).forEach(b => b.onclick = () => { A.closeModal(); if (b.dataset.sb === 'g') newGame({ mode: 'sandbox', guide: 'hand' }); else advancedModal(); })); }
@@ -515,7 +517,7 @@ function startGame(S, fresh) {
   GM.stats(S, T); for (const id of [...A.world.siteMarks.keys()]) A.world.removeSiteMark(id);
   A.world.colourTerrain(S.day, S.econ.snowQ?.q); A.world.syncProps(S); A.refreshPins(); A.setOverlay(null);
   GM.migrateV2(S); pending.length = 0; if (A.inScene) SC.closeScene(A); catBanner(null);
-  $('#menu').classList.add('off'); showChrome(true); A.closeModal(); A.closePanel(); setSpeed(0); refreshHUD(); renderRhys(true);
+  $('#menu').classList.add('off'); A.world.setMenuFly(false, true); showChrome(true); A.closeModal(); A.closePanel(); setSpeed(0); refreshHUD(); renderRhys(true);
   if (S.mode === 'campaign' && S.campaign.ch === 14) landmarkStep(S, chapter(S));
   if (S.mode === 'campaign' && S.campaign.ch === 13) gapStep(S, chapter(S));
   AUDIO.setState({ mood: null, season: seasonOf(S.day).toLowerCase(), building: S.projects.some(p => p.stage === 'construction') ? 1 : 0 });
