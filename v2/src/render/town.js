@@ -12,7 +12,7 @@ import * as T from '../geo/terrain.js';
 import { clamp, makeRng } from '../core/util.js';
 import { ArchGeo, lin, shade } from './archgeo.js';
 import { surfaceMaterial, roofMaterial, plainMaterial, SURF, ROOF } from './materials.js';
-import { carGeometries, lightGeometry, CAR_COLOURS } from './cars.js';
+import { CarSet, CAR_COLOURS } from './cars.js';
 import { groundMask, ROAD_W } from './groundmask.js';
 
 const { W, H, CELL } = T;
@@ -150,10 +150,10 @@ export function buildTown(world) {
     tileList.push(entry); }
   world.scene.add(group);
   // ---- instanced: parked cars, rainwater tanks
-  const cg = carGeometries(), carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.55 }), carMeshes = cg.map((g, i) => { const n = cars.filter(cr => kindOf(cr[2]) === i).length; const m = new THREE.InstancedMesh(g, carMat, Math.max(1, n)); m.count = 0; m.castShadow = q === 'high'; m.receiveShadow = true; group.add(m); return m; });
+  const caps = [0, 0, 0, 0]; for (const cr of cars) caps[kindOf(cr[2])]++;
+  const carSet = new CarSet(group, caps, { shadow: q === 'high', near: q === 'low' ? 200 : 320 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-  for (const [[a, bq], yaw, h] of cars) { const kk = kindOf(h), m = carMeshes[kk]; V.set(T.gx2wx(a), wy(T.elevAt(a, bq)) + 0.02, T.gy2wz(bq)); Q.setFromAxisAngle(up, -yaw + Math.PI / 2 * 0); M.compose(V, Q, S); m.setMatrixAt(m.count, M); col.setHex(CAR_COLOURS[(h * 997 | 0) % CAR_COLOURS.length]); m.setColorAt(m.count, col); m.count++; }
-  carMeshes.forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); });
+  for (const [[a, bq], yaw, h] of cars) { V.set(T.gx2wx(a), wy(T.elevAt(a, bq)) + 0.02, T.gy2wz(bq)); Q.setFromAxisAngle(up, -yaw); M.compose(V, Q, S); col.setHex(CAR_COLOURS[(h * 997 | 0) % CAR_COLOURS.length]); carSet.add(kindOf(h), M, col); }
   const tankG = new ArchGeo(); tankG.frame(0, 0, 0, 0, 0); for (const [[a, bq], y0, rr, hh, hex] of tanks) { tankG.frame(T.gx2wx(a), 0, T.gy2wz(bq), 0, 0); const y = wy(T.elevAt(a, bq)) - 0.1; tankG.cyl(0, 0, y, y + hh, rr, lin(hex), [SURF.corrugated, 3, 0.5], 12, true); }
   const tg = tankG.geometry(); if (tg) { const m = new THREE.Mesh(tg, mats[0]); m.castShadow = q !== 'low'; m.receiveShadow = true; group.add(m); }
   // ---- street lights along town streets: every ~40 m, alternating sides, only where there are houses nearby
@@ -176,9 +176,9 @@ export function buildTown(world) {
   headPts.forEach(([x, y, z], i) => { V.set(x, y, z); M.makeTranslation(V.x, V.y, V.z); lamps.setMatrixAt(i, M); const g2x = T.wx2gx(x), g2y = T.wz2gy(z); M.makeTranslation(x, wy(T.elevAt(g2x, g2y)) + 0.35, z); pools.setMatrixAt(i, M); });
   lamps.count = pools.count = headPts.length; lamps.computeBoundingSphere(); pools.computeBoundingSphere(); pools.renderOrder = 3; group.add(lamps); group.add(pools);
   return {
-    group, tiles: tileList, cars: carMeshes, garden, lamps, pools, count: list.length, nCars: cars.length, nLights: headPts.length,
+    group, tiles: tileList, cars: carSet, garden, lamps, pools, count: list.length, nCars: cars.length, nLights: headPts.length,
     update(cam, night, detailR) { for (const e of tileList) { const dd = Math.hypot(e.cx - cam.x, e.cz - cam.z), on = dd < detailR + 700; e.det.forEach(m => m.visible = on); }
-      lampMat.opacity = clamp(night * 1.4, 0, 1); poolMat.opacity = clamp(night * 0.55, 0, 0.55); lamps.visible = pools.visible = night > 0.02; carMeshes.forEach(m => m.visible = Math.hypot(cam.x - world.controls.target.x, cam.z - world.controls.target.z) < 9000 && cam.y - world.controls.target.y < 7000); }
+      lampMat.opacity = clamp(night * 1.4, 0, 1); poolMat.opacity = clamp(night * 0.55, 0, 0.55); lamps.visible = pools.visible = night > 0.02; const show = Math.hypot(cam.x - world.controls.target.x, cam.z - world.controls.target.z) < 9000 && cam.y - world.controls.target.y < 7000; carSet.setVisible(show); if (show) carSet.maybeSync(cam); }
   };
 }
 const kindOf = h => h < 0.5 ? 0 : h < 0.82 ? 1 : h < 0.97 ? 2 : 3;

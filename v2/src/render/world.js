@@ -14,6 +14,8 @@ import { buildForest, tintForest, buildBandForest } from './trees.js';
 import { buildRocks } from './rocks.js';
 import { buildTown } from './town.js';
 import { buildTraffic } from './traffic.js';
+import { buildAnimals } from './animals.js';
+import { hasMeshy, meshyGeometry, meshyTexture } from './meshy.js';
 import { uNight as archNight } from './materials.js';
 
 const { W, H, CELL } = T;
@@ -348,11 +350,20 @@ export class World {
     const bg = mergeGeometries([paint(hull, 0xf4f4f0), paint(cab, 0x2b3a46)]);
     const r = makeRng(77).next, nb = Math.min(9, deep.length);
     this.boats = Array.from({ length: nb }, () => { const [x, y] = deep[(r() * deep.length) | 0]; return { x, y, h: r() * 6.28, v: 0.08 + r() * 0.12, turn: 0 }; });
-    this.boatMesh = new THREE.InstancedMesh(bg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), nb); this.boatMesh.castShadow = true; this.scene.add(this.boatMesh);
+    // Meshy AI models when embedded: aluminium tinnies and sailing dinghies; otherwise the simple hull above.
+    // Both models face -z here, the way the boat heading below expects.
+    const kinds = hasMeshy('boat') && hasMeshy('sailboat') ? [['boat', 0], ['sailboat', 1]] : null;
+    this.boats.forEach((b, i) => { b.kind = kinds && i % 3 === 2 ? 1 : 0; if (b.kind) b.v *= 0.55; });
+    this.boatMeshes = (kinds || [[null, 0]]).map(([name, k]) => { const n = Math.max(1, this.boats.filter(b => b.kind === k).length), m = name
+      ? new THREE.InstancedMesh(meshyGeometry(name, 0), new THREE.MeshStandardMaterial({ map: meshyTexture(name), roughness: 0.45, metalness: name === 'boat' ? 0.5 : 0.05 }), n)
+      : new THREE.InstancedMesh(bg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), n); m.castShadow = true; m.frustumCulled = false; m.count = 0; this.scene.add(m); return m; });
+    this.boats.forEach(b => { b.slot = this.boatMeshes[b.kind].count++; });
     const wake = new THREE.PlaneGeometry(3, 26); wake.rotateX(-Math.PI / 2); wake.translate(0, 0, 15);
     this.wakeMesh = new THREE.InstancedMesh(wake, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }), nb); this.scene.add(this.wakeMesh);
     // traffic on the real road network (traffic.js)
     this.traffic = buildTraffic(this);
+    // kangaroos, cattle and sheep in the paddocks (animals.js)
+    this.animals = buildAnimals(this); if (this.animals) this.stats = { ...(this.stats || {}), animals: this.animals.count, herds: this.animals.herds };
     this.lifeT = 0;
   }
   lifeFrame(dt) {
@@ -377,9 +388,10 @@ export class World {
     // boats and cars
     const ts = Math.min(dt, 0.1) * (this.reduced ? 0.4 : 1), lv = wy(T.LAKE + 0.6);
     if (this.boats) { this.boats.forEach((b, i) => { const nx = b.x + Math.sin(b.h) * b.v * ts * 3, ny = b.y + Math.cos(b.h) * b.v * ts * 3; if (this.deepOk(nx, ny)) { b.x = nx; b.y = ny; b.h += Math.sin(this.t * 0.07 + i) * 0.002; } else b.h += 0.9 + (i % 3) * 0.3;
-        q.setFromAxisAngle(up, b.h + Math.PI); pv.set(T.gx2wx(b.x), lv + Math.sin(this.t * 1.7 + i) * 0.08, T.gy2wz(b.y)); sv.set(1, 1, 1); M.compose(pv, q, sv); this.boatMesh.setMatrixAt(i, M); pv.y = lv + 0.05; M.compose(pv, q, sv); this.wakeMesh.setMatrixAt(i, M); });
-      this.boatMesh.instanceMatrix.needsUpdate = true; this.wakeMesh.instanceMatrix.needsUpdate = true; this.boatMesh.visible = this.wakeMesh.visible = dist < 9000; }
+        q.setFromAxisAngle(up, b.h + Math.PI); pv.set(T.gx2wx(b.x), lv + Math.sin(this.t * 1.7 + i) * 0.08, T.gy2wz(b.y)); sv.set(1, 1, 1); M.compose(pv, q, sv); this.boatMeshes[b.kind].setMatrixAt(b.slot, M); pv.y = lv + 0.05; M.compose(pv, q, sv); this.wakeMesh.setMatrixAt(i, M); });
+      this.boatMeshes.forEach(m => { m.instanceMatrix.needsUpdate = true; m.visible = dist < 9000; }); this.wakeMesh.instanceMatrix.needsUpdate = true; this.wakeMesh.visible = dist < 9000; }
     this.traffic?.update(dt, this.camera.position, this.controls.target, this.night || 0, this.timeScale || 1);
+    this.animals?.update(dt, this.camera.position, this.controls.target, this.timeScale || 1);
   }
   hideTreesNear(gx, gy, rCells) { this.forest?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 6); this.rocks?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 4); }
   buildLabels() {
