@@ -13,6 +13,7 @@ import numpy as np, rasterio
 from rasterio.warp import reproject, Resampling
 from rasterio.transform import from_origin
 from PIL import Image, ImageEnhance
+from imgrade import grade
 
 SCENE = 'S2B_55HFV_20240304_0_L2A'
 URL = f'https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/55/H/FV/2024/3/{SCENE}/TCI.tif'
@@ -37,7 +38,9 @@ img = Image.fromarray(np.moveaxis(out, 0, -1), 'RGB')
 # gentle tone adjustment for display (TCI is dark and hazy); recorded in DATA_SOURCES.md
 img = ImageEnhance.Brightness(img).enhance(1.12)
 img = ImageEnhance.Contrast(img).enhance(1.08)
-buf = io.BytesIO(); img.save(buf, 'JPEG', quality=82, optimize=True, progressive=False)
+# display grade: evens out the forest / pasture patchwork, softens the orange, lifts shadows (tools/imgrade.py)
+img = grade(img, RES)
+buf = io.BytesIO(); img.save(buf, 'JPEG', quality=84, optimize=True, progressive=False)
 b = buf.getvalue(); print('jpeg bytes', len(b), 'size', img.size)
 img.resize((w // 4, h // 4)).save('tools/imagery_preview.jpg', quality=85)
 with open('src/data/imagery.js', 'w') as f:

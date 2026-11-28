@@ -7,6 +7,8 @@ import * as T from '../geo/terrain.js';
 import { clamp, lerp, monthOf, makeRng } from '../core/util.js';
 import { buildingMesh, stageOf, setNight } from './buildings.js';
 import { IMAGERY } from '../data/imagery.js';
+import { REGION } from '../data/region.js';
+import { b64ToBytes } from '../core/util.js';
 
 const { W, H, CELL } = T;
 export const VX = { ex: 1.0 }; // vertical exaggeration (display only)
@@ -22,7 +24,7 @@ export class World {
     r.shadowMap.enabled = this.q !== 'low'; r.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(r.domElement);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(42, el.clientWidth / el.clientHeight, 4, 90000);
+    this.camera = new THREE.PerspectiveCamera(42, el.clientWidth / el.clientHeight, 4, 250000);
     this.camera.position.set(2500, 5200, 9800);
     const c = this.controls = new MapControls(this.camera, r.domElement);
     c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = 1.45; c.minDistance = 60; c.maxDistance = 32000; c.screenSpacePanning = false; c.zoomSpeed = 1.1;
@@ -39,6 +41,11 @@ export class World {
 
   buildSky() {
     const sky = this.sky = new Sky(); sky.scale.setScalar(200000); this.scene.add(sky);
+    // the lowest few degrees of sky melt into the same haze colour as the distance fog, so the far hills
+    // fade into the horizon instead of ending against a white band
+    sky.material.uniforms.uHaze = { value: new THREE.Color(0xb9c8d6) }; sky.material.uniforms.uHazeK = { value: 1 };
+    sky.material.fragmentShader = sky.material.fragmentShader.replace('uniform vec3 up;', 'uniform vec3 up;\nuniform vec3 uHaze; uniform float uHazeK;')
+      .replace('#include <colorspace_fragment>', '#include <colorspace_fragment>\nfloat hz = 1.0 - smoothstep(0.0, 0.32, direction.y); gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, hz * uHazeK);');
     const u = sky.material.uniforms; u.turbidity.value = 4; u.rayleigh.value = 1.4; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
     this.sun = new THREE.Vector3(); this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.fog = new THREE.Fog(0xb9c8d6, 14000, 52000);
@@ -60,6 +67,12 @@ export class World {
     g.computeVertexNormals();
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(w * h * 3), 3));
     g.setAttribute('ovl', new THREE.BufferAttribute(new Float32Array(w * h * 4), 4));
+    // aux.x: soft ambient occlusion (valleys and gullies a little darker, ridges a little lighter, from the DEM's
+    // height relative to its ~630 m neighbourhood and the local upstream area); aux.y: tree-cover share (WorldCover)
+    const aux = new Float32Array(w * h * 2);
+    for (let v = 0; v < w * h; v++) { const i = this.tIdx[v], gully = clamp(Math.log2(T.acc[i] + 1) / 14, 0, 1);
+      aux[v * 2] = clamp(1 + clamp(T.tpi[i] / 45, -1, 1) * 0.16 - gully * 0.1, 0.72, 1.16); aux[v * 2 + 1] = T.water[i] ? 0 : T.lc[i] === 10 ? 0.45 + 0.55 * T.treef[i] / 9 : T.treef[i] / 9 * 0.6; }
+    g.setAttribute('aux', new THREE.BufferAttribute(aux, 2));
     this.tGeo = g;
     // Real Sentinel-2 imagery draped over the terrain; seasonal snow, greening and burn scars blended on top
     const tex = new THREE.TextureLoader().load(IMAGERY.src, t => this.onImagery(t.image)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
@@ -72,23 +85,68 @@ export class World {
     const det = this.detailTex = new THREE.DataTexture(nd, N, N); det.wrapS = det.wrapT = THREE.RepeatWrapping; det.magFilter = THREE.LinearFilter; det.minFilter = THREE.LinearMipmapLinearFilter; det.generateMipmaps = true; det.needsUpdate = true;
     const m = this.tMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, flatShading: false });
     m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; varying vec4 vOvl; varying vec3 vWp; varying vec3 vWn;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; varying vec4 vOvl; varying vec3 vWp; varying vec3 vWn;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; attribute vec2 aux; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vAux = aux; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn;')
         .replace('#include <map_fragment>', `#include <map_fragment>
-          float d1 = texture2D(uDetail, vWp.xz / 41.0).r, d2 = texture2D(uDetail, vWp.xz / 9.0).r, d3 = texture2D(uDetail, vWp.xz / 190.0).r;
+          // Close-up texture by land cover. Low-frequency noise is kept very weak: it used to add blotches on top of the
+          // satellite image's own patchwork. Detail fades in near the camera, where the 10 m image is too soft.
+          float camD = length(vWp - cameraPosition), near = 1.0 - smoothstep(250.0, 3200.0, camD), mid = 1.0 - smoothstep(1500.0, 12000.0, camD);
+          float d2 = texture2D(uDetail, vWp.xz / 9.0).r, d4 = texture2D(uDetail, vWp.xz / 2.7).r, d5 = texture2D(uDetail, vWp.xz / 23.0 + 0.37).r;
+          float tree = vAux.y;
+          // eucalypt canopy: clumped crowns with darker gaps; grass: fine tussock grain
+          float canopy = smoothstep(0.35, 0.75, d5 * 0.6 + d2 * 0.4);
+          vec3 c0 = diffuseColor.rgb;
+          c0 *= mix(1.0 + (d2 - 0.5) * 0.12 * mid + (d4 - 0.5) * 0.16 * near, 0.82 + 0.3 * canopy * (0.6 + 0.4 * mid), tree * mid);
+          // steep faces show granite: grey, slightly lighter, streaked down the slope
           float steep = 1.0 - smoothstep(0.62, 0.86, vWn.y);
-          vec3 rock = vec3(0.30, 0.29, 0.27) * (0.75 + 0.5 * texture2D(uDetail, vec2(vWp.x + vWp.z, vWp.y * 3.0) / 23.0).r);
-          diffuseColor.rgb = mix(diffuseColor.rgb, rock, steep * 0.45);
-          float d4 = texture2D(uDetail, vWp.xz / 2.7).r; float near = 1.0 - smoothstep(300.0, 2500.0, length(vWp - cameraPosition));
-          diffuseColor.rgb *= 0.9 + 0.07 * d1 + (0.06 + 0.1 * near) * d2 + 0.02 * d3 + 0.12 * near * (d4 - 0.5);
+          vec3 rock = vec3(0.34, 0.33, 0.31) * (0.8 + 0.4 * texture2D(uDetail, vec2(vWp.x + vWp.z, vWp.y * 3.0) / 23.0).r);
+          c0 = mix(c0, rock, steep * 0.4);
+          diffuseColor.rgb = c0 * vAux.x;
           diffuseColor.rgb = mix(diffuseColor.rgb, vOvl.rgb * (0.9 + 0.2 * d2), vOvl.a);`); };
     m.customProgramCacheKey = () => 'terrain-imagery';
     const mesh = this.terrain = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = this.q === 'high'; this.scene.add(mesh);
-    // skirt / base so the model reads as a table-top architectural model
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(W * CELL, 200, H * CELL), new THREE.MeshStandardMaterial({ color: 0x2d2a26, roughness: 1 }));
-    skirt.position.y = wy(700) - 100; this.scene.add(skirt);
+    this.buildRegion();
     this.colourTerrain(0, 1);
+  }
+  // The landscape around the game map (display only): real elevation and Sentinel-2 colour for 90 x 90 km,
+  // built as rings that start exactly on the game map's edge and get coarser with distance, then a fogged
+  // apron to the horizon. Without it the map ended in a cliff with empty sky behind it.
+  buildRegion() {
+    const R = REGION, n = R.demW, u16 = new Uint16Array(b64ToBytes(R.elev).buffer), E = new Float32Array(n * n); for (let i = 0; i < n * n; i++) E[i] = u16[i] / 20;
+    const M = T.META, regH = (wx, wz) => { // bilinear sample of the regional DEM at a world position
+      const e = M.E0 + T.wx2gx(wx) * CELL, nn = M.N1 - T.wz2gy(wz) * CELL, x = clamp((e - R.E0) / R.demRes - .5, 0, n - 1.001), y = clamp((R.N1 - nn) / R.demRes - .5, 0, n - 1.001), x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * n + x0;
+      return E[i] * (1 - fx) * (1 - fy) + E[i + 1] * fx * (1 - fy) + E[i + n] * (1 - fx) * fy + E[i + n + 1] * fx * fy; };
+    // ring 0: the terrain mesh's own border vertices, walked clockwise; each ring moves every point outwards along its
+    // side's normal, and round arcs at the corners keep the triangles there small (square corners made long streaks)
+    const tp = this.tGeo.attributes.position, tw = this.tW, th = this.tH, step = this.q === 'low' ? 2 : 1, pts = [];
+    const sides = [[x => x, tw - 1, 0, -1], [y => y * tw + tw - 1, th - 1, 1, 0], [x => (th - 1) * tw + (tw - 1 - x), tw - 1, 0, 1], [y => (th - 1 - y) * tw, th - 1, -1, 0]];
+    const CK = this.q === 'low' ? 8 : 16;
+    sides.forEach(([at, len, nx, nz], si) => { const [, , px, pz] = sides[(si + 3) % 4], a0 = Math.atan2(pz, px); let da = Math.atan2(nz, nx) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      for (let j = 1; j < CK; j++) { const an = a0 + da * j / CK; pts.push([at(0), Math.cos(an), Math.sin(an)]); }
+      for (let k = 0; k < len; k += step) pts.push([at(k), nx, nz]); });
+    const np = pts.length, dists = [0]; let d = 45; while (d < 36000) { dists.push(d); d *= this.q === 'low' ? 1.42 : 1.27; } dists.push(36000, 60000, 110000, 180000);
+    const nr = dists.length, pos = new Float32Array(nr * np * 3), uv = new Float32Array(nr * np * 2), fade = new Float32Array(nr * np);
+    for (let r = 0; r < nr; r++) { const dd = dists[r];
+      for (let k = 0; k < np; k++) { const [v, nx, nz] = pts[k], ex = tp.getX(v), ez = tp.getZ(v), eh = tp.getY(v), x = ex + nx * dd, z = ez + nz * dd;
+        // 'far' fades the land into flat, fogged country from 36 km, and before the regional data runs out
+        const ue = (M.E0 + T.wx2gx(x) * CELL - R.E0) / R.size, ve = (R.N1 - (M.N1 - T.wz2gy(z) * CELL)) / R.size, edge = Math.min(ue, 1 - ue, ve, 1 - ve);
+        const w = clamp(dd / 1500, 0, 1), ws = w * w * (3 - 2 * w), far = Math.max(clamp((dd - 36000) / 60000, 0, 1), 1 - clamp(edge / 0.06, 0, 1));
+        let h = r === 0 ? eh : lerp(eh, wy(regH(x, z)), ws); h = lerp(h, wy(1000), far);
+        const o = r * np + k; pos[o * 3] = x; pos[o * 3 + 1] = h - (r === 0 ? 0 : 0.3); pos[o * 3 + 2] = z; fade[o] = far;
+        const e = M.E0 + T.wx2gx(x) * CELL, nn = M.N1 - T.wz2gy(z) * CELL; uv[o * 2] = (e - R.E0) / R.size; uv[o * 2 + 1] = 1 - (R.N1 - nn) / R.size; } }
+    const ind = []; for (let r = 0; r < nr - 1; r++) for (let k = 0; k < np; k++) { const a = r * np + k, b = r * np + (k + 1) % np, c = a + np, e = b + np; ind.push(a, b, c, b, e, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('fade', new THREE.BufferAttribute(fade, 1)); g.setIndex(ind); g.computeVertexNormals();
+    const tex = new THREE.TextureLoader().load(R.img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy()); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const m = this.regionMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
+    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: this.detailTex };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade; varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; varying float vFade; varying vec3 vWp;').replace('#include <map_fragment>', `#include <map_fragment>
+        float rd = texture2D(uDetail, vWp.xz / 260.0).r, rd2 = texture2D(uDetail, vWp.xz / 41.0).r;
+        diffuseColor.rgb *= 0.94 + 0.08 * rd + 0.06 * rd2;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.14, 0.1), vFade);`); };
+    m.customProgramCacheKey = () => 'region-terrain';
+    const mesh = this.region = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; this.scene.add(mesh);
   }
   onImagery(img) {
     try { const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0); this.imgPx = cx.getImageData(0, 0, cv.width, cv.height).data; this.imgW = cv.width; this.imgH = cv.height; } catch (e) { return; }
@@ -369,6 +427,25 @@ export class World {
     const ground = gx >= 0 && gy >= 0 && gx < W && gy < H ? wy(Math.max(T.elevAt(gx, gy), T.LAKE)) : wy(T.LAKE);
     const n = clamp((p.y - ground) * 0.2, 4, 150); if (Math.abs(n - this.camera.near) > 0.5) { this.camera.near = n; this.camera.updateProjectionMatrix(); } }
   setTimeOfDay(f) { this.tod = f; }
+  // Title-screen flyover: a slow, wide orbit of the lake at a few hundred metres to a few kilometres up, with the
+  // light running from a misty dawn through the day to dusk and the first lit windows. Leaving it puts the camera,
+  // light and mist back exactly as they were.
+  setMenuFly(on, keepCam) {
+    if (this.labelLayer) this.labelLayer.style.visibility = on ? 'hidden' : '';
+    if (on && !this.menuFly) { this.menuSave = { p: this.camera.position.clone(), t: this.controls.target.clone(), tod: this.tod, todAuto: this.todAuto, mist: this.mist || 0, weather: this.weather };
+      this.menuFly = { t: 0 }; this.anim = null; this.pathAnim = null; this.controls.enabled = false; if (this.weather && this.weather !== 'clear') this.setWeather('clear'); }
+    if (!on && this.menuFly) { const m = this.menuSave; this.menuFly = null; this.controls.enabled = true; if (!keepCam) { this.camera.position.copy(m.p); this.controls.target.copy(m.t); } this.tod = m.tod; this.todAuto = m.todAuto; this.mist = m.mist; if (m.weather) this.setWeather(m.weather); this.controls.update(); }
+  }
+  menuFlyFrame(dt) {
+    const a = this.menuFly, still = this.reduced; a.t += still ? 0 : dt; const t = a.t + 24;
+    const c = this.menuCentre || (this.menuCentre = worldPos(262, 400)), th = 2.35 + t * 6.2832 / 520, r = 7600 + 2200 * Math.sin(t * 0.0137), h = 1500 + 1000 * (0.5 + 0.5 * Math.sin(t * 0.0211 + 1.3));
+    this.camera.position.set(c.x + Math.sin(th) * r, c.y + h, c.z + Math.cos(th) * r);
+    this.controls.target.set(c.x + Math.sin(t * 0.017) * 1800 - Math.sin(th) * 1500, c.y, c.z + Math.cos(t * 0.011) * 1800 - Math.cos(th) * 1500);
+    this.camera.lookAt(this.controls.target);
+    // golden morning → midday → dusk with the first lit windows → back, every three minutes; mist in the valleys at either end
+    const k = 0.5 - 0.5 * Math.cos(a.t * 6.2832 / 180 + 0.675); this.tod = still ? 0.2 : 0.05 + 0.91 * k;
+    const edge = Math.min(this.tod, 1.0 - this.tod); this.mist = 0.75 * (1 - clamp((edge - 0.02) / 0.16, 0, 1));
+  }
   frame(dt, S) {
     this.t += dt; const c = this.controls;
     if (this.anim) { const a = this.anim; a.t += dt; const k = clamp(a.t / a.dur, 0, 1), e = k * k * (3 - 2 * k); this.camera.position.lerpVectors(a.p0, a.p1, e); c.target.lerpVectors(a.q0, a.q1, e); if (k >= 1) this.anim = null; }
@@ -377,7 +454,7 @@ export class World {
         const back = p.clone().sub(ahead).setY(0).normalize().multiplyScalar(this.cockpit ? -2 : 140); this.camera.position.copy(p).add(back).add(new THREE.Vector3(0, this.cockpit ? 1 : 45, 0)); c.target.copy(this.cockpit ? ahead.clone().add(new THREE.Vector3(0, -30, 0)) : ahead); }
       else { this.camera.position.copy(p); c.target.copy(ahead.clone().lerp(curve.getPointAt(Math.min(1, e + .12)), .5)); c.target.y -= 400; }
       if (k >= 1) { this.pathAnim = null; this.heliFollow = false; this.heli.visible = this.heliIdle || false; a.done && a.done(); } }
-    if (!this.pathAnim) c.update();
+    if (this.menuFly) this.menuFlyFrame(dt); else if (!this.pathAnim) c.update();
     this.lifeFrame(dt);
     // keyboard camera
     if (this.keys) { const k = this.keys, sp = (this.camSpeed || 1) * dt * this.camera.position.distanceTo(c.target) * 0.9; const fwd = c.target.clone().sub(this.camera.position).setY(0).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
@@ -388,7 +465,7 @@ export class World {
     tg.x = clamp(tg.x, -W * CELL / 2, W * CELL / 2); tg.z = clamp(tg.z, -H * CELL / 2, H * CELL / 2);
     if (this.camera.position.y < wy(T.elevAt(T.wx2gx(this.camera.position.x), T.wz2gy(this.camera.position.z))) + 25) this.camera.position.y = wy(T.elevAt(T.wx2gx(this.camera.position.x), T.wz2gy(this.camera.position.z))) + 25;
     // time of day: auto cycles gently between morning and evening
-    if (this.todAuto && !this.reduced) this.tod = 0.1 + 0.84 * (0.5 - 0.5 * Math.cos(this.t / 300 * 6.2832)); // dawn to dusk and back
+    if (this.todAuto && !this.reduced && !this.menuFly) this.tod = 0.1 + 0.84 * (0.5 - 0.5 * Math.cos(this.t / 300 * 6.2832)); // dawn to dusk and back
     const f = this.tod, elevA = Math.sin(f * Math.PI) * 62 - 2, az = 70 + f * 220; // degrees
     const night = clamp((4 - elevA) / 10, 0, 1); this.night = night;
     this.sun.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevA), THREE.MathUtils.degToRad(az));
@@ -398,8 +475,15 @@ export class World {
     d.color.setHSL(0.09, 0.6, clamp(0.55 + elevA / 120, 0.5, 0.95)); if (smokeK) d.color.setHex(0xffb070);
     const dist = this.camera.position.distanceTo(c.target), sh = clamp(dist * 0.9, 900, 9000); const scam = d.shadow.camera; if (Math.abs(scam.right - sh) > 50) { scam.left = -sh; scam.right = sh; scam.top = sh; scam.bottom = -sh; scam.updateProjectionMatrix(); }
     this.hemi.intensity = 0.14 + 0.86 * (1 - night); this.renderer.toneMappingExposure = 0.5 - night * 0.24;
-    const fogC = new THREE.Color().setHSL(0.58, 0.25, 0.72 - night * 0.55); if (smokeK) fogC.setHex(0x8d7a68); this.scene.fog.color.copy(fogC); const mist = this.mist || 0; this.scene.fog.near = smokeK ? 3000 : 14000 - mist * 9000; this.scene.fog.far = smokeK ? 26000 : 60000 - mist * 30000; if (mist && !smokeK) { fogC.lerp(new THREE.Color(0xc9d2d6), mist * 0.5 * (1 - night)); this.scene.fog.color.copy(fogC); }
-    if (!this.envT || this.t - this.envT > 6) { this.envT = this.t; if (this.envRT) this.envRT.dispose(); const sc = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000); Object.entries(this.sky.material.uniforms).forEach(([k, v]) => s2.material.uniforms[k].value = v.value?.clone ? v.value.clone() : v.value); sc.add(s2); this.envRT = this.pmrem.fromScene(sc); this.scene.environment = this.envRT.texture; }
+    // distance haze: blue-grey by day, warm near sunrise and sunset, deep blue at night; it also tints the lowest sky
+    const low = clamp(1 - Math.abs(elevA - 4) / 16, 0, 1), fogC = this.fogC || (this.fogC = new THREE.Color()), warm = this.warmC || (this.warmC = new THREE.Color());
+    fogC.setHSL(0.585, 0.36, 0.63 - night * 0.5); warm.setHSL(0.075, 0.52, 0.62 - night * 0.36); fogC.lerp(warm, low * 0.8 * (1 - night * 0.6));
+    const mist = this.mist || 0; if (mist && !smokeK) { const mc = (this.mistC || (this.mistC = new THREE.Color())).setHex(0xc9d2d6).lerp(warm, low * 0.7); fogC.lerp(mc, mist * 0.5 * (1 - night)); }
+    if (smokeK) fogC.setHex(0x8d7a68); if (this.weather === 'rain') fogC.lerp(this.rainC || (this.rainC = new THREE.Color(0x8e98a0)), 0.5);
+    this.scene.fog.color.copy(fogC); this.sky.material.uniforms.uHaze.value.copy(fogC).convertLinearToSRGB(); // the sky's uniform is read through a colour-space step the fog skips; this cancels it (measured)
+    const camH = Math.max(0, this.camera.position.y - wy(T.LAKE)), fNear = smokeK ? 3000 : (9000 - mist * 6000) + camH * 0.6, fFar = smokeK ? 26000 : (85000 - mist * 45000) + camH * 1.5;
+    this.scene.fog.near = fNear; this.scene.fog.far = Math.min(fFar, 200000);
+    if (!this.envT || this.t - this.envT > 6) { this.envT = this.t; if (this.envRT) this.envRT.dispose(); const sc = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000); Object.entries(this.sky.material.uniforms).forEach(([k, v]) => { if (s2.material.uniforms[k]) s2.material.uniforms[k].value = v.value?.clone ? v.value.clone() : v.value; }); sc.add(s2); this.envRT = this.pmrem.fromScene(sc); this.scene.environment = this.envRT.texture; }
     this.exWalls.material.emissive.setRGB(night * .55, night * .42, night * .2); setNight(night);
     this.waterNormal.offset.x = this.t * 0.01; this.waterNormal.offset.y = this.t * 0.006;
     // traffic
