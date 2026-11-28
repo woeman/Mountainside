@@ -99,6 +99,14 @@ export class World {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; attribute vec2 aux; attribute float shoreD; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vAux = aux; vShore = shoreD; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          // fine ground relief close to the camera: a bump from two octaves of the detail noise, stronger on open,
+          // steeper ground (rock and tussock) and fading out with distance, so slopes read as rough ground, not a sheet
+          { float camB = length(vWp - cameraPosition), kB = (1.0 - smoothstep(150.0, 2600.0, camB)) * (0.5 + 0.8 * (1.0 - vWn.y) * 3.0);
+            if (kB > 0.01) { vec2 p = vWp.xz; float e = 0.9;
+              float hx = texture2D(uDetail, (p + vec2(e, 0.0)) / 7.0).r - texture2D(uDetail, (p - vec2(e, 0.0)) / 7.0).r + 0.5 * (texture2D(uDetail, (p + vec2(e, 0.0)) / 2.3).r - texture2D(uDetail, (p - vec2(e, 0.0)) / 2.3).r);
+              float hz = texture2D(uDetail, (p + vec2(0.0, e)) / 7.0).r - texture2D(uDetail, (p - vec2(0.0, e)) / 7.0).r + 0.5 * (texture2D(uDetail, (p + vec2(0.0, e)) / 2.3).r - texture2D(uDetail, (p - vec2(0.0, e)) / 2.3).r);
+              vec3 nW = normalize(vWn - vec3(hx, 0.0, hz) * 0.55 * kB); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); } }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           // Close-up texture by land cover. Low-frequency noise is kept very weak: it used to add blotches on top of the
           // satellite image's own patchwork. Detail fades in near the camera, where the 10 m image is too soft.
@@ -118,7 +126,11 @@ export class World {
           vec3 rock = vec3(0.34, 0.33, 0.31) * (0.8 + 0.4 * texture2D(uDetail, vec2(vWp.x + vWp.z, vWp.y * 3.0) / 23.0).r);
           c0 = mix(c0, rock, steep * 0.4);
           diffuseColor.rgb = c0 * vAux.x;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vOvl.rgb * (0.9 + 0.2 * d2), vOvl.a);
+          vec3 oc = vOvl.rgb * (0.9 + 0.2 * d2);
+          // lawns and paddocks are not one flat green: drier yellowed patches, darker damp hollows and mown texture
+          float lawn = step(vOvl.b * 1.25, vOvl.g) * step(vOvl.r * 1.05, vOvl.g);
+          oc *= mix(vec3(1.0), mix(vec3(0.8, 0.88, 0.78), vec3(1.22, 1.08, 0.78), smoothstep(0.3, 0.75, d5)) * (0.9 + 0.2 * d4), lawn * near);
+          diffuseColor.rgb = mix(diffuseColor.rgb, oc, vOvl.a);
           // the lake's draw-down shore: pale granite sand and gravel from the water up to a few metres above it, a
           // darker wet band right at the waterline, pebbly texture close up, and a ragged edge into the grass above
           float hA = vWp.y - uLakeY, sn = texture2D(uDetail, vWp.xz / 31.0 + 0.11).r, sn2 = texture2D(uDetail, vWp.xz / 5.3).r;
@@ -128,7 +140,7 @@ export class World {
           float wet = 1.0 - smoothstep(0.15, 1.1, hA + (d2 - 0.5) * 0.4);
           sand *= 1.0 - 0.42 * wet;
           diffuseColor.rgb = mix(diffuseColor.rgb, sand * vAux.x, shoreBand * 0.92);
-          if (vShore < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.08) * (0.8 + 0.3 * sn2), 0.75);   // lake bed seen through the shallows`); };
+          float bed = smoothstep(-0.2, -1.6, hA) * smoothstep(5.0, -25.0, vShore); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.08) * (0.8 + 0.3 * sn2), 0.75 * bed);   // lake bed seen through the shallows`); };
     m.customProgramCacheKey = () => 'terrain-imagery-v3';
     const mesh = this.terrain = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = this.q === 'high'; this.scene.add(mesh);
     this.buildRegion();
@@ -224,8 +236,12 @@ export class World {
     const dry = [.85, .85, .7, .5, .3, .18, .12, .12, .18, .3, .55, .75][m];   // summer curing of grass
     const winter = [0, 0, 0, 0, .1, .55, .95, 1, .7, .25, 0, 0][m];
     const snowLine = 1700 - winter * 420 * (snowQ ?? 1) - (snowQ > 1.1 ? 80 : 0);
-    const C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, garden = C(0x66743f);
+    const C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, garden = C(0x687046);
     const forest = C(0x3a5130), forest2 = C(0x4c5f37), shrub = C(0x6f7448), grassG = C(0x8da05a), grassD = C(0xb3a273), crop = C(0xb4a873), built = C(0x9d968a), bare = C(0x8a8478), wet = C(0x5f7a5e), alp = C(0x8c9466), snow = C(0xf4f6f8), shore = C(0xb9ad8e), burnt = C(0x2b2622);
+    // gardens reach a couple of cells past each house's centre cell; without this the bright roofs and concrete of the
+    // satellite image showed as a pale halo around every street
+    if (!this.nearB) { const nb = this.nearB = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!T.bcount[y * W + x]) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const d = Math.max(Math.abs(dx), Math.abs(dy)), k = yy * W + xx; nb[k] = Math.max(nb[k], 3 - d); } } }
     for (let v = 0; v < idx.length; v++) { const i = idx[v], l = T.lc[i], e = T.elev[i], s = T.slope[i];
       let c;
       if (T.water[i]) c = C(0x5b6b5e);
@@ -242,7 +258,7 @@ export class World {
       // blend over the satellite image: snow, burn scars, and greener grass outside late summer (the image is from March)
       let oa = 0, oc = grassG; if ((l === 30 || l === 40) && green > 0) { oa = green * 0.32; oc = grassG; }
       if (T.water[i]) { oa = .85; oc = shore; }
-      if (T.bcount[i] || l === 50) { oa = Math.max(oa, T.bcount[i] ? .8 : .5); oc = garden; }
+      if (T.bcount[i] || l === 50 || this.nearB[i]) { oa = Math.max(oa, T.bcount[i] ? .85 : this.nearB[i] === 2 ? .75 : this.nearB[i] === 1 ? .55 : .5); oc = garden; }
       if (e > snowLine) { const t = clamp(clamp((e - snowLine) / 140, 0, 1) * (s > 35 ? .4 : 1) * (0.75 + n), 0, 1); if (t > oa) { oa = t * .95; oc = snow; } }
       if (scorched && scorched[i]) { const t = scorched[i] / 255 * .85; if (t > oa) { oa = t; oc = burnt; } }
       ov[v * 4] = oc[0]; ov[v * 4 + 1] = oc[1]; ov[v * 4 + 2] = oc[2]; ov[v * 4 + 3] = oa;

@@ -62,9 +62,9 @@ export function treeGeometries(seed = 3) {
     crown.push(clump(0.085 + r() * 0.06, x, Math.min(0.93, y), z, k * 1.7 + seed, 1, 0.72)); }
   crown.push(clump(0.11, 0.01, 0.9, 0, 9.1, 1, 0.7));
   const nearG = merge([finish(merge(near), 0, bark), finish(merge(crown), 1, crownShade(cc, 0.26, 0.2), cc, 0.6)]);
-  // mid: trunk prism and four crown clumps
+  // mid: trunk prism and four crown clumps (kept cheap: tens of thousands are drawn, twice with shadows)
   const mid = [limb(0.022, 0.012, 0, 0, 0, 0, 0.6, 0, 4)], crownM = [];
-  for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + r() * 0.9, d = 0.08 + r() * 0.08; crownM.push(clump(0.1 + r() * 0.07, Math.cos(a) * d, 0.66 + r() * 0.2, Math.sin(a) * d, k + 2, 0, 0.75)); }
+  for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + r() * 0.9, d = 0.09 + r() * 0.07; crownM.push(clump(0.12 + r() * 0.06, Math.cos(a) * d, 0.66 + r() * 0.2, Math.sin(a) * d, k + 2, 0, 0.75)); }
   crownM.push(clump(0.13, 0, 0.86, 0, 7, 0, 0.75));
   const dim = f => (x, y, z) => f(x, y, z).map(v => v * 0.78);
   const midG = merge([finish(merge(mid), 0, bark), finish(merge(crownM), 1, dim(crownShade(cc, 0.25, 0.2)), cc, 0.7)]);
@@ -93,7 +93,7 @@ const COLOUR = `vColor.rgb *= mix(vec3(1.0), iC, tp.x);`;
 const MESHY_MORPH = `float sp = floor(iQ.w + 0.001), vr = fract(iQ.w); p.xz *= (sp > 0.5 ? 1.25 : 0.95) + 0.35 * vr; if (sp > 0.5) p.x += p.y * 0.12 * (vr - 0.5);`;
 function treeScatter(world, caps = [14000, 90000]) {
   const q = world.q;
-  const D = { low: [250, 2000, 5500, 7500], mid: [350, 2800, 7500, 10000], medium: [350, 2800, 7500, 10000], high: [450, 3600, 9500, 12500] }[q] || [350, 2800, 7500, 10000];
+  const D = { low: [250, 1700, 5500, 7500], mid: [350, 2300, 7500, 10000], medium: [350, 2300, 7500, 10000], high: [450, 2800, 9500, 12500] }[q] || [350, 2300, 7500, 10000];
   const G = TG || (TG = treeGeometries()), [gNear, gMid, gFar] = G, k = q === 'low' ? 0.3 : q === 'high' ? 1 : 0.6;
   const R = hasMeshy('mountaingum') && hasMeshy('snowgum') ? { low: 0, mid: 150, medium: 150, high: 210 }[q] ?? 150 : 0;
   const leafMat = { map: leafTexture(), alphaTest: 0.42, side: THREE.DoubleSide };
