@@ -39,6 +39,7 @@ export function buildTraffic(world) {
   return {
     count: veh.length,
     // grid position of vehicle i on a town street or highway (for camera tours and screenshots)
+    carWorld(i) { const town = veh.filter(v => v.rd.k >= 3 && v.rd.k <= 4); const v = town[i % Math.max(1, town.length)]; if (!v) return null; at(v.rd, v.s, a0); at(v.rd, v.s + 8 * v.dir, a1); return [a0[0], wy(T.elevAt(T.wx2gx(a0[0]), T.wz2gy(a0[1]))), a0[1], a1[0] - a0[0], a1[1] - a0[1]]; },
     carAt(i) { const town = veh.filter(v => v.rd.k <= 4); const v = town[i % Math.max(1, town.length)] || veh[0]; if (!v) return null; at(v.rd, v.s, a0); return [T.wx2gx(a0[0]), T.wz2gy(a0[1])]; },
     update(dt, cam, target, night, timeScale = 1) {
       const far = Math.hypot(cam.x - target.x, cam.z - target.z) > 12000 || cam.y - target.y > 9000; set.setVisible(!far); lights.forEach(l => l.visible = !far && night > 0.05); if (far) return;

@@ -35,7 +35,7 @@ export class World {
     this.camera = new THREE.PerspectiveCamera(42, el.clientWidth / el.clientHeight, 4, 250000);
     this.camera.position.set(2500, 5200, 9800);
     const c = this.controls = new MapControls(this.camera, r.domElement);
-    c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = 1.45; c.minDistance = 60; c.maxDistance = 32000; c.screenSpacePanning = false; c.zoomSpeed = 1.1;
+    c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = 1.45; c.minDistance = 35; c.maxDistance = 32000; c.screenSpacePanning = false; c.zoomSpeed = 1.1;
     c.target.set(1200, 30, 900);
     this.buildSky(); this.buildLights(); this.buildTerrain(); this.buildWater(); this.buildRoads(); this.buildExisting(); this.buildTrees(); this.buildLabels(); this.buildDynamic(); this.buildLife();
     this.overlay = null;
@@ -538,7 +538,7 @@ export class World {
     // keep target on the ground
     const tg = c.target, gx = T.wx2gx(tg.x), gy = T.wz2gy(tg.z); if (gx > 0 && gy > 0 && gx < W && gy < H) tg.y += (wy(T.elevAt(gx, gy)) - tg.y) * 0.1;
     tg.x = clamp(tg.x, -W * CELL / 2, W * CELL / 2); tg.z = clamp(tg.z, -H * CELL / 2, H * CELL / 2);
-    if (this.camera.position.y < wy(T.elevAt(T.wx2gx(this.camera.position.x), T.wz2gy(this.camera.position.z))) + 25) this.camera.position.y = wy(T.elevAt(T.wx2gx(this.camera.position.x), T.wz2gy(this.camera.position.z))) + 25;
+    if (this.camera.position.y < wy(T.elevAt(T.wx2gx(this.camera.position.x), T.wz2gy(this.camera.position.z))) + 14) this.camera.position.y = wy(T.elevAt(T.wx2gx(this.camera.position.x), T.wz2gy(this.camera.position.z))) + 14;
     // time of day: auto cycles gently between morning and evening
     if (this.todAuto && !this.reduced && !this.menuFly) this.tod = 0.1 + 0.84 * (0.5 - 0.5 * Math.cos(this.t / 300 * 6.2832)); // dawn to dusk and back
     const f = this.tod, elevA = Math.sin(f * Math.PI) * 62 - 2, az = 70 + f * 220; // degrees

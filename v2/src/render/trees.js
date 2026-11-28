@@ -90,7 +90,8 @@ const COLOUR = `vColor.rgb *= mix(vec3(1.0), iC, tp.x);`;
 // Meshy AI trees for the trees nearest the camera: a mountain gum for the tall eucalypts and a snow gum for the
 // crooked high-country trees, with real twisted trunks and limbs. They keep the scatter's per-tree colour,
 // leaf cut-out texture and wind sway, and hand over to the procedural near model at MESHY_R metres.
-const MESHY_MORPH = `float sp = floor(iQ.w + 0.001), vr = fract(iQ.w); p.xz *= (sp > 0.5 ? 1.25 : 0.95) + 0.35 * vr; if (sp > 0.5) p.x += p.y * 0.12 * (vr - 0.5);`;
+const MESHY_MORPH = `float sp = floor(iQ.w + 0.001), vr = fract(iQ.w); p.xz *= (sp > 0.5 ? 1.25 : 0.95) + 0.35 * vr; if (sp > 0.5) p.x += p.y * 0.12 * (vr - 0.5);
+  if (tp.x < 0.5 && sp < 0.5) p.xz *= mix(0.6, 1.0, smoothstep(0.3, 0.55, p.y)); // slimmer lower trunk on the tall gums`;
 function treeScatter(world, caps = [14000, 90000]) {
   const q = world.q;
   const D = { low: [250, 1700, 5500, 7500], mid: [350, 2300, 7500, 10000], medium: [350, 2300, 7500, 10000], high: [450, 2800, 9500, 12500] }[q] || [350, 2300, 7500, 10000];
@@ -98,7 +99,7 @@ function treeScatter(world, caps = [14000, 90000]) {
   const R = hasMeshy('mountaingum') && hasMeshy('snowgum') ? { low: 0, mid: 150, medium: 150, high: 210 }[q] ?? 150 : 0;
   const leafMat = { map: leafTexture(), alphaTest: 0.42, side: THREE.DoubleSide };
   const meshyLevels = R ? [['mountaingum', 0], ['snowgum', 1]].map(([name, sp]) => ({ geo: meshyScatterGeometry(name, 0), near: 0, far: R, shadow: true, dynamic: Math.round(caps[0] * k * 0.35), pad: 30, only: [sp],
-    material: leafMat, glsl: { morph: MESHY_MORPH } })) : [];
+    material: { ...leafMat, alphaTest: 0.2 }, glsl: { morph: MESHY_MORPH } })) // a lighter cut-out: the Meshy crowns are already broken into clumps : [];
   return new Scatter(world.scene, { key: 'tree', chunk: 960, jitter: 150, wind: !world.reduced, morph: MORPH, colour: COLOUR,
     material: { roughness: 0.88, metalness: 0 }, thin: [D[1] * 0.8, D[2], D[3], 0.42],
     levels: [...meshyLevels, { geo: gNear, near: 0, far: D[0], shadow: q !== 'low', dynamic: Math.round(caps[0] * k), pad: 50, material: leafMat,
