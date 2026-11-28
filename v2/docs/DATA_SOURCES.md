@@ -11,6 +11,7 @@ about hazards, insurance, prices and people is simulated. This page separates th
 | Land cover, tree cover | **ESA WorldCover 10 m 2021 v200**, tile `S39E147` | Public AWS bucket `esa-worldcover` | © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium. CC BY 4.0. |
 | Satellite image draped on the terrain | **Copernicus Sentinel-2 L2A**, scene `S2B_55HFV_20240304_0_L2A` (4 March 2024, 0.01% cloud), true-colour (TCI) product | Public AWS Open Data bucket `sentinel-cogs` (Element 84), fetched by `tools/prep_imagery.py` | Contains modified Copernicus Sentinel data 2024. Free and open under the Copernicus data licence. Resampled to 10 m on the game grid; brightness +12% and contrast +8% for display, then a display colour grade (`tools/imgrade.py`, V2.3): large-scale brightness differences between forest and pasture are pulled 45% towards the area average over a ~400 m neighbourhood, saturation −18%, a slight olive tint and lifted shadows. Appearance only. |
 | Surrounding landscape (display only, V2.3) | **Copernicus DEM GLO-30** tiles S37/S36 × E148/E149, averaged to 180 m; **Sentinel-2 L2A** TCI tiles `S2B_55HFV_20240304_0_L2A` and `S2B_55HFA_20240304_0_L2A` (same pass as the game image), averaged to 60 m, same colour grade | Same public AWS buckets, fetched by `tools/prep_region.py` | Same attributions as above. A 90 × 90 km square centred on the game map, including the Main Range and Mt Kosciuszko. It is drawn around the map out to about 35 km and then fades into haze. The simulation never reads it. |
+| Near band around the map (display only, V2.4) | **Copernicus DEM GLO-30** tile S37 E148 averaged to 90 m; **Sentinel-2 L2A** TCI tiles `S2B_55HFV_20240304_0_L2A` and `S2B_55HFA_20240304_0_L2A` averaged to 20 m and graded like the game image; a 100 m tree-cover / open-water estimate classified from that colour (dark green = trees, near-black flat = water). Prepared by `tools/prep_band.py` into `src/data/band.js` | Same public AWS buckets | Contains modified Copernicus Sentinel data 2024 and Copernicus DEM data. The tree and water layer is an image classification for display, **not survey data** |
 | Roads, building footprints, lake outline, place names | **OpenStreetMap**, via **Overture Maps Foundation** release `2026-11-18.0` (themes: transportation, buildings, base/water, divisions) | Public AWS bucket `overturemaps-us-west-2`, read with a bounding-box filter | © OpenStreetMap contributors, ODbL 1.0. Overture distribution under ODbL for OSM-derived layers. |
 
 Study area: longitude 148.53–148.73 E, latitude 36.305–36.505 S (Jindabyne, East Jindabyne,
@@ -51,3 +52,16 @@ premiums, hazard scores, catastrophe events, land prices, construction costs, th
 fund, the economy and all characters are fictional. The 1 July reinsurance renewal is a game
 convention for the Mutual. The game's hazard maps are not hazard assessments and must not be
 used for any real decision.
+
+## Display-only detail added in V2.4 (approximations)
+
+* **Trees** stand where WorldCover says there is tree cover, at a density from its tree-cover fraction, with heights
+  graded by elevation (taller eucalypts in the valleys, snow gums higher up). Positions within a cell are random, so
+  individual trees are not surveyed trees. Garden trees are placed around real house footprints.
+* **Rocks** are placed from the DEM: tors on knolls, scree on steep slopes, boulders on bare and alpine ground and
+  stones along the lake's draw-down shore. Their positions are generated, not mapped.
+* **Buildings** use the real OSM footprints and heights where tagged; walls, roofs, windows, decks, solar panels,
+  tanks, fences, driveways and parked cars are generated from the footprint's size and use, so they are plausible
+  rather than a record of each property.
+* **Traffic** drives the real road network at about the speed limit for each class of road. Car numbers are not
+  traffic counts.

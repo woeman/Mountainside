@@ -19,8 +19,9 @@ supplied artworks.
 ## Play it
 
 * Open `dist/index.html` in Chrome (or Edge, Firefox or Safari). It is a single self-contained file of about
-  14.4 MB, including the artwork, portraits and satellite image, and it works offline. Fonts fall back to system fonts.
-* On a slow machine, choose *Settings → Graphics quality → Low* and reload.
+  16.2 MB, including the artwork, portraits and satellite image, and it works offline. Fonts fall back to system fonts.
+* On a slow machine, choose *Settings → Graphics quality → Medium* or *Low* and reload. High draws the most
+  trees, rocks and town detail.
 * Saves are kept in this browser under a new name, so V1 saves are never touched. To open a V1 game, use
   *Load game*, then *Games from High Stakes: Jindabyne (version 1)*.
 

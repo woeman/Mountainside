@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.4.0, 29 November 2026: a town and a forest in three dimensions
+
+No simulation changes (all 17 tests pass, including the V1 baseline fingerprint). Display only.
+
+* **Real 3D trees everywhere there is tree cover.** About 765,000 trees on the map, placed from ESA WorldCover tree
+  cover and graded by elevation (tall eucalypts in the valleys, twisted snow gums higher up, shrubs, and garden trees
+  around houses), plus about 100,000 more in the band around the map. Close up each tree has a trunk, limbs and leafy
+  crowns that sway in the wind; further out they turn into simpler shapes and then into a canopy, so the whole forest
+  costs a few draw calls (`src/render/scatter.js`, `src/render/trees.js`).
+* **3D granite.** About 69,000 boulders: tors on the knolls, scree on steep faces, boulders on bare and alpine ground
+  and stones along the lake shore (`src/render/rocks.js`).
+* **Every building in town rebuilt in detail.** All 4,346 real (OSM) building footprints now have proper walls, eaves,
+  gable, hip and skillion roofs, L-shaped plans, chimneys and flues, decks with balustrades on the downhill side,
+  carports, garages, solar panels on north-facing roofs, rainwater tanks, fences, driveways and wheelie bins. Walls and
+  roofs are drawn by procedural shaders: weatherboard, brick, render, timber, corrugated iron, Colorbond and tiles,
+  with framed windows, doors and garage doors. After dark windows light up unevenly, like a real street. About 1,500
+  parked cars and 1,600 street lights with pools of light. The player's own buildings use the same detail
+  (`src/render/town.js`, `archgeo.js`, `materials.js`, `cars.js`).
+* **Moving traffic.** Up to 240 cars, 4WDs with roof racks, utes and delivery trucks drive the real roads on the left,
+  at about the speed limit for each road, following the slope, with headlights and tail lights at night
+  (`src/render/traffic.js`).
+* **Roads are visible.** The road surface had been facing downwards since V2.0 and was never drawn. It now has
+  asphalt grain, edge lines, a dashed centre line on main roads, and gravel on tracks. Houses, trees and rocks keep
+  off the roads and out of each other (`src/render/groundmask.js`).
+* **No abrupt edge.** Between the 10 m map and the coarse surround there is now a 10 km band of sharper landscape
+  (20 m Sentinel-2, 90 m elevation, with 3D trees and its own lakes), and the last 900 m of the map blends into it, so
+  the edge of the playable area fades out gradually instead of dropping into blurry, blocky country
+  (`tools/prep_band.py`, `src/data/band.js`, about 1.7 MB).
+* **A better beach.** The lake's draw-down shore is now pale granite sand and gravel with a darker wet band at the
+  waterline and pebbly texture close up; the shallows are a clear green-blue that deepens away from the shore with a
+  soft lapping line; the lawns and paddocks in town have dry and damp patches instead of one flat green, and the pale halo the satellite
+  image's roofs left around every street is gone.
+* Old placeholder tussock cones, white rock blobs and the box cars are gone.
+* New screenshot harness `tests/e2e/detail_shots.cjs` (close views of town, forest, edge, shore and night).
+
 ## 2.3.0, 28 November 2026: a landscape worth looking at
 
 No simulation changes (all 17 tests pass, including the V1 baseline fingerprint). Display only.
