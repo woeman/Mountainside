@@ -99,7 +99,8 @@ function treeScatter(world, caps = [14000, 90000]) {
   const R = hasMeshy('mountaingum') && hasMeshy('snowgum') ? { low: 0, mid: 150, medium: 150, high: 210 }[q] ?? 150 : 0;
   const leafMat = { map: leafTexture(), alphaTest: 0.42, side: THREE.DoubleSide };
   const meshyLevels = R ? [['mountaingum', 0], ['snowgum', 1]].map(([name, sp]) => ({ geo: meshyScatterGeometry(name, 0), near: 0, far: R, shadow: true, dynamic: Math.round(caps[0] * k * 0.35), pad: 30, only: [sp],
-    material: { ...leafMat, alphaTest: 0.2 }, glsl: { morph: MESHY_MORPH } })) // a lighter cut-out: the Meshy crowns are already broken into clumps : [];
+    // a lighter leaf cut-out: the Meshy crowns are already broken into clumps
+    material: { ...leafMat, alphaTest: 0.2 }, glsl: { morph: MESHY_MORPH } })) : [];
   return new Scatter(world.scene, { key: 'tree', chunk: 960, jitter: 150, wind: !world.reduced, morph: MORPH, colour: COLOUR,
     material: { roughness: 0.88, metalness: 0 }, thin: [D[1] * 0.8, D[2], D[3], 0.42],
     levels: [...meshyLevels, { geo: gNear, near: 0, far: D[0], shadow: q !== 'low', dynamic: Math.round(caps[0] * k), pad: 50, material: leafMat,

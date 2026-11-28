@@ -75,8 +75,9 @@ export function carLightGeometry(kind) {
 // near and far meshes. Parked cars call it when the camera has moved; traffic every frame.
 // ModelSet is the general form (any models: kinds = [{ lods: [near, far], mat }]); CarSet uses the four vehicles.
 export class ModelSet {
-  constructor(parent, caps, { shadow = false, near = 320, kinds } = {}) {
-    this.near = near; this.kinds = caps.map((cap, k) => { cap = Math.max(1, cap); const [g0, g1] = kinds[k].lods, mat = kinds[k].mat;
+  constructor(parent, caps, { shadow = false, near = 320, far = 2500, kinds } = {}) {
+    this.near = near; this.far = far; // beyond `far` metres they are smaller than a pixel: not drawn at all
+    this.kinds = caps.map((cap, k) => { cap = Math.max(1, cap); const [g0, g1] = kinds[k].lods, mat = kinds[k].mat;
       const mk = g => { const m = new THREE.InstancedMesh(g, mat, cap); m.count = 0; m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); parent.add(m); return m; };
       return { cap, n: 0, M: new Float32Array(cap * 16), C: new Float32Array(cap * 3), meshes: [mk(g0), mk(g1)] }; });
     this.visible = true; this.at = null;
@@ -84,9 +85,9 @@ export class ModelSet {
   add(k, matrix, colour) { const K = this.kinds[k]; if (K.n >= K.cap) return -1; matrix.toArray(K.M, K.n * 16); colour.toArray(K.C, K.n * 3); this.at = null; return K.n++; }
   set(k, i, matrix) { matrix.toArray(this.kinds[k].M, i * 16); }
   sync(cam) {
-    const n2 = this.near * this.near;
+    const n2 = this.near * this.near, f2 = this.far * this.far;
     for (const K of this.kinds) { const [a, b] = K.meshes; let na = 0, nb = 0;
-      for (let i = 0; i < K.n; i++) { const o = i * 16, dx = K.M[o + 12] - cam.x, dy = K.M[o + 13] - cam.y, dz = K.M[o + 14] - cam.z, m = dx * dx + dy * dy + dz * dz < n2 ? a : b, j = m === a ? na++ : nb++;
+      for (let i = 0; i < K.n; i++) { const o = i * 16, dx = K.M[o + 12] - cam.x, dy = K.M[o + 13] - cam.y, dz = K.M[o + 14] - cam.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > f2) continue; const m = d2 < n2 ? a : b, j = m === a ? na++ : nb++;
         m.instanceMatrix.array.set(K.M.subarray(o, o + 16), j * 16); m.instanceColor.array.set(K.C.subarray(i * 3, i * 3 + 3), j * 3); }
       a.count = na; b.count = nb; for (const m of K.meshes) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.visible = this.visible && m.count > 0; } }
     this.at = cam.clone();
