@@ -37,12 +37,16 @@ const EXP = {
   exasperated: { br: 2, bi: -1.5, lid: .58, ly: -2.5, cl: -1, w: 13, asym: -2 },
 };
 const CAP = { std: 'M57,99 C55,60 76,43 100,43 C124,43 145,60 143,99 C140,82 128,70 100,69 C72,70 60,82 57,99Z', undercut: 'M60,92 C58,58 80,42 104,43 C130,44 146,60 143,90 C136,76 120,68 100,68 C82,69 68,76 60,92Z', crop: 'M58,96 C57,60 78,46 100,46 C122,46 143,60 142,96 C138,82 126,72 100,71 C74,72 62,82 58,96Z' };
+// how each mood tints the ring around a painted portrait: warm for upbeat, cool for thinking, amber for worry, red for alarm
+export const MOOD_TONE = { neutral: '', enthusiastic: '#d9a441', confident: '#d9a441', amused: '#d9a441', relieved: '#6fae7a', thoughtful: '#6f93b8', concerned: '#d08a3a', disappointed: '#9a8f86', exasperated: '#c9733e', alarmed: '#c8483c' };
 const cache = new Map();
 export function portraitSVG(id, mood = 'neutral', size = 120) {
   const c = CAST[id]; if (!c) return '';
-  // the painted portrait stands for the neutral face; every other mood keeps its procedural expression
-  const art = mood === 'neutral' && PORTRAITS[id];
-  if (art) return `<img class="pimg painted" src="${size < 40 ? art.face : art.card}" width="${size}" height="${Math.round(size * 1.2)}" alt="${c.name}" draggable="false">`;
+  // the painted portrait is used for every mood (Will, 28 Nov 2026); the mood shows as a subtle tinted ring
+  // drawn by CSS from the mood class, never as a different face. The procedural face is only a fallback for
+  // a character with no painting.
+  const art = PORTRAITS[id], mk = MOOD_TONE[mood] ? mood : 'neutral';
+  if (art) return `<img class="pimg painted pm-${mk}" src="${size < 40 ? art.face : art.card}" width="${size}" height="${Math.round(size * 1.2)}" alt="${c.name}${mk === 'neutral' ? '' : ', ' + mk}" draggable="false">`;
   const k = id + '|' + mood; let uri = cache.get(k);
   if (!uri) { uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitMarkup(id, mood)); cache.set(k, uri); }
   return `<img class="pimg" src="${uri}" width="${size}" height="${Math.round(size * 1.2)}" alt="${c.name}, ${mood}" draggable="false">`;

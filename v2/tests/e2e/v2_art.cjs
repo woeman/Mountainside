@@ -1,5 +1,4 @@
-// Checks the art pack in the browser: painted neutral portraits at every size the game uses,
-// procedural moods unchanged, and each event illustration on its own kind of loss report only.
+// Checks the art pack in the browser: painted portraits at every size and in every mood (mood shown as a tinted ring), and each event illustration on its own kind of loss report only.
 // Run: NODE_PATH=<playwright> node tests/e2e/v2_art.cjs
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
@@ -22,12 +21,12 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f4efe6;padding:14px;overflow:auto;font:12px Inter,sans-serif;color:#222';
     d.innerHTML = ids.map(id => `<div style="display:flex;align-items:flex-end;gap:10px;margin-bottom:6px"><b style="width:70px">${id}</b>${[92, 56, 48, 30, 22].map(s => HSJ.test.face(id, 'neutral', s)).join('')}<span style="width:16px"></span>${HSJ.test.face(id, 'concerned', 56)}${HSJ.test.face(id, 'enthusiastic', 56)}</div>`).join('');
     document.body.appendChild(d); });
-  await p.waitForTimeout(800); log('painted imgs', await ev(() => [...document.querySelectorAll('#artsheet img.painted')].filter(i => i.complete && i.naturalWidth > 0).length));
+  await p.waitForTimeout(800); log('painted imgs', await ev(() => [...document.querySelectorAll('#artsheet img.painted')].filter(i => i.complete && i.naturalWidth > 0).length), 'procedural imgs (should be 0)', await ev(() => document.querySelectorAll('#artsheet img.pimg:not(.painted)').length));
   await shot('a01_portrait_sizes', { x: 0, y: 0, width: 620, height: 900 }); await ev(() => document.getElementById('artsheet').remove());
   // 2. a dialogue line with a painted portrait over the game, and a speech bubble in a document
   await click('[data-m="new"]'); await click('[data-gm="nudge"]'); await p.waitForSelector('[data-amb="magnate"]'); await click('[data-amb="magnate"]'); await p.waitForSelector('[data-sclose2]'); await p.waitForTimeout(400); await click('[data-sclose2]'); await p.waitForTimeout(1500);
   await shot('a02_dialogue_painted'); await skip();
-  await ev(() => HSJ.dialogue([['leila', 'concerned', 'Same character, a procedural expression for a mood the painting does not have.']], () => {})); await p.waitForTimeout(900); await shot('a03_dialogue_mood'); await skip();
+  await ev(() => HSJ.dialogue([['leila', 'concerned', 'Same painting in every mood: a concerned line shows as an amber ring, not a different face.']], () => {})); await p.waitForTimeout(900); await shot('a03_dialogue_mood'); await skip();
   // 3. event reports: schedule real library events and let them strike
   const kinds = [['rain', 'flood'], ['rain', 'landslip'], ['hail', 'storm'], ['wind', 'storm']], seen = {};
   const cand = await ev(() => { const L = HSJ.ctx.lib, out = {}; for (const p of ['rain', 'hail', 'wind']) out[p] = L[p + 's'].map((e, i) => [i, e.s ?? e.sev ?? 0]).sort((a, b) => b[1] - a[1]).slice(0, 80).map(x => x[0]); return out; });

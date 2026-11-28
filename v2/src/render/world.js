@@ -147,12 +147,14 @@ export class World {
     for (let y = 0; y < uh; y++) for (let x = 0; x < uw; x++) { const sx = x / U - .5 + .5 / U, sy = y / U - .5 + .5 / U, ax = clamp(Math.floor(sx), 0, w - 1), ay = clamp(Math.floor(sy), 0, h - 1), bx = Math.min(w - 1, ax + 1), by = Math.min(h - 1, ay + 1), fx = clamp(sx - ax, 0, 1), fy = clamp(sy - ay, 0, 1);
       const v = lerp(lerp(f[ay * w + ax], f[ay * w + bx], fx), lerp(f[by * w + ax], f[by * w + bx], fx), fy), a = clamp((v - .3) / .25, 0, 1) * 255;
       const o = ((uh - 1 - y) * uw + x) * 4; data[o] = data[o + 1] = data[o + 2] = a; data[o + 3] = 255; }
-    const tex = new THREE.DataTexture(data, uw, uh); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    const tex = new THREE.DataTexture(data, uw, uh); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
     // procedural ripple normal map
     const N = 256, nd = new Uint8Array(N * N * 4), rr = makeRng(7).next, waves = Array.from({ length: 14 }, () => [rr() * 6.28, 2 + rr() * 14, rr() * 6.28]);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let dx = 0, dy = 0; for (const [a, f, ph] of waves) { const k = f * 6.2832 / N, s = Math.cos((x * Math.cos(a) + y * Math.sin(a)) * k + ph); dx += Math.cos(a) * s; dy += Math.sin(a) * s; }
       const o = (y * N + x) * 4; nd[o] = 128 + dx * 9; nd[o + 1] = 128 + dy * 9; nd[o + 2] = 255; nd[o + 3] = 255; }
-    const nt = this.waterNormal = new THREE.DataTexture(nd, N, N); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(w / 6, h / 6); nt.needsUpdate = true;
+    const nt = this.waterNormal = new THREE.DataTexture(nd, N, N); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(w / 6, h / 6);
+    // mipmaps + anisotropic filtering: without them the tiny ripples alias into a sparkling, flashing pattern whenever the camera moves
+    nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter; nt.generateMipmaps = true; nt.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); nt.needsUpdate = true;
     const m = this.waterMat = new THREE.MeshPhysicalMaterial({ color: 0x24506a, roughness: 0.08, metalness: 0.0, transmission: 0, transparent: true, alphaMap: tex, alphaTest: 0.35, normalMap: nt, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1, clearcoat: 0.6, clearcoatRoughness: 0.15 });
     const g = new THREE.PlaneGeometry(w * CELL, h * CELL); g.rotateX(-Math.PI / 2);
     const mesh = this.water = new THREE.Mesh(g, m); mesh.position.set(T.gx2wx(x0 + w / 2), wy(T.LAKE + 0.6), T.gy2wz(y0 + h / 2)); mesh.receiveShadow = true; this.scene.add(mesh);
@@ -361,6 +363,11 @@ export class World {
       else if (p.y < wy(600)) return null; t += step; step = Math.min(step * 1.02, 80); }
     return null;
   }
+  // Push the near clip plane out as the camera rises: a fixed 4 m near plane leaves too little depth precision
+  // at distance, so the lake surface (0.6 m above the lakebed) z-fights and flickers as the camera moves.
+  syncNear() { const p = this.camera.position, gx = T.wx2gx(p.x), gy = T.wz2gy(p.z);
+    const ground = gx >= 0 && gy >= 0 && gx < W && gy < H ? wy(Math.max(T.elevAt(gx, gy), T.LAKE)) : wy(T.LAKE);
+    const n = clamp((p.y - ground) * 0.2, 4, 150); if (Math.abs(n - this.camera.near) > 0.5) { this.camera.near = n; this.camera.updateProjectionMatrix(); } }
   setTimeOfDay(f) { this.tod = f; }
   frame(dt, S) {
     this.t += dt; const c = this.controls;
@@ -402,6 +409,7 @@ export class World {
     this.cars.instanceMatrix.needsUpdate = true;
     if (this.heli.visible) this.rotor.rotation.y += dt * 40;
     this.weatherFrame(dt); this.fireFrame(dt);
+    this.syncNear();
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
   }

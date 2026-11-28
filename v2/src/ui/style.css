@@ -93,6 +93,8 @@ details.layers{background:var(--paper);border-radius:10px;padding:6px 10px;margi
 @media (max-width:1400px){#top>.tb:first-child{display:none}}
 /* portraits */
 .portrait{display:inline-block;line-height:0;overflow:hidden}.portrait .pimg{display:block;border-radius:inherit;user-select:none}
+/* mood on a painted portrait: a thin tinted ring, so the face stays the same painting in every line */
+.portrait.pmood{box-shadow:0 0 0 2px var(--pm),0 0 10px -2px var(--pm)}.portrait.pmood .pimg.pm-alarmed{filter:saturate(1.05) contrast(1.04)}.portrait.pmood .pimg.pm-disappointed{filter:saturate(.85)}
 /* score */
 .stat.score{background:none;border:0;padding:0 10px 0 0;margin-right:4px;border-right:1px solid rgba(0,0,0,.12);cursor:pointer;text-align:left;font:inherit;color:inherit}
 .stat.score b{display:flex;align-items:center;gap:6px}.stat.score:hover b{text-decoration:underline}

@@ -1,10 +1,11 @@
 // Small DOM, formatting and chart helpers shared by the interface.
 import { esc, money } from '../core/util.js';
-import { portraitSVG, CAST } from '../story/portraits.js';
+import { portraitSVG, CAST, MOOD_TONE } from '../story/portraits.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export function el(tag, attrs = {}, html = '') { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); } if (html) e.innerHTML = html; return e; }
-export const face = (id, mood = 'neutral', size = 56) => `<span class="portrait" title="${CAST[id]?.name || ''}">${portraitSVG(id, mood, size)}</span>`;
+export const face = (id, mood = 'neutral', size = 56) => { const t = MOOD_TONE[mood];
+  return `<span class="portrait${t ? ' pmood' : ''}"${t ? ` style="--pm:${t}" data-mood="${mood}"` : ''} title="${CAST[id]?.name || ''}${t ? ' (' + mood + ')' : ''}">${portraitSVG(id, mood, size)}</span>`; };
 export const nameOf = id => CAST[id]?.name || 'Rhys';
 export const roleOf = id => CAST[id]?.role || '';
 export const say = (id, mood, t, size = 48) => `<div class="say">${face(id, mood, size)}<div class="bub"><b>${nameOf(id)}</b>${t}</div></div>`;

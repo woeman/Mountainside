@@ -33,7 +33,7 @@ import p_alex from '../assets/art/portraits/alex.webp';
 import f_alex from '../assets/art/portraits/alex_face.webp';
 import p_kristine from '../assets/art/portraits/kristine.webp';
 import f_kristine from '../assets/art/portraits/kristine_face.webp';
-// Painted neutral portraits (art pack, 28 Nov 2026). Moods other than neutral stay procedural.
+// Painted portraits (art pack, 28 Nov 2026), used for every mood; the mood shows as a tinted ring (ui/kit.js face()).
 export const ART = {
   dawn: { src: dawn, w: 1672, h: 941, focus: '62% 45%', role: 'Main menu, opening of Act I, dawn lighting reference', fallback: 'linear-gradient(160deg,#c9a26a,#52768a 55%,#182b27)' },
   boardroom: { src: boardroom, w: 1672, h: 941, focus: '55% 40%', role: 'Headquarters, board meetings, annual reviews, act briefings', fallback: 'linear-gradient(160deg,#3a2a24,#1c1d24 60%,#0f1114)' },
@@ -49,7 +49,7 @@ export const PORTRAITS = { harry: { card: p_harry, face: f_harry }, ollie: { car
 // Slots for artwork that does not exist yet. The game uses procedural or 3D-rendered stand-ins
 // until a file is supplied. See docs/ASSET_MANIFEST.md for sizes and briefs.
 export const PLANNED = [
-  { key: 'portrait.<character>.<mood>', size: '512×614 WebP', use: 'Mood expressions for the painted portraits (neutral is painted; other moods are procedural)' },
+  { key: 'portrait.<character>.<mood>', size: '512×614 WebP', use: 'Optional painted mood expressions (today every mood uses the one painting with a tinted ring)' },
   { key: 'building.<type>.<variant>', size: '800×560 WebP', use: 'Property catalogue cards (currently live 3D renders of the in-game models)' },
   { key: 'scene.winter | scene.spring', size: '1672×941 WebP', use: 'Seasonal act briefings' },
 ];
