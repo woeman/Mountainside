@@ -8,7 +8,13 @@ import { clamp, lerp, monthOf, makeRng } from '../core/util.js';
 import { buildingMesh, stageOf, setNight } from './buildings.js';
 import { IMAGERY } from '../data/imagery.js';
 import { REGION } from '../data/region.js';
+import { BAND } from '../data/band.js';
 import { b64ToBytes } from '../core/util.js';
+import { buildForest, tintForest, buildBandForest } from './trees.js';
+import { buildRocks } from './rocks.js';
+import { buildTown } from './town.js';
+import { buildTraffic } from './traffic.js';
+import { uNight as archNight } from './materials.js';
 
 const { W, H, CELL } = T;
 export const VX = { ex: 1.0 }; // vertical exaggeration (display only)
@@ -73,6 +79,8 @@ export class World {
     for (let v = 0; v < w * h; v++) { const i = this.tIdx[v], gully = clamp(Math.log2(T.acc[i] + 1) / 14, 0, 1);
       aux[v * 2] = clamp(1 + clamp(T.tpi[i] / 45, -1, 1) * 0.16 - gully * 0.1, 0.72, 1.16); aux[v * 2 + 1] = T.water[i] ? 0 : T.lc[i] === 10 ? 0.45 + 0.55 * T.treef[i] / 9 : T.treef[i] / 9 * 0.6; }
     g.setAttribute('aux', new THREE.BufferAttribute(aux, 2));
+    const shoreD = new Float32Array(w * h); for (let v = 0; v < w * h; v++) { const i = this.tIdx[v]; shoreD[v] = T.water[i] ? -30 : Math.min(T.dlake[i], 400); }
+    g.setAttribute('shoreD', new THREE.BufferAttribute(shoreD, 1));
     this.tGeo = g;
     // Real Sentinel-2 imagery draped over the terrain; seasonal snow, greening and burn scars blended on top
     const tex = new THREE.TextureLoader().load(IMAGERY.src, t => this.onImagery(t.image)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
@@ -84,10 +92,11 @@ export class World {
       const o = (y * N + x) * 4; nd[o] = nd[o + 1] = nd[o + 2] = clamp((v / tot - .5) * 2.2 * 255 + 128, 0, 255); nd[o + 3] = 255; }
     const det = this.detailTex = new THREE.DataTexture(nd, N, N); det.wrapS = det.wrapT = THREE.RepeatWrapping; det.magFilter = THREE.LinearFilter; det.minFilter = THREE.LinearMipmapLinearFilter; det.generateMipmaps = true; det.needsUpdate = true;
     const m = this.tMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, flatShading: false });
-    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; attribute vec2 aux; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vAux = aux; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn;')
+    const lakeY = wy(T.LAKE + 0.6);
+    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det }; sh.uniforms.uLakeY = { value: lakeY }; Object.assign(sh.uniforms, { uBand: { value: this.bandTex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; attribute vec2 aux; attribute float shoreD; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vAux = aux; vShore = shoreD; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           // Close-up texture by land cover. Low-frequency noise is kept very weak: it used to add blotches on top of the
           // satellite image's own patchwork. Detail fades in near the camera, where the 10 m image is too soft.
@@ -97,56 +106,106 @@ export class World {
           // eucalypt canopy: clumped crowns with darker gaps; grass: fine tussock grain
           float canopy = smoothstep(0.35, 0.75, d5 * 0.6 + d2 * 0.4);
           vec3 c0 = diffuseColor.rgb;
+          // over the map's last ~900 m its 10 m image hands over to the 20 m near-band image that continues outside,
+          // so the edge of the playable area is not a visible seam
+          float dIn = min(uHalf.x - abs(vWp.x), uHalf.y - abs(vWp.z)), eb = 1.0 - smoothstep(60.0, 900.0, dIn);
+          if (eb > 0.0) c0 = mix(c0, texture2D(uBand, vec2((vWp.x + uBOff.x) / uBSize.x, 1.0 - (vWp.z + uBOff.y) / uBSize.y)).rgb, eb * 0.9);
           c0 *= mix(1.0 + (d2 - 0.5) * 0.12 * mid + (d4 - 0.5) * 0.16 * near, 0.82 + 0.3 * canopy * (0.6 + 0.4 * mid), tree * mid);
           // steep faces show granite: grey, slightly lighter, streaked down the slope
           float steep = 1.0 - smoothstep(0.62, 0.86, vWn.y);
           vec3 rock = vec3(0.34, 0.33, 0.31) * (0.8 + 0.4 * texture2D(uDetail, vec2(vWp.x + vWp.z, vWp.y * 3.0) / 23.0).r);
           c0 = mix(c0, rock, steep * 0.4);
           diffuseColor.rgb = c0 * vAux.x;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vOvl.rgb * (0.9 + 0.2 * d2), vOvl.a);`); };
-    m.customProgramCacheKey = () => 'terrain-imagery';
+          diffuseColor.rgb = mix(diffuseColor.rgb, vOvl.rgb * (0.9 + 0.2 * d2), vOvl.a);
+          // the lake's draw-down shore: pale granite sand and gravel from the water up to a few metres above it, a
+          // darker wet band right at the waterline, pebbly texture close up, and a ragged edge into the grass above
+          float hA = vWp.y - uLakeY, sn = texture2D(uDetail, vWp.xz / 31.0 + 0.11).r, sn2 = texture2D(uDetail, vWp.xz / 5.3).r;
+          float shoreBand = (1.0 - smoothstep(35.0, 120.0, vShore + (sn - 0.5) * 60.0)) * (1.0 - smoothstep(2.2, 5.5, hA + (sn - 0.5) * 3.0));
+          vec3 sand = vec3(0.3, 0.255, 0.195) * (0.82 + 0.3 * sn2 + 0.12 * d4);
+          sand = mix(sand, vec3(0.2, 0.19, 0.17), smoothstep(0.62, 0.8, sn2) * 0.6 * near);          // stones
+          float wet = 1.0 - smoothstep(0.15, 1.1, hA + (d2 - 0.5) * 0.4);
+          sand *= 1.0 - 0.42 * wet;
+          diffuseColor.rgb = mix(diffuseColor.rgb, sand * vAux.x, shoreBand * 0.92);
+          if (vShore < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.08) * (0.8 + 0.3 * sn2), 0.75);   // lake bed seen through the shallows`); };
+    m.customProgramCacheKey = () => 'terrain-imagery-v3';
     const mesh = this.terrain = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = this.q === 'high'; this.scene.add(mesh);
     this.buildRegion();
     this.colourTerrain(0, 1);
   }
-  // The landscape around the game map (display only): real elevation and Sentinel-2 colour for 90 x 90 km,
-  // built as rings that start exactly on the game map's edge and get coarser with distance, then a fogged
-  // apron to the horizon. Without it the map ended in a cliff with empty sky behind it.
+  // The landscape around the game map (display only): real elevation and Sentinel-2 colour for 90 x 90 km, built
+  // as rings that start exactly on the game map's edge, then a fogged apron to the horizon. The first 10 km use a
+  // sharper near band (20 m colour, 90 m elevation, tools/prep_band.py) so the land does not drop abruptly into
+  // blurry 60 m / 180 m country at the map edge; the band fades into the regional data before it runs out, and
+  // the map's own image softens over its last kilometre to meet it. Rings are close together near the map and
+  // spread out with distance. Lakes in the surrounding country are drawn as water; trees stand in the band.
   buildRegion() {
     const R = REGION, n = R.demW, u16 = new Uint16Array(b64ToBytes(R.elev).buffer), E = new Float32Array(n * n); for (let i = 0; i < n * n; i++) E[i] = u16[i] / 20;
+    const B = BAND, bu = new Uint16Array(b64ToBytes(B.elev).buffer), BE = new Float32Array(B.demW * B.demH); for (let i = 0; i < BE.length; i++) BE[i] = bu[i] / 20;
     const M = T.META, regH = (wx, wz) => { // bilinear sample of the regional DEM at a world position
       const e = M.E0 + T.wx2gx(wx) * CELL, nn = M.N1 - T.wz2gy(wz) * CELL, x = clamp((e - R.E0) / R.demRes - .5, 0, n - 1.001), y = clamp((R.N1 - nn) / R.demRes - .5, 0, n - 1.001), x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * n + x0;
       return E[i] * (1 - fx) * (1 - fy) + E[i + 1] * fx * (1 - fy) + E[i + n] * (1 - fx) * fy + E[i + n + 1] * fx * fy; };
-    // ring 0: the terrain mesh's own border vertices, walked clockwise; each ring moves every point outwards along its
-    // side's normal, and round arcs at the corners keep the triangles there small (square corners made long streaks)
+    const cub = (p0, p1, p2, p3, t) => p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+    const bandH = (wx, wz) => { // bicubic sample of the near band DEM (smooth, no 90 m facets)
+      const e = M.E0 + T.wx2gx(wx) * CELL, nn = M.N1 - T.wz2gy(wz) * CELL, x = clamp((e - B.E0) / B.demRes - .5, 1, B.demW - 2.001), y = clamp((B.N1 - nn) / B.demRes - .5, 1, B.demH - 2.001), x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0;
+      const row = j => { const o = (y0 + j) * B.demW + x0; return cub(BE[o - 1], BE[o], BE[o + 1], BE[o + 2], fx); }; return cub(row(-1), row(0), row(1), row(2), fy); };
+    this.bandH = bandH;
     const tp = this.tGeo.attributes.position, tw = this.tW, th = this.tH, step = this.q === 'low' ? 2 : 1, pts = [];
     const sides = [[x => x, tw - 1, 0, -1], [y => y * tw + tw - 1, th - 1, 1, 0], [x => (th - 1) * tw + (tw - 1 - x), tw - 1, 0, 1], [y => (th - 1 - y) * tw, th - 1, -1, 0]];
     const CK = this.q === 'low' ? 8 : 16;
     sides.forEach(([at, len, nx, nz], si) => { const [, , px, pz] = sides[(si + 3) % 4], a0 = Math.atan2(pz, px); let da = Math.atan2(nz, nx) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
       for (let j = 1; j < CK; j++) { const an = a0 + da * j / CK; pts.push([at(0), Math.cos(an), Math.sin(an)]); }
       for (let k = 0; k < len; k += step) pts.push([at(k), nx, nz]); });
-    const np = pts.length, dists = [0]; let d = 45; while (d < 36000) { dists.push(d); d *= this.q === 'low' ? 1.42 : 1.27; } dists.push(36000, 60000, 110000, 180000);
+    // ring distances: 30 m apart at the edge, never more than ~140 m apart across the near band, then geometric
+    const np = pts.length, dists = [0]; let d = 30; const maxS = this.q === 'low' ? 260 : 140; while (d < B.pad + 1500) { dists.push(d); d += clamp(d * 0.14, 30, maxS); }
+    while (d < 36000) { dists.push(d); d *= this.q === 'low' ? 1.42 : 1.22; } dists.push(36000, 60000, 110000, 180000);
     const nr = dists.length, pos = new Float32Array(nr * np * 3), uv = new Float32Array(nr * np * 2), fade = new Float32Array(nr * np);
+    const bandW = dd => 1 - clamp((dd - B.pad * 0.62) / (B.pad * 0.3), 0, 1); // band elevation and colour fade into the region's between ~6 and 9 km out
     for (let r = 0; r < nr; r++) { const dd = dists[r];
       for (let k = 0; k < np; k++) { const [v, nx, nz] = pts[k], ex = tp.getX(v), ez = tp.getZ(v), eh = tp.getY(v), x = ex + nx * dd, z = ez + nz * dd;
-        // 'far' fades the land into flat, fogged country from 36 km, and before the regional data runs out
         const ue = (M.E0 + T.wx2gx(x) * CELL - R.E0) / R.size, ve = (R.N1 - (M.N1 - T.wz2gy(z) * CELL)) / R.size, edge = Math.min(ue, 1 - ue, ve, 1 - ve);
-        const w = clamp(dd / 1500, 0, 1), ws = w * w * (3 - 2 * w), far = Math.max(clamp((dd - 36000) / 60000, 0, 1), 1 - clamp(edge / 0.06, 0, 1));
-        let h = r === 0 ? eh : lerp(eh, wy(regH(x, z)), ws); h = lerp(h, wy(1000), far);
+        const w = clamp(dd / 450, 0, 1), ws = w * w * (3 - 2 * w), far = Math.max(clamp((dd - 36000) / 60000, 0, 1), 1 - clamp(edge / 0.06, 0, 1));
+        const bw = bandW(dd), hb = bw > 0 ? bandH(x, z) : 0, hr = bw < 1 ? regH(x, z) : 0, hh = hb * bw + hr * (1 - bw);
+        let h = r === 0 ? eh : lerp(eh, wy(hh), ws); h = lerp(h, wy(1000), far);
         const o = r * np + k; pos[o * 3] = x; pos[o * 3 + 1] = h - (r === 0 ? 0 : 0.3); pos[o * 3 + 2] = z; fade[o] = far;
         const e = M.E0 + T.wx2gx(x) * CELL, nn = M.N1 - T.wz2gy(z) * CELL; uv[o * 2] = (e - R.E0) / R.size; uv[o * 2 + 1] = 1 - (R.N1 - nn) / R.size; } }
     const ind = []; for (let r = 0; r < nr - 1; r++) for (let k = 0; k < np; k++) { const a = r * np + k, b = r * np + (k + 1) % np, c = a + np, e = b + np; ind.push(a, b, c, b, e, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('fade', new THREE.BufferAttribute(fade, 1)); g.setIndex(ind); g.computeVertexNormals();
     const tex = new THREE.TextureLoader().load(R.img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy()); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const btex = this.bandTex = new THREE.TextureLoader().load(B.img); btex.colorSpace = THREE.SRGBColorSpace; btex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); btex.wrapS = btex.wrapT = THREE.ClampToEdgeWrapping;
+    const ctex = this.bandCover = new THREE.TextureLoader().load(B.cover, t => this.onBandCover(t.image)); ctex.wrapS = ctex.wrapT = THREE.ClampToEdgeWrapping; ctex.magFilter = THREE.LinearFilter;
+    const halfW = (tw - 1) * CELL * step / 2, halfH = (th - 1) * CELL * step / 2;
+    // band texture coordinates from world x/z: u east, v north (image rows run south)
+    this.bandU = { off: new THREE.Vector2(W * CELL / 2 + (M.E0 - B.E0), H * CELL / 2 + (B.N1 - M.N1)), size: new THREE.Vector2(B.w, B.h), half: new THREE.Vector2(halfW, halfH), pad: B.pad };
     const m = this.regionMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
-    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: this.detailTex };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade; varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; varying float vFade; varying vec3 vWp;').replace('#include <map_fragment>', `#include <map_fragment>
-        float rd = texture2D(uDetail, vWp.xz / 260.0).r, rd2 = texture2D(uDetail, vWp.xz / 41.0).r;
-        diffuseColor.rgb *= 0.94 + 0.08 * rd + 0.06 * rd2;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.14, 0.1), vFade);`); };
-    m.customProgramCacheKey = () => 'region-terrain';
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uDetail: { value: this.detailTex }, uBand: { value: btex }, uCover: { value: ctex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half }, uPad: { value: B.pad } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform sampler2D uBand; uniform sampler2D uCover; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; uniform float uPad; varying float vFade; varying vec3 vWp; varying vec3 vWn;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 bUv = vec2((vWp.x + uBOff.x) / uBSize.x, 1.0 - (vWp.z + uBOff.y) / uBSize.y);
+        float dEdge = max(abs(vWp.x) - uHalf.x, abs(vWp.z) - uHalf.y), bw = 1.0 - smoothstep(uPad * 0.62, uPad * 0.92, dEdge);
+        vec4 bc = texture2D(uBand, bUv); vec4 cov = texture2D(uCover, bUv);
+        diffuseColor.rgb = mix(diffuseColor.rgb, bc.rgb, bw);
+        float camD = length(vWp - cameraPosition), mid = 1.0 - smoothstep(1500.0, 14000.0, camD);
+        float d2 = texture2D(uDetail, vWp.xz / 9.0).r, d5 = texture2D(uDetail, vWp.xz / 23.0 + 0.37).r, rd = texture2D(uDetail, vWp.xz / 260.0).r, rd2 = texture2D(uDetail, vWp.xz / 41.0).r;
+        // the same close-up treatment as the map: clumped canopy where the band's cover image says trees, granite on steep faces
+        float tree = cov.r * bw, canopy = smoothstep(0.35, 0.75, d5 * 0.6 + d2 * 0.4);
+        diffuseColor.rgb *= mix(1.0 + (d2 - 0.5) * 0.12 * mid, 0.82 + 0.3 * canopy * (0.6 + 0.4 * mid), tree * mid);
+        diffuseColor.rgb *= 0.95 + 0.07 * rd + 0.05 * rd2;
+        float steep = 1.0 - smoothstep(0.62, 0.86, vWn.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.33, 0.31) * (0.8 + 0.4 * d2), steep * 0.35);
+        // open water: from the band's cover image, and outside it from the regional colour (near-black and flat)
+        float lumR = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float water = max(smoothstep(0.35, 0.65, cov.g) * bw, (1.0 - bw) * (1.0 - smoothstep(0.004, 0.009, lumR)) * smoothstep(0.985, 0.998, vWn.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.075, 0.11), water);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.14, 0.1), vFade);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, water);'); };
+    m.customProgramCacheKey = () => 'region-terrain-v2';
     const mesh = this.region = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; this.scene.add(mesh);
+  }
+  // trees in the near band, from its cover image: thinner than on the map, and fewer further out
+  onBandCover(img) {
+    let px; try { const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0); px = cx.getImageData(0, 0, img.width, img.height).data; } catch (e) { return; }
+    this.bandTrees = buildBandForest(this, px, img.width, img.height); this.stats = { ...(this.stats || {}), bandTrees: this.bandTrees.count };
+    if (this.imgPx) this.recolourTrees();
   }
   onImagery(img) {
     try { const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0); this.imgPx = cx.getImageData(0, 0, cv.width, cv.height).data; this.imgW = cv.width; this.imgH = cv.height; } catch (e) { return; }
@@ -156,16 +215,14 @@ export class World {
   imgCol(gx, gy, out) { const px = this.imgPx; if (!px) return null; const sx = this.imgW / W, sy = this.imgH / H; let r = 0, g = 0, b = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = clamp((gx * sx + dx) | 0, 0, this.imgW - 1), y = clamp((gy * sy + dy) | 0, 0, this.imgH - 1), o = (y * this.imgW + x) * 4; r += px[o]; g += px[o + 1]; b += px[o + 2]; }
     const L = v => { v /= 9 * 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; out = out || [0, 0, 0]; out[0] = L(r); out[1] = L(g); out[2] = L(b); return out; }
-  recolourTrees() { if (!this.trees || !this.imgPx) return; const c = new THREE.Color(), o = [0, 0, 0], r = makeRng(5).next;
-    this.treePts.forEach(([gx, gy], j) => { this.imgCol(gx, gy, o); const k = 1.05 + r() * .35, rr = o[0] * k * .85, gg = Math.max(o[1] * k, rr * 1.05); c.setRGB(clamp(rr, .015, .32), clamp(gg, .025, .36), clamp(o[2] * k * .75, .01, .22)); this.trees.setColorAt(j, c); });
-    this.trees.instanceColor.needsUpdate = true; }
+  recolourTrees() { if (this.forest && this.imgPx) tintForest(this.forest, this); }
   colourTerrain(day, snowQ, scorched) {
     const m = monthOf(day), col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
     const green = [0, 0, 0, .05, .2, .35, .45, .55, .65, .6, .35, .1][m];
     const dry = [.85, .85, .7, .5, .3, .18, .12, .12, .18, .3, .55, .75][m];   // summer curing of grass
     const winter = [0, 0, 0, 0, .1, .55, .95, 1, .7, .25, 0, 0][m];
     const snowLine = 1700 - winter * 420 * (snowQ ?? 1) - (snowQ > 1.1 ? 80 : 0);
-    const C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, garden = C(0x7d8058);
+    const C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, garden = C(0x66743f);
     const forest = C(0x3a5130), forest2 = C(0x4c5f37), shrub = C(0x6f7448), grassG = C(0x8da05a), grassD = C(0xb3a273), crop = C(0xb4a873), built = C(0x9d968a), bare = C(0x8a8478), wet = C(0x5f7a5e), alp = C(0x8c9466), snow = C(0xf4f6f8), shore = C(0xb9ad8e), burnt = C(0x2b2622);
     for (let v = 0; v < idx.length; v++) { const i = idx[v], l = T.lc[i], e = T.elev[i], s = T.slope[i];
       let c;
@@ -183,7 +240,7 @@ export class World {
       // blend over the satellite image: snow, burn scars, and greener grass outside late summer (the image is from March)
       let oa = 0, oc = grassG; if ((l === 30 || l === 40) && green > 0) { oa = green * 0.32; oc = grassG; }
       if (T.water[i]) { oa = .85; oc = shore; }
-      if (T.bcount[i] || l === 50) { oa = Math.max(oa, T.bcount[i] ? .62 : .35); oc = garden; }
+      if (T.bcount[i] || l === 50) { oa = Math.max(oa, T.bcount[i] ? .8 : .5); oc = garden; }
       if (e > snowLine) { const t = clamp(clamp((e - snowLine) / 140, 0, 1) * (s > 35 ? .4 : 1) * (0.75 + n), 0, 1); if (t > oa) { oa = t * .95; oc = snow; } }
       if (scorched && scorched[i]) { const t = scorched[i] / 255 * .85; if (t > oa) { oa = t; oc = burnt; } }
       ov[v * 4] = oc[0]; ov[v * 4 + 1] = oc[1]; ov[v * 4 + 2] = oc[2]; ov[v * 4 + 3] = oa;
@@ -205,6 +262,12 @@ export class World {
     for (let y = 0; y < uh; y++) for (let x = 0; x < uw; x++) { const sx = x / U - .5 + .5 / U, sy = y / U - .5 + .5 / U, ax = clamp(Math.floor(sx), 0, w - 1), ay = clamp(Math.floor(sy), 0, h - 1), bx = Math.min(w - 1, ax + 1), by = Math.min(h - 1, ay + 1), fx = clamp(sx - ax, 0, 1), fy = clamp(sy - ay, 0, 1);
       const v = lerp(lerp(f[ay * w + ax], f[ay * w + bx], fx), lerp(f[by * w + ax], f[by * w + bx], fx), fy), a = clamp((v - .3) / .25, 0, 1) * 255;
       const o = ((uh - 1 - y) * uw + x) * 4; data[o] = data[o + 1] = data[o + 2] = a; data[o + 3] = 255; }
+    // red channel: distance from the shore inside the water (7.5 m texels, two-pass chamfer, 0..255 = 0..~190 m), for
+    // the colour of the shallows and the lapping line; green stays the shoreline mask the alpha test reads
+    { const D = new Float32Array(uw * uh); for (let i = 0; i < uw * uh; i++) D[i] = data[i * 4 + 1] > 128 ? 1e6 : 0;
+      for (let y = 0; y < uh; y++) for (let x = 0; x < uw; x++) { const i = y * uw + x; if (x) D[i] = Math.min(D[i], D[i - 1] + 1); if (y) D[i] = Math.min(D[i], D[i - uw] + 1); if (x && y) D[i] = Math.min(D[i], D[i - uw - 1] + 1.41); if (y && x < uw - 1) D[i] = Math.min(D[i], D[i - uw + 1] + 1.41); }
+      for (let y = uh - 1; y >= 0; y--) for (let x = uw - 1; x >= 0; x--) { const i = y * uw + x; if (x < uw - 1) D[i] = Math.min(D[i], D[i + 1] + 1); if (y < uh - 1) D[i] = Math.min(D[i], D[i + uw] + 1); if (x < uw - 1 && y < uh - 1) D[i] = Math.min(D[i], D[i + uw + 1] + 1.41); if (x && y < uh - 1) D[i] = Math.min(D[i], D[i + uw - 1] + 1.41); }
+      for (let i = 0; i < uw * uh; i++) data[i * 4] = Math.min(255, D[i] * 10); }
     const tex = new THREE.DataTexture(data, uw, uh); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
     // procedural ripple normal map
     const N = 256, nd = new Uint8Array(N * N * 4), rr = makeRng(7).next, waves = Array.from({ length: 14 }, () => [rr() * 6.28, 2 + rr() * 14, rr() * 6.28]);
@@ -214,64 +277,65 @@ export class World {
     // mipmaps + anisotropic filtering: without them the tiny ripples alias into a sparkling, flashing pattern whenever the camera moves
     nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter; nt.generateMipmaps = true; nt.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()); nt.needsUpdate = true;
     const m = this.waterMat = new THREE.MeshPhysicalMaterial({ color: 0x24506a, roughness: 0.08, metalness: 0.0, transmission: 0, transparent: true, alphaMap: tex, alphaTest: 0.35, normalMap: nt, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+    // shallows: clear, sandy-green water over the shore shelf deepening to the lake's blue, and a faint moving line
+    // of lapping water right at the edge
+    m.onBeforeCompile = sh => { sh.uniforms.uShoreT = { value: tex }; sh.uniforms.uWT = this.uWaterT = { value: 0 };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uShoreT; uniform float uWT;')
+        .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+          vec4 shT = texture2D(uShoreT, vAlphaMapUv); float dS = shT.r * 191.0; // metres from the shore (approx.)
+          float shallow = 1.0 - smoothstep(4.0, 70.0, dS);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.15, 0.14), shallow * 0.7);
+          diffuseColor.a *= mix(1.0, 0.72, shallow * shallow);
+          float lap = (1.0 - smoothstep(0.0, 6.0, dS)) * (0.55 + 0.45 * sin(uWT * 1.6 + vAlphaMapUv.x * 900.0 + vAlphaMapUv.y * 700.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.78, 0.76), lap * 0.35);`); };
+    m.customProgramCacheKey = () => 'water-shallows';
     const g = new THREE.PlaneGeometry(w * CELL, h * CELL); g.rotateX(-Math.PI / 2);
     const mesh = this.water = new THREE.Mesh(g, m); mesh.position.set(T.gx2wx(x0 + w / 2), wy(T.LAKE + 0.6), T.gy2wz(y0 + h / 2)); mesh.receiveShadow = true; this.scene.add(mesh);
     this.waterBox = { x0, y0, w, h };
   }
   buildRoads() {
     const W_ = { 1: 9, 2: 8, 3: 7, 4: 6, 5: 4, 6: 3.2 }, COL = { 1: 0x45433f, 2: 0x4a4844, 3: 0x4e4c47, 4: 0x5a5752, 5: 0x6c675e, 6: 0x8f7c5c };
-    const pos = [], col = [], ind = []; let vi = 0; const c = new THREE.Color();
+    const pos = [], col = [], ind = [], rdA = []; let vi = 0; const c = new THREE.Color();
     for (const r of T.ROADS) { const pts = []; for (let k = 0; k < r.p.length; k += 2) pts.push([r.p[k], r.p[k + 1]]);
       const dense = []; for (let k = 0; k < pts.length - 1; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], L = Math.hypot(x1 - x0, y1 - y0) * CELL, n = Math.max(1, Math.ceil(L / 12)); for (let j = 0; j < n; j++) dense.push([x0 + (x1 - x0) * j / n, y0 + (y1 - y0) * j / n]); }
       dense.push(pts[pts.length - 1]); if (dense.length < 2) continue;
-      const hw = W_[r.k] / 2 / CELL; c.set(COL[r.k]); c.convertSRGBToLinear();
+      const hw = W_[r.k] / 2 / CELL; c.set(COL[r.k]); // THREE.Color.set already converts the sRGB hex to linear
+      let along = 0;
       for (let k = 0; k < dense.length; k++) { const a = dense[Math.max(0, k - 1)], b = dense[Math.min(dense.length - 1, k + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-        const [x, y] = dense[k]; for (const s of [-1, 1]) { const px = x - dy * hw * s, py = y + dx * hw * s; pos.push(T.gx2wx(px), wy(T.elevAt(px, py)) + 1.2 + (r.k <= 2 ? .4 : 0), T.gy2wz(py)); col.push(c.r, c.g, c.b); }
-        if (k > 0) { const o = vi + (k - 1) * 2; ind.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } }
+        if (k) along += Math.hypot(dense[k][0] - dense[k - 1][0], dense[k][1] - dense[k - 1][1]) * CELL;
+        const [x, y] = dense[k]; for (const s of [-1, 1]) { const px = x - dy * hw * s, py = y + dx * hw * s; pos.push(T.gx2wx(px), wy(T.elevAt(px, py)) + 1.2 + (r.k <= 2 ? .4 : 0), T.gy2wz(py)); col.push(c.r, c.g, c.b); rdA.push(s, along, r.k); }
+        if (k > 0) { const o = vi + (k - 1) * 2; ind.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
       vi += dense.length * 2; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ind); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('rd', new THREE.Float32BufferAttribute(rdA, 3)); g.setIndex(ind); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // road surface detail: asphalt grain and wear in the wheel tracks, white edge lines on highways, a broken centre
+    // line on sealed roads, a darker gutter on town streets, and loose gravel with a grassy crown on fire trails
+    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: this.detailTex };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rd; varying vec3 vRd; varying vec3 vWpR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRd = rd; vWpR = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; varying vec3 vRd; varying vec3 vWpR;').replace('#include <map_fragment>', `#include <map_fragment>
+        float side = vRd.x, al = vRd.y, kind = vRd.z, a = abs(side); vec3 col = diffuseColor.rgb;
+        float n1 = texture2D(uDetail, vWpR.xz / 3.1).r, n2 = texture2D(uDetail, vWpR.xz / 0.7).r;
+        float fw = fwidth(al) + fwidth(side) * 4.0, fade = 1.0 - smoothstep(0.4, 3.0, fw); // markings fade out where they would alias
+        if (kind < 5.5) { col *= 0.86 + 0.2 * n2 + 0.1 * n1; col *= 1.0 + 0.1 * (1.0 - smoothstep(0.1, 0.25, abs(a - 0.5))); // grain, polished wheel tracks
+          if (kind < 3.5) col = mix(col, vec3(0.82), fade * (smoothstep(0.84, 0.86, a) - smoothstep(0.9, 0.92, a)));                       // edge lines
+          if (kind < 4.5) col = mix(col, vec3(0.8), fade * (1.0 - smoothstep(0.025, 0.045, a)) * step(fract(al / 12.0), 0.25));          // broken centre line
+          if (kind > 3.5) col *= 1.0 - 0.25 * smoothstep(0.85, 1.0, a); }                                                              // kerb and gutter
+        else { col *= 0.8 + 0.35 * n2; col = mix(col, col * vec3(0.75, 0.85, 0.6), (1.0 - smoothstep(0.0, 0.25, a)) * 0.6); col *= 1.0 - 0.3 * smoothstep(0.7, 1.0, a); }
+        diffuseColor.rgb = col;`); };
+    m.customProgramCacheKey = () => 'roads-v2';
     this.roads = new THREE.Mesh(g, m); this.roads.receiveShadow = true; this.scene.add(this.roads);
     // route list for traffic: major roads only
     this.routes = T.ROADS.filter(r => r.k <= 3 && r.p.length >= 6).map(r => { const pts = []; for (let k = 0; k < r.p.length; k += 2) pts.push(new THREE.Vector3(T.gx2wx(r.p[k]), wy(T.elevAt(r.p[k], r.p[k + 1])) + 3, T.gy2wz(r.p[k + 1]))); return pts; });
   }
-  buildExisting() {
-    const list = T.BUILDINGS.filter(b => b[2] * b[3] >= 25); const n = list.length;
-    const wall = new THREE.BoxGeometry(1, 1, 1); wall.translate(0, 0.5, 0);
-    const roof = new THREE.BufferGeometry(); // unit gable prism
-    const v = [-.5, 0, -.5, .5, 0, -.5, 0, 1, -.5, -.5, 0, .5, .5, 0, .5, 0, 1, .5];
-    roof.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); roof.setIndex([0, 2, 1, 3, 4, 5, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4, 0, 1, 4, 0, 4, 3]); roof.computeVertexNormals();
-    const wm = new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0x000000 }), rm = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.2 });
-    const wi = this.exWalls = new THREE.InstancedMesh(wall, wm, n), ri = this.exRoofs = new THREE.InstancedMesh(roof, rm, n);
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    const WALLS = [0xe8e2d4, 0xd9cdb6, 0xb58d64, 0x8c6a4a, 0xcfc8bb, 0x9fa3a0, 0xefe9dc], ROOFS = [0x3b444b, 0x5a6266, 0x2f3a3f, 0x7a5040, 0x6e7c7f, 0x4a5a4a];
-    this.exList = list;
-    list.forEach((b, k) => { const [gx, gy, l1, l2, ang, cls, ht] = b, area = l1 * l2, h0 = Math.max(T.elevAt(gx, gy), T.elevAt(gx + .3, gy), T.elevAt(gx, gy + .3));
-      const hsh = ((k * 2654435761) >>> 0) % 1000 / 1000, storeys = ht ? Math.max(1, Math.round(ht / 3.2)) : area > 500 ? 2 : hsh < .28 ? 2 : 1, wh = storeys * 3.1;
-      q.setFromAxisAngle(up, -ang); p.set(T.gx2wx(gx), wy(h0) - 0.5, T.gy2wz(gy)); s.set(l1, wh + 0.5, l2); M.compose(p, q, s); wi.setMatrixAt(k, M);
-      c.setHex(WALLS[(k * 7) % WALLS.length]); wi.setColorAt(k, c);
-      const pitch = area > 600 ? 0.12 : 0.28; p.y += wh + 0.5; s.set(l1 * 1.04, Math.min(l1, l2) * pitch, l2 * 1.04); M.compose(p, q, s); ri.setMatrixAt(k, M); c.setHex(ROOFS[(k * 13) % ROOFS.length]); ri.setColorAt(k, c); });
-    wi.castShadow = ri.castShadow = true; wi.receiveShadow = true; this.scene.add(wi); this.scene.add(ri);
-  }
-  buildTrees() {
-    const target = { low: 12000, mid: 32000, high: 60000 }[this.q] || 32000;
-    const cand = []; for (let i = 0; i < W * H; i++) { if (T.water[i] || T.bcount[i] || T.droad[i] < 12) continue; const l = T.lc[i]; const p = l === 10 ? 0.35 + T.treef[i] / 9 * 0.65 : l === 20 ? 0.18 : (l === 30 || l === 40) ? T.treef[i] / 9 * 0.5 + 0.012 : l === 50 ? 0.06 : 0; if (p > 0) cand.push([i, p]); }
-    const sum = cand.reduce((s, c) => s + c[1], 0), r = makeRng(42).next, k = target / sum;
-    const trunk = new THREE.CylinderGeometry(0.18, 0.28, 1, 5); trunk.translate(0, 0.5, 0);
-    const crownA = new THREE.IcosahedronGeometry(0.42, 0); crownA.translate(0.05, 0.78, 0); const crownB = new THREE.IcosahedronGeometry(0.32, 0); crownB.translate(-0.18, 0.62, 0.12); const crownC = new THREE.IcosahedronGeometry(0.28, 0); crownC.translate(0.16, 0.6, -0.14);
-    const paint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-    const geo = mergeGeometries([paint(trunk, 0x6b5e50), paint(crownA, 0xd8dccd), paint(crownB, 0xbfc6b2), paint(crownC, 0xe6e6d8)].map(g => g.toNonIndexed()));
-    const pts = []; for (const [i, p] of cand) { let n = p * k; while (n > 0) { if (r() < Math.min(1, n)) pts.push([i % W + r(), ((i / W) | 0) + r()]); n -= 1; } }
-    const mesh = this.trees = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), pts.length);
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    this.treePts = pts;
-    pts.forEach(([gx, gy], j) => { const h = 9 + r() * 14 * (T.lc[T.idx(gx, gy)] === 10 ? 1 : 0.6); q.setFromAxisAngle(up, r() * 6.28); p.set(T.gx2wx(gx), wy(T.elevAt(gx, gy)) - 0.5, T.gy2wz(gy)); s.set(h * 0.75, h, h * 0.75); M.compose(p, q, s); mesh.setMatrixAt(j, M); const t = 0.8 + r() * 0.35; c.setRGB(.09 * t, .12 * t, .06 * t); mesh.setColorAt(j, c); });
-    mesh.castShadow = this.q === 'high'; mesh.receiveShadow = true; this.scene.add(mesh);
-  }
+  // the real town from OSM footprints, in detail (town.js); exList is kept for anything that lists them
+  buildExisting() { this.wy = wy; const t0 = performance.now(); this.exList = T.BUILDINGS.filter(b => b[2] * b[3] >= 25); this.town = buildTown(this);
+    this.stats = { ...(this.stats || {}), buildings: this.town.count, parkedCars: this.town.nCars, streetLights: this.town.nLights, townMs: Math.round(performance.now() - t0) }; }
+  buildTrees() { this.wy = wy; const t0 = performance.now(); this.forest = buildForest(this, this.town?.garden || []); const t1 = performance.now(); this.rocks = buildRocks(this); this.stats = { ...(this.stats || {}), trees: this.forest.count, treeMs: Math.round(t1 - t0), rocks: this.rocks.count, rockMs: Math.round(performance.now() - t1) }; }
   // ----- close-up detail: grass tussocks, shrubs and rocks near the camera; boats and cars -----
   buildLife() {
     const cap = { low: [2500, 900, 400], mid: [7000, 2200, 900], high: [12000, 3500, 1500] }[this.q] || [7000, 2200, 900];
-    const tus = new THREE.ConeGeometry(0.55, 1, 5, 1, true); tus.translate(0, 0.45, 0);
+    const tus = (() => { const pos = [], rr = makeRng(3).next; for (let k = 0; k < 9; k++) { const a = rr() * 6.283, l = 0.75 + rr() * 0.5, lean = 0.25 + rr() * 0.35, bw = 0.06, ox = Math.cos(a) * 0.12, oz = Math.sin(a) * 0.12, tx = ox + Math.cos(a) * lean, tz = oz + Math.sin(a) * lean, px = -Math.sin(a) * bw, pz = Math.cos(a) * bw;
+      pos.push(ox - px, 0, oz - pz, ox + px, 0, oz + pz, tx, l, tz); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })(); // a tussock: a clump of leaning blades
     const shr = new THREE.IcosahedronGeometry(0.6, 0); shr.scale(1, 0.7, 1); shr.translate(0, 0.35, 0);
     const rock = new THREE.DodecahedronGeometry(0.6, 0); rock.scale(1.2, 0.55, 0.9); rock.translate(0, 0.1, 0);
     const mk = (g, n, o) => { const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, ...o }), n); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = this.q === 'high'; this.scene.add(m); return m; };
@@ -287,14 +351,8 @@ export class World {
     this.boatMesh = new THREE.InstancedMesh(bg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), nb); this.boatMesh.castShadow = true; this.scene.add(this.boatMesh);
     const wake = new THREE.PlaneGeometry(3, 26); wake.rotateX(-Math.PI / 2); wake.translate(0, 0, 15);
     this.wakeMesh = new THREE.InstancedMesh(wake, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }), nb); this.scene.add(this.wakeMesh);
-    // cars on town and main roads
-    const roads = []; for (const rd of T.ROADS) { if (rd.k > 4 || rd.p.length < 4) continue; const pts = []; for (let k = 0; k < rd.p.length; k += 2) pts.push(rd.p[k], rd.p[k + 1]); let L = 0; for (let k = 2; k < pts.length; k += 2) L += Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]); if (L > 6) roads.push({ pts, L, k: rd.k }); }
-    const near = roads.filter(rd => Math.hypot(rd.pts[0] - T.TOWN.x, rd.pts[1] - T.TOWN.y) < 140 || rd.k <= 2);
-    const nc = { low: 0, mid: 40, high: 80 }[this.q] ?? 40, CC = [0xf2f2f2, 0x1d1f22, 0x9aa0a6, 0x8b1e1e, 0x234a7a, 0xd8d2c4, 0x3c5a3c, 0x5b6066];
-    const car = new THREE.BoxGeometry(1.9, 1.4, 4.4); car.translate(0, 0.7, 0); const top = new THREE.BoxGeometry(1.7, 0.7, 2.2); top.translate(0, 1.6, -0.2); const cg = mergeGeometries([car, top]);
-    this.carMesh = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.4 }), Math.max(1, nc)); this.carMesh.count = nc; this.carMesh.castShadow = this.q === 'high'; this.scene.add(this.carMesh);
-    const c = new THREE.Color();
-    this.traffic = near.length ? Array.from({ length: nc }, (_, i) => { const rd = near[(r() * near.length) | 0]; c.setHex(CC[i % CC.length]); this.carMesh.setColorAt(i, c); return { rd, s: r() * rd.L, dir: r() < .5 ? 1 : -1, v: (rd.k <= 2 ? 22 : 12) * (0.7 + r() * 0.5) / CELL }; }) : [];
+    // traffic on the real road network (traffic.js)
+    this.traffic = buildTraffic(this);
     this.lifeT = 0;
   }
   lifeFrame(dt) {
@@ -307,8 +365,8 @@ export class World {
         for (let y = Math.floor(gy0 - R); y <= gy0 + R; y += sp) for (let x = Math.floor(gx0 - R); x <= gx0 + R; x += sp) {
           const h = (Math.imul(Math.round(x / sp) | 0, 73856093) ^ Math.imul(Math.round(y / sp) | 0, 19349663)) >>> 0, u1 = (h % 1000) / 1000, u2 = ((h >>> 10) % 1000) / 1000, u3 = ((h >>> 20) % 1000) / 1000;
           const px = x + (u2 - .5) * sp, py = y + (u3 - .5) * sp; if (Math.hypot(px - gx0, py - gy0) > R || !T.inb(px, py)) continue; const i = T.idx(px, py);
-          if (T.water[i] || T.bcount[i] || T.droad[i] < 8) continue; const l = T.lc[i], sl = T.slope[i];
-          const kind = sl > 24 && u1 < .5 ? 2 : (l === 20 || l === 10) && u1 < .45 ? 1 : (l === 30 || l === 40 || l === 90 || l === 20) ? 0 : (l === 60 && u1 < .4) ? 2 : -1;
+          if (T.water[i] || T.bcount[i] || T.droad[i] < 8 || (T.dlake[i] < 90 && T.elev[i] < T.LAKE + 5)) continue; const l = T.lc[i], sl = T.slope[i];
+          const kind = (l === 30 || l === 40 || l === 90 || l === 20 || l === 100 || (l === 10 && u1 < .5)) ? 0 : -1; // tussock grass only: shrubs and rocks are now full 3D scatter (trees.js, rocks.js)
           if (kind < 0 || n[kind] >= caps[kind]) continue;
           const sc = kind === 0 ? 1.1 + u2 * 1.4 : kind === 1 ? 1.4 + u3 * 2.6 : 0.6 + u2 * 2.2;
           q.setFromAxisAngle(up, u3 * 6.28); pv.set(T.gx2wx(px), wy(T.elevAt(px, py)) - 0.05, T.gy2wz(py)); sv.set(sc * (kind === 0 ? 1.5 : 1), sc * (kind === 0 ? 0.45 + u1 * .35 : 1), sc * (kind === 0 ? 1.5 : 1)); M.compose(pv, q, sv);
@@ -321,14 +379,9 @@ export class World {
     if (this.boats) { this.boats.forEach((b, i) => { const nx = b.x + Math.sin(b.h) * b.v * ts * 3, ny = b.y + Math.cos(b.h) * b.v * ts * 3; if (this.deepOk(nx, ny)) { b.x = nx; b.y = ny; b.h += Math.sin(this.t * 0.07 + i) * 0.002; } else b.h += 0.9 + (i % 3) * 0.3;
         q.setFromAxisAngle(up, b.h + Math.PI); pv.set(T.gx2wx(b.x), lv + Math.sin(this.t * 1.7 + i) * 0.08, T.gy2wz(b.y)); sv.set(1, 1, 1); M.compose(pv, q, sv); this.boatMesh.setMatrixAt(i, M); pv.y = lv + 0.05; M.compose(pv, q, sv); this.wakeMesh.setMatrixAt(i, M); });
       this.boatMesh.instanceMatrix.needsUpdate = true; this.wakeMesh.instanceMatrix.needsUpdate = true; this.boatMesh.visible = this.wakeMesh.visible = dist < 9000; }
-    if (this.traffic?.length) { const show = dist < 5000; this.carMesh.visible = show; if (show) { this.traffic.forEach((c, i) => { const rd = c.rd, P = rd.pts; c.s += c.dir * c.v * ts; if (c.s > rd.L) { c.s = rd.L; c.dir = -1; } if (c.s < 0) { c.s = 0; c.dir = 1; }
-          let acc = 0, k = 2; for (; k < P.length; k += 2) { const L = Math.hypot(P[k] - P[k - 2], P[k + 1] - P[k - 1]); if (acc + L >= c.s) break; acc += L; } k = Math.min(k, P.length - 2);
-          const ax = P[k - 2], ay = P[k - 1], bx = P[k], by = P[k + 1], L = Math.hypot(bx - ax, by - ay) || 1, f = clamp((c.s - acc) / L, 0, 1), dx = (bx - ax) / L, dy = (by - ay) / L, side = c.dir * 1.6 / CELL;
-          const x = ax + (bx - ax) * f - dy * side, y = ay + (by - ay) * f + dx * side; q.setFromAxisAngle(up, Math.atan2(dx * c.dir, dy * c.dir)); pv.set(T.gx2wx(x), wy(T.elevAt(x, y)) + 1.3, T.gy2wz(y)); sv.set(1, 1, 1); M.compose(pv, q, sv); this.carMesh.setMatrixAt(i, M); });
-        this.carMesh.instanceMatrix.needsUpdate = true; } }
+    this.traffic?.update(dt, this.camera.position, this.controls.target, this.night || 0, this.timeScale || 1);
   }
-  hideTreesNear(gx, gy, rCells) { const M = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0); let ch = 0;
-    this.treePts.forEach(([x, y], j) => { if (Math.hypot(x - gx, y - gy) < rCells) { this.trees.setMatrixAt(j, zero); ch = 1; } }); if (ch) this.trees.instanceMatrix.needsUpdate = true; }
+  hideTreesNear(gx, gy, rCells) { this.forest?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 6); this.rocks?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 4); }
   buildLabels() {
     const L = this.labelLayer = document.createElement('div'); L.className = 'labels'; this.el.appendChild(L);
     const add = (text, gx, gy, cls, yOff = 60) => { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.textContent = text; L.appendChild(d); const p = worldPos(gx, gy); p.y += yOff; this.labels.push({ d, p, cls }); return d; };
@@ -351,12 +404,6 @@ export class World {
   setSiteHighlight(id) { for (const [k, m] of this.siteMarks) { const on = k === id; m.ring.material.color.set(on ? 0xffffff : m.state === 'owned' ? 0x8fd17a : 0xffd36b); m.fill.material.opacity = on ? 0.3 : 0.14; m.d.classList.toggle('hl', on); } }
   removeSiteMark(id) { const m = this.siteMarks.get(id); if (!m) return; this.scene.remove(m.ring); this.scene.remove(m.fill); m.d.remove(); this.siteMarks.delete(id); }
   buildDynamic() {
-    // cars on major roads
-    const car = new THREE.BoxGeometry(2, 1.5, 4.4); car.translate(0, .75, 0);
-    const n = this.q === 'low' ? 20 : 60; this.cars = new THREE.InstancedMesh(car, new THREE.MeshStandardMaterial({ roughness: .4, metalness: .5 }), n);
-    const c = new THREE.Color(), CC = [0xdedede, 0x2b2b2b, 0x7a1e1e, 0x2e4a73, 0x8b8d8f, 0xc9b38a, 0x1f4d3a];
-    this.carState = Array.from({ length: n }, (_, i) => { c.setHex(CC[i % CC.length]); this.cars.setColorAt(i, c); return { r: i % Math.max(1, this.routes.length), t: Math.random(), v: (0.012 + Math.random() * 0.01) * (Math.random() < .5 ? 1 : -1) }; });
-    this.cars.castShadow = true; this.scene.add(this.cars);
     // helicopter (Chris)
     const heli = this.heli = new THREE.Group(); const body = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 10), new THREE.MeshStandardMaterial({ color: 0xc23b22, metalness: .3, roughness: .4 })); body.scale.set(1, .9, 2.0);
     const glass = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 8, 0, 6.28, 0, 1.2), new THREE.MeshStandardMaterial({ color: 0x223344, metalness: .9, roughness: .1 })); glass.position.set(0, .35, -1.7); glass.rotation.x = -1.1;
@@ -484,16 +531,12 @@ export class World {
     const camH = Math.max(0, this.camera.position.y - wy(T.LAKE)), fNear = smokeK ? 3000 : (9000 - mist * 6000) + camH * 0.6, fFar = smokeK ? 26000 : (85000 - mist * 45000) + camH * 1.5;
     this.scene.fog.near = fNear; this.scene.fog.far = Math.min(fFar, 200000);
     if (!this.envT || this.t - this.envT > 6) { this.envT = this.t; if (this.envRT) this.envRT.dispose(); const sc = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000); Object.entries(this.sky.material.uniforms).forEach(([k, v]) => { if (s2.material.uniforms[k]) s2.material.uniforms[k].value = v.value?.clone ? v.value.clone() : v.value; }); sc.add(s2); this.envRT = this.pmrem.fromScene(sc); this.scene.environment = this.envRT.texture; }
-    this.exWalls.material.emissive.setRGB(night * .55, night * .42, night * .2); setNight(night);
-    this.waterNormal.offset.x = this.t * 0.01; this.waterNormal.offset.y = this.t * 0.006;
-    // traffic
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), pp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    if (this.routes.length) this.carState.forEach((cs, i) => { const rt = this.routes[cs.r]; cs.t += cs.v * dt * 20 / rt.length * (this.timeScale || 1); if (cs.t > 1) cs.t -= 1; if (cs.t < 0) cs.t += 1;
-      const f2 = cs.t * (rt.length - 1), k = Math.floor(f2), a = rt[k], b = rt[Math.min(rt.length - 1, k + 1)]; pp.lerpVectors(a, b, f2 - k); const ang = Math.atan2(b.x - a.x, b.z - a.z) + (cs.v < 0 ? Math.PI : 0); q.setFromAxisAngle(up, ang); M.compose(pp, q, s); this.cars.setMatrixAt(i, M); });
-    this.cars.instanceMatrix.needsUpdate = true;
+    archNight.value = night; setNight(night); this.town?.update(this.camera.position, night, { low: 1000, high: 2300 }[this.q] || 1700);
+    if (this.uWaterT) this.uWaterT.value = this.t; this.waterNormal.offset.x = this.t * 0.01; this.waterNormal.offset.y = this.t * 0.006;
     if (this.heli.visible) this.rotor.rotation.y += dt * 40;
     this.weatherFrame(dt); this.fireFrame(dt);
     this.syncNear();
+    const windK = this.weather === 'rain' || this.weather === 'hail' ? 2.2 : this.fireActive ? 1.8 : 1; this.forest?.update(this.camera.position, this.t, windK); this.bandTrees?.update(this.camera.position, this.t, windK); this.rocks?.update(this.camera.position, this.t, 0);
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
   }
