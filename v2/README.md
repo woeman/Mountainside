@@ -1,0 +1,61 @@
+# Mountainside: Jindabyne
+
+*Fortune favours the well insured.*
+
+Mountainside is version 2 of *High Stakes: Jindabyne*. It is a browser-based 3D strategy game about property development,
+insurance, reinsurance and catastrophe. You play it on the **real terrain of Jindabyne and Lake Jindabyne, NSW**,
+from 2027 to 2050.
+
+You run Harry's development company and work through a five-act campaign. Choose an ambition, build and insure, and
+take the advice of a team who often disagree. Get through fires, floods and insurance crises, and leave the company
+and the town better off by 2050.
+
+V2 keeps the V1 economic, development, catastrophe, insurance and reinsurance models unchanged, with one deliberate
+exception: High Country Mutual's balance (cheaper reinsurance and a capacity limit, so the Mutual can break even and
+chapter 13 can be won; see `docs/CHANGELOG.md`). A test proves everything else still matches V1. On top of that model, V2 adds a campaign structure, victory paths, headquarters and board meetings, a
+newspaper, cinematic catastrophe reports, rebuilt 3D buildings, audio and a new visual identity built on the four
+supplied artworks.
+
+## Play it
+
+* Open `dist/index.html` in Chrome (or Edge, Firefox or Safari). It is a single self-contained file of about
+  13.0 MB, including the artwork, portraits and satellite image, and it works offline. Fonts fall back to system fonts.
+* On a slow machine, choose *Settings → Graphics quality → Low* and reload.
+* Saves are kept in this browser under a new name, so V1 saves are never touched. To open a V1 game, use
+  *Load game*, then *Games from High Stakes: Jindabyne (version 1)*.
+
+## Build from source
+
+```
+npm install          # three@0.160.0 and esbuild
+npm run build        # writes dist/index.html
+npm test             # simulation tests, including the V1 baseline comparison
+node tools/bot.mjs 7 mixed     # balancing bot: an automated developer plays to 2050
+NODE_PATH=<playwright> node tests/e2e/v2_campaign.cjs   # browser play-through
+```
+
+## Layout
+
+| Path | What |
+|---|---|
+| `assets/art/` | The four supplied artworks (WebP), embedded at build time |
+| `src/assets.js` | Asset manifest: every illustrated asset, its role, and slots for future art (see `docs/ASSET_MANIFEST.md`) |
+| `src/sim/` | Simulation: hazards, catastrophe model, insurers, economy, development finance, accounts (unchanged from V1 apart from two neutral hooks and the V2.2 Mutual balance) |
+| `src/sim/paths.js` | **V2:** the five ambitions, act milestones, the board stress test. Read-only on the state |
+| `src/sim/board.js` | **V2:** board resolutions (money-conserving), advisers' data-driven views on resolutions and plans |
+| `src/story/campaign.js` | Chapters, now grouped into acts. Includes the new Act IV route, *A Safer Mountain* |
+| `src/story/chronicle.js` | **V2:** *The Alpine Chronicle*, a monthly paper generated from game events |
+| `src/ui/scenes.js` | **V2:** full-screen scenes: menu, briefings, HQ, annual review, Chronicle, loss reports, epilogue, failure |
+| `src/ui/theme_v2.css` | **V2:** the visual system (palette, type, glass chrome, parchment documents) |
+| `src/render/buildings.js` | **V2:** rebuilt building models: eight types, variants, landscaping, seven construction stages, lit windows |
+| `src/render/preview.js` | **V2:** catalogue pictures rendered from the in-game models |
+| `src/audio.js` | **V2:** procedural music and ambience with separate volume controls |
+| `tests/` | Node tests, the V1 baseline fingerprint, and browser play-throughs in `tests/e2e/` |
+| `docs/` | Brief, roadmap and audit, asset manifest, changelog, test results, data sources, models |
+
+## Important
+
+Hazard maps, premiums, land values, characters and all companies are fictional game models. They are not hazard
+assessments, valuations or advice, and nothing in the game describes a real property or owner. The bushfire
+aftermath painting is an illustration, not the modelled fire's footprint. See `docs/MODELS.md` and
+`docs/DATA_SOURCES.md`.

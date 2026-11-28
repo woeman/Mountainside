@@ -1,0 +1,179 @@
+# Changelog
+
+## 2.2.0, 28 November 2026: High Country Mutual balance
+
+The only deliberate change to the simulation since V1. It affects High Country Mutual and nothing else:
+development, the other insurers, the player's own property insurance and the catastrophe model are unchanged.
+
+**Why.** Reinsurance took about 77% of the Mutual's premium (65–100% across test runs), so the Mutual lost money in
+an average year whatever the player did, and every extra home made it worse. In the chapter 13 insurance crisis it
+took on about 2,500 homes overnight and went insolvent at every setting tried, so chapter 13 could not be won. Full
+analysis: `mutual-reinsurance-balance.md` in the project's proposals folder.
+
+* **Cheaper reinsurance** (`priceTower()` in `src/sim/cat.js`). The reinsurer's load falls from 1.2 + 0.15 × layer to
+  1.1 + 0.1 × layer, and the minimum rate on line from 2.0% / 1.1% / 0.7% / 0.5% to 1.2% / 0.6% / 0.4% / 0.3% of the
+  layer. The V1 values are kept as `V1_REINS`. Reinsurance now takes about 45–75% of premium before the crisis.
+  At ×1.25 the Mutual roughly breaks even in an average year; at the default ×1.1 it loses a little.
+* **A capacity limit** (`mutualCapacity()` in `src/sim/insurance.js`). The Mutual turns away new homes once taking
+  more would push its projected solvency at the next 1 July renewal below 130%. Existing customers always renew. The
+  projection uses the capital requirement and reinsurance cost per dollar of premium measured at the last binding
+  (cautious defaults before the first one) and assumes an average year breaks even, so the part of next July's
+  reinsurance bill not yet covered by premium still to come is set aside. The player can move the
+  limit between 110% and 200% on the Pricing tab. The Overview tab shows whether the Mutual is accepting new
+  customers, the price preview shows homes turned away, and Kristine warns once when the Mutual is full.
+* **Jon's pricing hint.** Below ×1.25 on the Pricing tab, Jon reminds the player that reinsurance takes well over
+  half of every premium dollar.
+* **Chapter 13 goal.** "Protection gap below 12%" becomes "below 20%", or 3 points above the gap just before the
+  crisis if that was already higher. V1's 12% was below the pre-crisis gap in most games. It now also needs nine
+  months of renewals since the crisis (otherwise it was met on day one, before households had been dropped), a
+  reinsurance binding since the crisis, and a projected solvency of at least 120% (shown on the Mutual's Overview as
+  "Solvency forecast for next 1 July"). The Act IV milestone uses the same gap target.
+* **V1 baseline test.** The Mutual's numbers now differ from V1 on purpose. `tests/fingerprint.mjs` switches the
+  capacity limit off (`capLimit = 0`), which restores V1's rules for that run; the fingerprint never prices
+  reinsurance, so the cheaper pricing does not enter it. Seeds 11, 23 and 2027 still match V1 exactly, which proves
+  nothing outside the Mutual moved. `tests/mutual_balance.test.mjs` checks the deliberate differences.
+
+## 2.1.0, 28 November 2026: campaign validation and the art pack
+
+### Fixes found by playing Act V and Legacy
+* **Blocker:** the bank refused any loss-making project before chapter 15, even one paid entirely from the company's
+  own cash. Worker housing loses money on every site at every date in the model (it pays its way in rent, not in
+  book profit), so the Community Builder landmark (120 worker beds) could not be built in Act V. Hill Top
+  Panorama houses also lose money in small stages until the late 2030s. The bank now refuses only plans that borrow;
+  a plan with a 100% equity share goes ahead, and the toast and chapter 14 hint say so. No simulation maths changed.
+* The Act V summary said "Next: Act Epilogue". It now says "Next: Your Legacy, free play to 2050".
+* Yes/no milestones showed "Not yet / Passed". They now show only "Not yet".
+* The 2050 epilogue said "You set out to be the Mountainside Dynasty". Reworded.
+
+### Art pack (approved concepts, 28 November 2026)
+* Twelve painted neutral portraits replace the procedural face when a character is neutral. Every other mood keeps
+  its procedural expression. Icons under 40 px use a tighter head crop.
+* Flood, storm and landslip illustrations on the matching loss reports only, each with a caption saying it is an
+  illustration, not the event. Heavy rain shows flood or landslip, whichever did more damage in that event
+  (`strike()` now also records damage by cause; no result changes). Hail and wind use the storm scene. The fire
+  painting stays fire-only.
+* `tools/prep_art.py` converts the PNG sources to the shipped WebP files.
+
+### Story (from the art direction and story handoff, checked against existing dialogue)
+* The 2050 epilogue adds "Your record": projects and dwellings, worker beds, what was built at Hill Top, the Act IV
+  route, the Mutual, retrofits, gifts to the regional fund, catastrophes and the uninsured share, and debt. All
+  from tracked state.
+* Act IV briefing: Roxanne and Harry frame the route choice in one line each.
+* Flood and landslip reports: one line from Liam on why water collected or the hill gave way.
+* Not added, because the game already says it: the draft lines restating the illustration caption, Tim's
+  walk-through of the report order (the report shows it), and the Act IV lines on Mutual capital and reinsurance
+  (the route-choice screen and chapter 12 already cover them).
+
+## 2.0.0 (Mountainside), 28 November 2026
+
+### Campaign and goals
+* Five acts plus Legacy:
+  * I *The First Million*;
+  * II *The Alpine Boom*;
+  * III *The Mountain Burns*;
+  * IV *The Protection Gap*;
+  * V *The Last Frontier*;
+  * Legacy, which runs to 2050.
+* Each act has a painted briefing, milestones with progress bars, a reward and an act summary. An act ends only when
+  its milestones are met.
+* Act I milestones:
+  * finish and sell or let a project;
+  * reach $1m of profit, counting profit made and profit expected on projects under way;
+  * keep loans in good standing and cash above zero.
+* Act rewards change real parameters:
+  * Act I: loan rate −0.25%;
+  * Act II: sales demand +10% for a year;
+  * Act IV: reinsurance −10%.
+* Act IV starts with a board decision. Found the Mutual (chapters 11 to 13), or take the new route, *A Safer
+  Mountain*: fund the regional resilience fund, retrofit 300 homes on the bush edge and keep all your own properties insured through the crisis. (Tested: retrofits lower premiums for the homes they touch but do not by themselves undo an insurer withdrawing, so this route does not promise a smaller protection gap.)
+* Act V's landmark depends on your ambition:
+  * Property Magnate: 30 dwellings at Hill Top;
+  * Insurance Titan: 800 Mutual policies at 150% solvency;
+  * Community Builder: 120 worker beds;
+  * Resilience Architect: 300 retrofits.
+  * Act V also requires passing the board stress test.
+* Five ambitions with published targets:
+  * Property Magnate;
+  * Insurance Titan;
+  * Community Builder;
+  * Resilience Architect;
+  * Mountainside Dynasty (all four at 75% or better).
+* You choose an ambition at the start and can change it in HQ. The sandbox can use one too.
+* A 2050 epilogue judges the record against the chosen ambition.
+* Company failure:
+  * Running short of cash is survivable, with the existing warning.
+  * Six months overdrawn while owing more than you own ends the company, on a failure screen with options.
+
+### Company
+* Headquarters, with six tabs:
+  * Portfolio: projects with cost and profit, holdings and the land bank;
+  * Funding: loans, plus gifts to the regional fund;
+  * Insurance: cover by insurer, and an "insure everything" button;
+  * Risk: the stress test, the catastrophe history and modelled exposure;
+  * Board;
+  * Ambition.
+* Annual review every January: the year's figures against last year, what happened, progress on your ambition, and
+  the advisers' views.
+* One board resolution a year. Each has real, money-conserving effects. The options are:
+  * hold cash;
+  * a marketing campaign;
+  * a dividend, which lowers the loan rate for a year;
+  * a regional resilience fund contribution;
+  * recapitalising the Mutual.
+* Each director takes a position computed from the live numbers.
+* In the planner, Harry, Leila, Liam and Roxanne each take a position on the plan in front of you.
+
+### The world
+* *The Alpine Chronicle*: a monthly fictional paper generated from events, with an archive of 60 editions. It
+  covers:
+  * catastrophes, with damage and uninsured shares;
+  * completions, land deals and planning;
+  * insurer withdrawal, the Mutual and retrofits;
+  * snow seasons, rates, rents and the protection gap.
+* Catastrophes:
+  * a warning banner, with a shortcut to our cover;
+  * the fire spread animation;
+  * a full loss report.
+* The bushfire aftermath painting appears only for fires, captioned as an illustration.
+
+### Look and sound
+* New visual identity:
+  * the brief's palette;
+  * Cormorant Garamond headings with tabular Inter figures;
+  * glass chrome over the map, parchment for documents.
+* New main menu on the dawn painting, with the tagline, a one-sentence goal, Continue, New Campaign, Sandbox,
+  Scenarios, Load game, Settings, How to play and Credits.
+* A persistent objective tracker shows the act, the current step, the milestones and your ambition. It can be
+  collapsed.
+* Rhys's card is now compact, with a *More…* toggle.
+* A season indicator in the top bar.
+* Buildings rebuilt:
+  * eight types with seeded variants (materials, roof forms, decks, carports, awnings, pools, solar);
+  * a driveway, fence, garden and a parked car;
+  * visible mitigation: cleared defensible space, tanks, raised floors, retaining walls, drainage swales and
+    impact-rated roofs;
+  * seven construction stages: surveyed lot, earthworks with an excavator, slab, frame, roof (with a crane on
+    multi-storey jobs), lock-up with wrap and scaffold, then finished;
+  * damaged buildings scaffolded and tarped until repaired;
+  * windows that light up at night.
+  * Each building is merged into one mesh per material.
+* A property catalogue with pictures rendered from the game's own models.
+* Camera presets: whole lake, town, selected site, close-up. Any drag cancels a move.
+* Light presets: planning daylight, living light, dawn, dusk, night.
+* Winter and autumn mist. A darker, properly lit night.
+* Procedural audio:
+  * music that shifts between calm, winter, tension and menu moods, with a fanfare for milestones;
+  * wind, lake water, birds and building-site sounds;
+  * fire crackle;
+  * separate master, music, ambience and effects volumes, and a mute.
+
+### Saves and settings
+* V2 saves use the `msv2-save-` namespace and V2 settings use `msv2-settings`. V1 saves are left untouched and can be
+  opened as a copy.
+* A save file from V1 loads with neutral V2 defaults (`migrateV2`).
+* Reduced motion now also stops the menu pan. Large and extra-large text are unchanged from V1.
+* New keyboard shortcuts: B for headquarters, N for the Chronicle, V for camera views.
+
+### Unchanged on purpose
+* All economic, development, catastrophe, insurance and reinsurance calculations. The baseline test passes for
+  seeds 11, 23 and 2027.

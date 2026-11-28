@@ -1,0 +1,12 @@
+MOUNTAINSIDE V2 — ART + GAME DESIGN HANDOFF
+
+1. Extract this folder into your Claude Code project, next to Mountainside v1.html (or inside the project containing the original source).
+2. Keep the original game unchanged as a backup. The original HTML is not duplicated in this pack.
+3. Open the project directory in Claude Code.
+4. Send this message:
+
+Read Mountainside_V2_Upgrade/CLAUDE_IMPLEMENTATION_BRIEF.md in full and inspect the existing game source and the four supplied artwork files. Implement the Mountainside V2 overhaul described in the brief. Use your own technical and artistic judgement, preserve the simulation and original V1, and prioritize a working playable vertical slice before extending all systems. Please implement and test the game, rather than just producing a plan. Deliver a playable V2 build and report actual test results and limitations.
+
+If you extracted the brief directly into the project root, adjust its path accordingly.
+
+The WebP artwork is optimized from the four original generated 1672x941 images. It is illustrative concept art, not exact geographic imagery or 3D models. Additional character and building-specific artwork has not yet been created.

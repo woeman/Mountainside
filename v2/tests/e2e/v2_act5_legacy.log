@@ -1,0 +1,63 @@
+ready
+ambition ok
+briefing ACT V · 2027 / The Last Frontier
+shot l01_act5_briefing
+start {"ch":14,"step":0,"year":2027,"cash":14300000,"scene":null}
+tracker – | ACT V · 2027 | The Last Frontier | Chapter 14 · The Great Alpine Expansion | Complete 30 dwellings at Hill Top Panorama | ACT MILESTONES | Complete 30 dwellings at Hill Top Panorama | 0 / 30 | Pass the board stress test | Not yet | Ambition: Property Magnate 1% | Details
+shot l02_act5_tracker
+buy land ok
+plan on debt {"type":"house","units":30,"eq":0.4,"tdc":33377421,"equity":15012674,"debt":17522529,"profit":-984411,"margin":-0.029}
+cover true
+lodge on debt ok
+toasts The bank won't lend on a project that loses money. Change the plan, or set the equity share to 100% and pay for it all ourselves.
+projects after refused lodge 0
+plan own cash {"type":"house","units":30,"eq":1,"tdc":31978138,"equity":31135919,"debt":0,"profit":414872,"margin":0.013}
+cover true
+lodge own cash ok
+projects [["hilltop-panorama","approval",30]]
+shot l03_hilltop_lodged
+built? true {"ch":14,"step":1,"year":2029,"cash":36705763,"scene":null}
+tracker – | ACT V · 2029 | The Last Frontier | ACT MILESTONES | ✓ Complete 30 dwellings at Hill Top Panorama | 30 | ✓ Pass the board stress test | Passed | Ambition: Property Magnate 33% | Details
+act V summary ACT V COMPLETE / The Last Frontier {"ch":14,"step":1,"wrap":0,"year":2029,"cash":36705763,"scene":"The Last Frontier"}
+shot l04_act5_summary
+summary text ACT V COMPLETE
+The Last Frontier
+Continue
+JON
+A legacy is starting to take shape.
+Milestones
+✓ Complete 30 dwellings at Hill Top Panorama 30
+✓ Pass the board stress test Passed
+Net assets
+$14.30m → $43.61m
+Dwellings built
+0 → 30
+Cash
+$36.71m
+Uninsured homes in the region
+15%
+Years
+2027 to 2029
+Reward: The board gives you a free hand to 2050.
+
+Next: Your Legacy, free play to 2050.
+
+Continue
+next scene 2027–2050 / Your Legacy
+shot l05_legacy_briefing
+legacy {"ch":15,"step":0,"wrap":0,"year":2029,"cash":36705763,"scene":null}
+tracker – | 2027–2050 · 2029 | Your Legacy | Chapter 15 · Jindabyne 2050 | Shape the region to 2050 | ACT MILESTONES | Reach 2050 | 2029 / 2050 | Ambition: Property Magnate 33% | Details
+shot l06_legacy_tracker
+save/load identical
+epilogue null {"ch":15,"step":0,"wrap":0,"year":2081,"cash":43399977,"scene":null}
+after epilogue {"ch":15,"step":0,"wrap":0,"year":2081,"cash":43399977,"scene":null} – | 2027–2050 · 2081 | Your Legacy | Chapter 15 · Jindabyne 2050 | Shape the region to 2050 | ACT MILESTONES | ✓ Reach 2050 | 2081 | Ambition: Property Magnate 33% | Details
+after 2050 +400 days {"ch":15,"step":0,"wrap":0,"year":2081,"cash":43399977,"scene":null} annual review shown again? 18
+scenes seen ["ANNUAL REVIEW · JANUARY 2028 / The year 2027","ANNUAL REVIEW · JANUARY 2029 / The year 2028","ACT V COMPLETE / The Last Frontier","2027–2050 / Your Legacy","26 MAY 2030 · LOSS REPORT / Extreme fire danger: the Snowy Plains","ANNUAL REVIEW · JANUARY 2030 / The year 2029","22 JUL 2030 · LOSS REPORT / Heavy rain: 251 mm in 24 hours","ANNUAL REVIEW · JANUARY 2031 / The year 2030","6 MAY 2031 · LOSS REPORT / Severe wind: gusts to 144 km/h","ANNUAL REVIEW · JANUARY 2032 / The year 2031","ANNUAL REVIEW · JANUARY 2033 / The year 2032","8 MAR 2033 · LOSS REPORT / Heavy rain: 141 mm in 24 hours","ANNUAL REVIEW · JANUARY 2034 / The year 2033","28 MAR 2034 · LOSS REPORT / Heavy rain: 177 mm in 24 hours","ANNUAL REVIEW · JANUARY 2035 / The year 2034","ANNUAL REVIEW · JANUARY 2036 / The year 2035","ANNUAL REVIEW · JANUARY 2037 / The year 2036","14 JUL 2038 · LOSS REPORT / Severe fire danger: the Grey Mare","21 FEB 2039 · LOSS REPORT / Very High fire danger: the Gaden","22 MAR 2039 · LOSS REPORT / Heavy rain: 157 mm in 24 hours","ANNUAL REVIEW · JANUARY 2039 / The year 2038","ANNUAL REVIEW · JANUARY 2040 / The year 2039","22 FEB 2040 · LOSS REPORT / Heavy rain: 120 mm in 24 hours","25 MAY 2040 · LOSS REPORT / Heavy rain: 209 mm in 24 hours","ANNUAL REVIEW · JANUARY 2041 / The year 2040","22 APR 2041 · LOSS REPORT / Heavy rain: 134 mm in 24 hours","7 APR 2042 · LOSS REPORT / High fire danger: the Cobbin","7 NOV 2042 · LOSS REPORT / Extreme fire danger: the Grey Mare","7 NOV 2042 · LOSS REPORT / Heavy rain: 149 mm in 24 hours","7 JAN 2043 · LOSS REPORT / Heavy rain: 141 mm in 24 hours","ANNUAL REVIEW · JANUARY 2043 / The year 2042","ANNUAL REVIEW · JANUARY 2044 / The year 2043","ANNUAL REVIEW · JANUARY 2045 / The year 2044","3 JUL 2046 · LOSS REPORT / Severe fire danger: the Paupong","13 MAR 2047 · LOSS REPORT / Very High fire danger: the Bimblegumbie","26 AUG 2047 · LOSS REPORT / Very High fire danger: the Wollondibby","26 SEP 2047 · LOSS REPORT / Severe wind: gusts to 147 km/h","20 OCT 2047 · LOSS REPORT / Heavy rain: 177 mm in 24 hours","20 OCT 2047 · LOSS REPORT / Heavy rain: 126 mm in 24 hours","ANNUAL REVIEW · JANUARY 2047 / The year 2046","11 APR 2048 · LOSS REPORT / High fire danger: the Ingebirah","27 NOV 2048 · LOSS REPORT / High fire danger: the Bimblegumbie","27 NOV 2048 · LOSS REPORT / Hailstorm: stones up to 5.6 cm","13 AUG 2049 · LOSS REPORT / Extreme fire danger: the Crackenback","ANNUAL REVIEW · JANUARY 2049 / The year 2048","JINDABYNE, 2050 / The view from 2050","17 AUG 2051 · LOSS REPORT / Very High fire danger: the Bimblegumbie","16 JUN 2053 · LOSS REPORT / High fire danger: the Rocky Plain","12 SEP 2053 · LOSS REPORT / Heavy rain: 119 mm in 24 hours","18 JUN 2055 · LOSS REPORT / Heavy rain: 177 mm in 24 hours","17 JUL 2056 · LOSS REPORT / Severe fire danger: the Kalkite","19 MAR 2058 · LOSS REPORT / Very High fire danger: the Rocky Plain","11 OCT 2058 · LOSS REPORT / Severe fire danger: the Paupong","16 JUN 2060 · LOSS REPORT / Extreme fire danger: the Ingebirah","8 OCT 2060 · LOSS REPORT / Hailstorm: stones up to 3.2 cm","27 OCT 2061 · LOSS REPORT / Severe wind: gusts to 147 km/h","27 JUN 2063 · LOSS REPORT / High fire danger: the Cobbin","28 JUN 2065 · LOSS REPORT / Heavy rain: 134 mm in 24 hours","11 AUG 2066 · LOSS REPORT / Very High fire danger: the Grey Mare","17 JUL 2067 · LOSS REPORT / Very High fire danger: the Snowy Plains","13 DEC 2068 · LOSS REPORT / Severe wind: gusts to 134 km/h","19 DEC 2069 · LOSS REPORT / Heavy rain: 183 mm in 24 hours","3 JUL 2070 · LOSS REPORT / Heavy rain: 183 mm in 24 hours","14 APR 2072 · LOSS REPORT / Very High fire danger: the Ironbark Hill","27 SEP 2072 · LOSS REPORT / Severe fire danger: the Paupong","28 NOV 2072 · LOSS REPORT / Hailstorm: stones up to 3.8 cm","11 JUN 2074 · LOSS REPORT / Extreme fire danger: the Jillamatong","11 JUN 2074 · LOSS REPORT / Heavy rain: 124 mm in 24 hours","26 SEP 2075 · LOSS REPORT / Heavy rain: 130 mm in 24 hours","22 SEP 2078 · LOSS REPORT / Heavy rain: 139 mm in 24 hours","25 MAR 2080 · LOSS REPORT / Heavy rain: 149 mm in 24 hours","5 JUN 2080 · LOSS REPORT / Heavy rain: 160 mm in 24 hours","3 MAY 2081 · LOSS REPORT / High fire danger: the Cobbin","20 NOV 2081 · LOSS REPORT / High fire danger: the Mowamba"]
+PAGEERROR TypeError: Cannot read properties of null (reading '228321')
+    at QY (file:///home/user/mountainside/v2/dist/index.html:4044:9274)
+    at w (file:///home/user/mountainside/v2/dist/index.html:4044:7670)
+landmark titan ["titan","– | ACT V · 2027 | The Last Frontier | Chapter 14 · The Great Alpine Expansion | Grow the Mutual to 800 policies at 150% solvency | ACT MILESTONES | Grow the Mutual to 800 policies at 150% solvency | 0% / 100% | Pass the board stress test | Not yet | Ambition: Insurance Titan 0% | Details"]
+landmark community ["community","– | ACT V · 2027 | The Last Frontier | Chapter 14 · The Great Alpine Expansion | Provide 120 worker beds | ACT MILESTONES | Provide 120 worker beds | 0 / 120 | Pass the board stress test | Not yet | Ambition: Community Builder 0% | Details"]
+landmark resilience ["resilience","– | ACT V · 2027 | The Last Frontier | Chapter 14 · The Great Alpine Expansion | Retrofit 300 homes | ACT MILESTONES | Retrofit 300 homes | 0 / 300 | Pass the board stress test | Not yet | Ambition: Resilience Architect 0% | Details"]
+landmark dynasty ["magnate","– | ACT V · 2027 | The Last Frontier | Chapter 14 · The Great Alpine Expansion | Complete 30 dwellings at Hill Top Panorama | ACT MILESTONES | Complete 30 dwellings at Hill Top Panorama | 0 / 30 | Pass the board stress test | Not yet | Ambition: Mountainside Dynasty 0% | Details"]
+errors 1

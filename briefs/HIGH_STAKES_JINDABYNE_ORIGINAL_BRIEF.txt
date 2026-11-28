@@ -1,0 +1,2519 @@
+HIGH STAKES: JINDABYNE
+An Australian Property Development, Insurance and Regional Economic Strategy Game
+Comprehensive autonomous development brief
+1. PRIMARY PROJECT DIRECTIVE
+I want you to develop an exceptionally ambitious, sophisticated, visually beautiful, heavily guided and genuinely entertaining browser-based strategy simulation game, provisionally titled:
+HIGH STAKES: JINDABYNE
+Everyone wants the view. Nobody wants the risk.
+Alternative titles include Alpine Frontier, Haz & Co., Risk & Ridge, Alpine Mutual, Uphill Business and The Price of Paradise.
+Exercise independent artistic judgement over the final branding. You may propose and implement a superior title if appropriate.
+You have been supplied with an existing browser-based game called `Harbourline Mutual (2).html`.
+This is an extremely important reference implementation. Before commencing substantive development, thoroughly inspect and comprehend its entire source code, particularly its insurance, reinsurance, catastrophe modelling, economic simulation, geographical overlays and contextual guidance systems.
+I want the new project to build upon the best underlying mechanics of Harbourline Mutual while creating a substantially more ambitious and distinctive game.
+This is not a request for a reskin.
+I want something that feels like a combination of:
+
+* Cities: Skylines.
+* SimCity.
+* Anno.
+* Transport Fever.
+* Workers & Resources: Soviet Republic.
+* Democracy 4.
+* Property development tycoon games.
+* Insurance underwriting simulations.
+* Geographical information systems.
+* Character-driven narrative games.
+* Australian economic and financial satire.
+
+The game should have two equally important layers:
+
+1. A genuinely sophisticated geographical, economic, financial and actuarial simulation.
+2. An accessible, entertaining, character-driven story about a group of Australians attempting to develop the Jindabyne mountainside.
+
+The overarching design philosophy is:
+Real geography. Simulated economics. Intelligent guidance. Persistent consequences.
+The player should initially feel as though they are helping a mate develop a few houses overlooking Lake Jindabyne. Over time, they should discover that they are participating in an increasingly complex regional economy involving property markets, commercial finance, insurance, reinsurance, infrastructure, natural hazards and public policy.
+I want you to exercise substantial autonomous technical, artistic and game-design judgement throughout this project.
+Do not treat every suggestion in this document as an inflexible implementation requirement. Identify opportunities for improvement, make sensible architectural decisions, introduce additional mechanics where they enhance gameplay and remove unnecessary complexity where it detracts from the experience.
+However, do not quietly abandon the defining features of geographical authenticity, meaningful insurance simulation, excellent guidance or character-driven gameplay.
+Use the available development resources as effectively as possible.
+Do not stop at a design document, static mock-up, attractive landing page or superficially interactive prototype. The primary deliverable must be a functioning, playable game.
+Prioritise completing and testing an excellent core gameplay loop before expanding into secondary features.
+2. THE PREMISE
+The game is set in Jindabyne, New South Wales, Australia, beginning in a fictionalised 2027 and extending through to approximately 2050 and beyond.
+Harry, an ambitious property developer, has identified opportunities to develop residential and tourism accommodation on the mountainsides surrounding Lake Jindabyne.
+He believes the region is capable of becoming one of Australia's most desirable alpine destinations.
+He has a carpenter named Ollie, a mate named Rhys, an engineer named Liam, a helicopter pilot named Chris and various intelligent acquaintances and professional advisers.
+Somehow, this relatively informal collection of people finds itself involved in an increasingly ambitious regional development enterprise.
+The player becomes Harry's development partner and principal decision maker.
+Initially, the player helps Harry:
+
+* Inspect development sites.
+* Acquire land.
+* Estimate construction costs.
+* Build houses.
+* Arrange insurance.
+* Sell or lease completed properties.
+
+As the enterprise grows, the player becomes involved in:
+
+* Residential subdivisions.
+* Luxury mountainside accommodation.
+* Tourism infrastructure.
+* Hotels and chalets.
+* Commercial property.
+* Large-scale financing.
+* Regional infrastructure negotiations.
+* Corporate insurance markets.
+* Natural catastrophe exposure.
+* Reinsurance arrangements.
+* Insurance affordability.
+* Regional planning.
+* Economic development.
+
+Eventually, the player may establish or manage a regional mutual insurer, negotiate with major corporate insurers and influence the future development of the entire region.
+The game should evolve organically from a relatively simple property development simulator into a sophisticated regional economic sandbox.
+The fundamental question is:
+How much can you develop a beautiful but geographically constrained region before the financial, environmental and physical consequences overwhelm you?
+There should be no predetermined ideological answer.
+Ambitious development can create prosperity, employment and housing. It can also create infrastructure pressures, excessive leverage, ecological damage and dangerous concentrations of insured risk.
+Excessive caution can protect capital and preserve the environment. It can also undermine housing supply, economic opportunity and regional development.
+The player must navigate these trade-offs.
+3. THE EXISTING HARBOURLINE MUTUAL ENGINE
+Read the supplied HTML in its entirety.
+Identify its important data structures, simulation loops, rendering architecture, state management and relationships between systems.
+In particular, investigate:
+
+* `genTerrain()`
+* `seedTown()`
+* `hazModel()`
+* `priceBook()`
+* `quoteB()`
+* `renewPolicy()`
+* `projectBook()`
+* `quote()`
+* `mutualMonth()`
+* `beginRenewal()`
+* `bindCover()`
+* `ideaScan()`
+* Its procedural terrain system.
+* Its building and zoning systems.
+* Its catastrophe event generation.
+* Its annual and monthly financial calculations.
+* Its Monte Carlo simulation.
+* Its reinsurance tower.
+* Its insurance pricing model.
+* Its competitor insurance market.
+* Its contextual advisory system.
+* Its save/load system.
+* Its event reporting interface.
+* Its geographical information overlays.
+
+Harbourline Mutual currently uses a 64 × 64 simulation grid, a Canvas-based isometric renderer and approximately 900 simulated catastrophe years when calculating catastrophe risk.
+These choices should be understood, but should not necessarily constrain the architecture of the new project.
+Preserve or intelligently refactor
+
+* Risk-based pricing.
+* Risk pooling.
+* Cross-subsidisation.
+* Adverse selection.
+* Insurance affordability.
+* Policyholder willingness to pay.
+* Competing insurance providers.
+* Policy excesses.
+* Government subsidies.
+* Insurance protection gaps.
+* Staggered policy renewals.
+* Claims accounting.
+* Catastrophe loss allocation.
+* Layered reinsurance.
+* Reinsurance pricing.
+* Catastrophe bonds where appropriate.
+* Expected annual losses.
+* Return-period estimates.
+* Monte Carlo catastrophe modelling.
+* Insurer capital.
+* Solvency.
+* Regulatory intervention.
+* Insurer failure.
+* Investment returns.
+* Changing global reinsurance market conditions.
+* Changing climate risk assumptions.
+* Context-sensitive recommendations.
+* Automatic simulation slowdown during major events.
+
+Replace or substantially expand
+
+* Procedural fictional geography.
+* Flat terrain rendering.
+* Generic coastal hazards.
+* Seawalls and coastal storm surge.
+* Generic metropolitan zoning.
+* Population progression towards skyscrapers.
+* Unrealistic building cost scales.
+* Simplistic relationships between market value and insured losses.
+* The single-character tutorial system.
+* Generic infrastructure and urban economics.
+
+Preserve the original Harbourline Mutual file.
+Do not overwrite or damage it.
+Create the new game as an independent project, extracting or adapting its reusable systems where appropriate.
+4. REAL-WORLD GEOGRAPHY: NON-NEGOTIABLE DESIGN PRIORITY
+The game must be based upon the actual geographical terrain of the Jindabyne region to the greatest extent technically feasible.
+I do not want a randomly generated mountainscape that merely resembles Jindabyne.
+I want the genuine lie of the land.
+Someone familiar with the region should recognise:
+
+* Lake Jindabyne.
+* The township.
+* The surrounding mountains.
+* The peninsulas.
+* The valleys.
+* The surrounding settlements.
+* The major roads.
+* The relative elevation of different locations.
+* The actual shapes of the hillsides.
+
+Potential geographical scope
+Investigate a suitable geographical area incorporating some or all of:
+
+* Jindabyne.
+* East Jindabyne.
+* Tyrolean Village.
+* Kalkite.
+* Lake Jindabyne.
+* Moonbah.
+* The Snowy River.
+* The surrounding ridgelines.
+* The main regional road corridors.
+* Nearby plausible development areas.
+
+Use judgement when determining the exact playable boundaries.
+A highly detailed, geographically authentic smaller region is preferable to an enormous, poorly implemented map.
+The non-playable landscape can extend beyond the primary development area to create a convincing regional environment.
+Data acquisition
+Investigate publicly accessible sources such as:
+
+* Geoscience Australia.
+* ELVIS Elevation Information System.
+* NSW Spatial Services.
+* NSW Spatial Digital Twin.
+* OpenStreetMap.
+* Copernicus DEM or other suitable public elevation datasets.
+* Public road network data.
+* Building footprint datasets.
+* Land-cover datasets.
+* Vegetation datasets.
+* Waterway datasets.
+* Public planning documents.
+* Snowy Mountains Special Activation Precinct planning materials.
+* Jindabyne development control and planning documents.
+
+Verify accessibility, licensing, resolution, coverage and suitability.
+Where possible, obtain and preprocess genuine digital elevation data and geographical vectors.
+Potential preprocessing tasks include:
+
+* Cropping elevation rasters.
+* Reprojecting coordinates.
+* Generating heightmaps.
+* Resampling terrain.
+* Simplifying road vectors.
+* Extracting building footprints.
+* Rasterising geographical features.
+* Generating slope maps.
+* Generating drainage approximations.
+* Identifying ridgelines.
+* Calculating elevation above lake level.
+* Creating browser-compatible terrain assets.
+
+Ensure that all datasets align spatially.
+Where feasible, use an appropriate projected coordinate system for distance, area and slope calculations.
+Do not fabricate elevation data and represent it as genuine measurements.
+If detailed local elevation data is inaccessible, investigate alternative public DEM sources.
+Real lower-resolution terrain is preferable to fictional high-resolution terrain.
+If absolutely necessary, produce a clearly labelled provisional terrain implementation with a modular architecture that allows genuine data to be substituted subsequently. Do not misrepresent the geographical authenticity of that fallback.
+Data provenance
+Include an accessible information panel explaining:
+
+* Which geographical features are real.
+* Which data sources were used.
+* Which features are approximated.
+* Which features are entirely simulated.
+* The resolution and limitations of the elevation data.
+* Relevant data attribution and licensing.
+* The distinction between real geography and fictional development.
+
+Do not imply that game-generated hazard scores, property values, insurance quotes or planning permissions are accurate assessments of real properties.
+This is a game, not a professional risk, insurance, engineering or planning tool.
+5. GRAPHICAL AND ARTISTIC DIRECTION
+I want the graphical ambition to be substantially greater than that of Harbourline Mutual.
+The target aesthetic is a beautiful, interactive, three-dimensional architectural model of the Jindabyne region.
+Imagine a miniature world containing mountains, lake water, winding roads, Australian houses, alpine chalets, eucalyptus vegetation, construction sites and progressively expanding settlements.
+Consider Three.js, WebGL or another appropriate three-dimensional rendering technology.
+Exercise independent technical judgement.
+Visual inspirations
+
+* Cities: Skylines for urban development.
+* Anno for miniature architectural detail.
+* Firewatch for mountain atmosphere and environmental colour palettes.
+* Transport Fever for geographical scale.
+* Architectural planning models.
+* Australian alpine tourism photography.
+* Disco Elysium for expressive, distinctive character portraits.
+
+The aesthetic should be:
+
+* Sophisticated.
+* Australian.
+* Alpine.
+* Atmospheric.
+* Beautiful.
+* Relatively realistic.
+* Warm and approachable.
+* Occasionally humorous.
+* Professional without resembling corporate enterprise software.
+
+Essential visual features
+
+* Genuine elevation-based terrain.
+* Recognisable Lake Jindabyne geometry.
+* Convincing water.
+* Buildings positioned correctly on slopes.
+* Roads following the terrain.
+* Smooth camera movement.
+* Camera rotation.
+* Camera tilt.
+* Zoom from regional to property level.
+* Clear geographical labels.
+* Selectable development areas.
+* Visible construction progression.
+* Attractive building models.
+* Distinction between existing and player-built properties.
+* Readable hazard and financial overlays.
+* Appropriate Australian vegetation.
+
+Ambitious additional features
+Where feasible:
+
+* Dynamic lighting.
+* Mountain shadows.
+* Morning and evening transitions.
+* Cloud shadows.
+* Seasonal colours.
+* Weather effects.
+* Rain.
+* Frost.
+* Occasional snowfall.
+* Elevation-sensitive snow accumulation.
+* Night-time building illumination.
+* Construction vehicles.
+* Moving cars.
+* Helicopter flyovers.
+* Smoke from bushfires.
+* Emergency response vehicles.
+* Water reflections.
+* Terrain excavation.
+* Retaining walls.
+* Visible road gradients.
+* Landscaping.
+* Buildings under construction.
+
+Do not assume that Jindabyne is permanently snow-covered. Its seasonal appearance should reflect an Australian alpine environment rather than a stereotypical European ski village.
+Optimise performance appropriately through techniques such as instancing, level-of-detail models, spatial indexing, chunked terrain, geometry simplification and selective rendering.
+Prefer a beautiful and performant visual style over technically expensive photorealism.
+Architectural identity
+Prioritise buildings that actually make sense in the region:
+
+* Detached houses.
+* Townhouses.
+* Duplexes.
+* Small apartment buildings.
+* Luxury mountainside houses.
+* Alpine chalets.
+* Holiday accommodation.
+* Ski lodges.
+* Boutique hotels.
+* Restaurants.
+* Cafés.
+* Pubs.
+* Supermarkets.
+* Service stations.
+* Worker accommodation.
+* Visitor centres.
+* Caravan parks.
+* Workshops.
+* Construction depots.
+* Community facilities.
+* Medical clinics.
+* Emergency services.
+* Recreational facilities.
+
+Avoid the generic city-builder tendency to turn every successful settlement into a skyline of enormous skyscrapers.
+6. THE CENTRAL CAST
+The game must feature human characters rather than animal mascots.
+The characters are fictionalised versions of people supplied for inspiration.
+Do not infer real biographical information from their names or appearance references.
+You have substantial freedom over their fictional personalities, backgrounds, clothing, dialogue and artistic presentation.
+There are twelve recurring characters.
+Character portrait requirements
+Create a consistent visual identity across the cast.
+Potential approaches include:
+
+* Semi-realistic digital painting.
+* Illustrated strategy-game portraits.
+* Stylish vector artwork.
+* Graphic novel-inspired illustrations.
+* Detailed procedural portrait artwork.
+
+Use the celebrity comparisons below as broad artistic references for appearance, grooming, age impression and demeanour.
+Create distinct original character designs rather than simply inserting celebrity photographs.
+The characters should ideally have multiple expressions and poses.
+Possible emotional states include:
+
+* Neutral.
+* Enthusiastic.
+* Thoughtful.
+* Concerned.
+* Confident.
+* Alarmed.
+* Amused.
+* Disappointed.
+* Relieved.
+* Exasperated.
+
+Their expressions should respond to the state of the simulation.
+Give Harry, Ollie and Rhys particularly substantial artistic attention.
+HARRY / HAZ — THE PROPERTY DEVELOPER
+Narrative status: Principal protagonist.
+Real-world occupational inspiration: Property developer.
+Appearance inspiration: A young Johnny Depp.
+Consider dark hair, distinctive features, understated stylish clothing and a somewhat unconventional entrepreneurial appearance.
+Choose Harry or Haz as his primary branding according to the game's artistic direction. Haz may be used informally by the other characters.
+Harry is the central driving force behind the entire enterprise.
+He is:
+
+* Entrepreneurial.
+* Ambitious.
+* Optimistic.
+* Charismatic.
+* Persuasive.
+* Commercially minded.
+* Excited by development opportunities.
+* Occasionally too enthusiastic about projected returns.
+
+He sees potential development opportunities everywhere.
+He is interested in:
+
+* Acquiring land.
+* Luxury property.
+* Mountainside accommodation.
+* Property appreciation.
+* Development margins.
+* Tourism.
+* Financing.
+* Commercial expansion.
+* Regional transformation.
+
+Harry should regularly approach the player with new opportunities.
+He should sometimes be spectacularly correct and sometimes underestimate the difficulty of executing his ideas.
+Do not make him a reckless caricature. His ambition is an important source of economic growth.
+Example dialogue:
+"Everyone's looking at the lake. Nobody's looking at what we could build above it."
+"Twenty-four houses, uninterrupted views. Ollie, how difficult could it possibly be?"
+"I appreciate that there's a risk, Jon. There's also a fairly substantial margin."
+Harry's relationship with Ollie should be central to the game.
+OLLIE — THE CARPENTER AND BUILDER
+Narrative status: Second principal protagonist.
+Real-world occupational inspiration: Carpenter.
+Appearance inspiration: Cody Simpson.
+Consider blond hair, athletic features, practical workwear and a relaxed Australian demeanour.
+Ollie is responsible for turning Harry's ideas into physical reality.
+He gradually becomes responsible for coordinating larger construction projects as the enterprise grows.
+He deals with:
+
+* Construction estimates.
+* Materials.
+* Labour.
+* Building quality.
+* Construction sequencing.
+* Project delays.
+* Contractor availability.
+* Construction defects.
+* Building standards.
+* Risk-resistant construction.
+* Cost overruns.
+
+He should be practical, approachable, occasionally sarcastic and commercially realistic.
+He understands that building something and making money from building it are two different things.
+Example dialogue:
+"Yeah, we can build it. Whether we can build it for what you've told the bank is another question."
+"I reckon we could knock those out in six months. Assuming everyone stops changing the plans."
+"Mate, that's a cliff."
+Ollie should not merely provide text commentary. He should be mechanically associated with construction timelines, building quality, costs and available development options.
+Harry proposes. Ollie builds.
+RHYS — YOUR MATE AND PERSONAL GUIDE
+Narrative status: The player's permanent companion and principal tutorial character.
+Real-world inspiration: A friend who knows Harry, without necessarily possessing specialist professional knowledge.
+Appearance inspiration: Liam Hemsworth.
+Consider approachable features, casual clothes, a friendly expression and an unpretentious demeanour.
+Rhys is not an insurance expert, engineer, economist or professional developer.
+He is an ordinary bloke who knows Harry and has somehow become involved in this increasingly elaborate enterprise.
+That is precisely why he is the ideal player guide.
+Rhys should represent the perspective of someone encountering unfamiliar financial, technical and economic concepts for the first time.
+He should translate the expertise of the other characters into plain English.
+He should always be able to explain:
+
+* What is happening.
+* Why it matters.
+* What the player needs to do.
+* Which button to press.
+* What to expect afterwards.
+* What to do if something goes wrong.
+
+He should never assume that the player understands insurance terminology.
+Example dialogue:
+"Right, Harry wants to build houses. Ollie reckons we can build them. Liam reckons the hill is a problem. Let's click on the land and work out what everyone's talking about."
+"Basically, insurance is us paying someone a bit of money now so we don't have to pay an enormous amount of money later if something goes wrong."
+"Jon's talking about a one-in-two-hundred-year event. That doesn't mean we're safe for the next 199 years, apparently."
+"Right. Ralph has declined the insurance. Before Harry starts making phone calls, let's work out why."
+Rhys should have by far the most sophisticated underlying tutorial and contextual guidance system.
+His lack of specialist expertise is a narrative device, not a limitation of the guidance engine.
+LIAM — THE ENGINEER
+Real-world occupational inspiration: Engineer.
+Appearance inspiration: Liam Hemsworth.
+Distinguish him clearly from Rhys through his clothing, grooming, posture, accessories and personality.
+Liam should be associated with:
+
+* Civil engineering.
+* Road construction.
+* Gradients.
+* Drainage.
+* Earthworks.
+* Soil stability.
+* Retaining walls.
+* Infrastructure capacity.
+* Utilities.
+* Construction feasibility.
+* Emergency access.
+
+He should be technically competent, measured, pragmatic and occasionally dry.
+Example dialogue:
+"You can put a house there. Gravity may have some reservations."
+"The road you've drawn is technically possible. So is a helicopter landing pad. At this gradient, I suspect the helicopter would be cheaper."
+"I did mention the drainage."
+Liam should provide meaningful quantitative assessments of terrain, construction costs and development feasibility.
+CHRIS — THE HELICOPTER PILOT
+Real-world occupational inspiration: Helicopter pilot.
+Chris is a somewhat unexpected member of the wider group.
+He flies helicopters, knows the area from above and seems to turn up whenever someone needs an aerial inspection.
+Nobody is entirely sure how he became involved in property development.
+He is associated with:
+
+* Helicopter flyovers.
+* Aerial reconnaissance.
+* Terrain surveys.
+* Remote site inspections.
+* Alternative road corridor assessments.
+* Regional exploration.
+* Post-disaster damage observation.
+
+Give him a distinctive and slightly eccentric personality.
+Example dialogue:
+"Looks pretty good from the helicopter."
+"I was flying over there anyway."
+"Harry, there's a road on your drawing that doesn't appear to correspond to anything on the mountain."
+Chris should provide an additional visually engaging gameplay mechanic.
+Consider implementing a helicopter survey mode in which the player can fly over the actual terrain or commission cinematic aerial surveys.
+This does not need to be a physically accurate flight simulator.
+If feasible, create:
+
+* Guided helicopter flyovers.
+* First-person cockpit views.
+* Free-camera aerial exploration.
+* Survey missions.
+* Aerial photography-style map reveals.
+* Post-disaster damage assessment flights.
+
+The real-world geography makes this feature particularly appealing.
+JON — THE EXPERIENCED STRATEGIC ADVISER
+Appearance inspiration: Anthony Hopkins.
+Consider silver hair, distinguished features, sophisticated clothing and a quietly authoritative presence.
+Jon is a fictional experienced adviser with an understanding of business, risk, human behaviour and long-term strategic decision-making.
+He should be articulate, understated, perceptive and extremely dry.
+He has a tendency to say something devastatingly accurate in very few words.
+Example dialogue:
+"Gentlemen, a magnificent view is not a recognised form of collateral against a bushfire."
+"We appear to have mistaken revenue for profit. An ancient and surprisingly persistent tradition."
+"I admire your confidence, Harry. I would prefer to admire your balance sheet."
+Jon should not duplicate the specialist roles of the corporate insurers.
+Instead, use him as an occasional senior strategic voice who comments on the bigger picture, the consequences of excessive ambition and the intellectual absurdities of business.
+He should feature particularly prominently during major decisions and crises.
+ROXANNE — THE ECONOMIC AND COMMERCIAL STRATEGIST
+Appearance inspiration: Barbra Streisand.
+Consider distinctive features, expressive facial characteristics, sophisticated clothing and a confident presence.
+Roxanne is an intelligent generalist with a strong ability to identify flaws in other people's reasoning.
+Her fictional responsibilities include:
+
+* Regional economics.
+* Commercial strategy.
+* Housing demand.
+* Tourism markets.
+* Rental affordability.
+* Labour markets.
+* Consumer behaviour.
+* Economic incentives.
+* Opportunity cost.
+* Environmental trade-offs.
+* Strategic research.
+
+She should be articulate, confident and capable of challenging other characters.
+Example dialogue:
+"I've reviewed everyone's projections. They're remarkably consistent, considering they're all based on different assumptions."
+"We've built accommodation for tourists and nowhere for the people who serve them breakfast."
+"Harry, rising property prices are excellent news for people who already own property. That isn't necessarily everyone."
+Roxanne should help the player understand broader economic consequences.
+LEILA — THE FINANCIAL AND QUANTITATIVE ANALYST
+Leila is another highly intelligent member of the wider group.
+Exercise independent artistic judgement over her appearance and personal style.
+Give her a distinctive identity rather than simply making her another version of Roxanne.
+Where Roxanne is concerned with broad strategic and economic relationships, Leila should specialise in evaluating the numbers.
+Her fictional responsibilities include:
+
+* Financial feasibility.
+* Cash-flow forecasting.
+* Development margins.
+* Financing costs.
+* Scenario analysis.
+* Expected values.
+* Sensitivity analysis.
+* Discounted cash flows.
+* Return on investment.
+* Break-even analysis.
+* Portfolio concentration.
+* Stress testing.
+* Probability and uncertainty.
+
+Leila should be capable of translating a complicated business proposal into an accessible financial analysis.
+She should challenge optimistic financial assumptions and quantify the consequences of different decisions.
+Example dialogue:
+"The development is profitable if we sell everything at your forecast price, finish on time and don't exceed the budget. That's three quite important assumptions."
+"I've run the numbers again with construction costs fifteen per cent higher. Harry is going to have a slightly different afternoon."
+"The average outcome looks fine. The problem is what happens in the worst five per cent of outcomes."
+Roxanne and Leila should occasionally work together and occasionally disagree.
+Roxanne might identify a strategically desirable development while Leila identifies that its expected financial return is insufficient.
+Alternatively, Leila might identify a financially lucrative opportunity that Roxanne believes will undermine the region's longer-term economy.
+Use them to introduce genuine analytical depth.
+7. THE CORPORATE INSURANCE CAST
+The following four characters should represent the professional insurance industry.
+They should initially remain relatively peripheral to the story.
+As Harry and Ollie undertake larger developments, the player increasingly encounters the corporate insurance world.
+This creates a gradual transition from small-scale property development to sophisticated insurance and financial risk management.
+Create an appropriately fictional insurer or group of insurers associated with these characters.
+Potential company names:
+
+* Southern Alpine General.
+* Meridian Risk.
+* Summit General Insurance.
+* High Country Mutual.
+* Southern Meridian.
+* Alpine Pacific Insurance.
+
+Avoid implying affiliation with any real insurer.
+RALPH — THE SENIOR INSURANCE EXECUTIVE
+Ralph is a senior corporate insurer responsible for commercial strategy, portfolio profitability and risk appetite.
+His fictional responsibilities include:
+
+* Corporate insurance strategy.
+* Commercial relationships.
+* Portfolio performance.
+* Underwriting profitability.
+* Capital allocation.
+* Market expansion.
+* Policy terms.
+* Strategic negotiations.
+
+He should be polished, commercially astute and concerned with the aggregate financial implications of Harry's development ambitions.
+Ralph is the corporate counterpart to Harry.
+They both want commercially successful businesses, but they profit from different activities and bear different risks.
+Harry wants to build and sell property.
+Ralph wants to collect adequate premiums for assuming risk.
+Example dialogue:
+"Harry, we're happy to insure the development. We're simply not happy to insure it at the price you've budgeted."
+"We don't have an issue with the property itself. We have an issue with the other fifty properties you've built immediately beside it."
+"The premium reflects the risk. Your development margin is not one of our underwriting variables."
+Ralph should introduce corporate insurance negotiations and strategic decisions.
+Do not make him a villain. An insurer refusing to accept underpriced risks can be acting responsibly.
+TIM — THE LOSS ADJUSTER
+Specified occupational role: Loss adjuster.
+Tim should have a particularly interesting gameplay role because he becomes prominent after losses have occurred.
+He is responsible for:
+
+* Inspecting damaged properties.
+* Assessing the cause and extent of damage.
+* Evaluating repair and replacement costs.
+* Reviewing relevant policy terms.
+* Identifying uninsured losses.
+* Reporting on claims.
+* Assessing business interruption losses where relevant.
+* Coordinating with builders and insurers.
+
+After a natural disaster, the player should encounter Tim through an interactive claims assessment interface.
+Consider giving him:
+
+* A damage assessment map.
+* Property-by-property inspection reports.
+* Photographic-style illustrations of damage.
+* Estimated repair costs.
+* Policy coverage summaries.
+* Claims documentation.
+* Claims settlement progress indicators.
+
+Example dialogue:
+"The house is insured. The retaining wall is a different conversation."
+"There's approximately four hundred thousand dollars of damage. Whether all of it falls under the policy is what we're establishing."
+"Ollie's repair estimate is reasonable. The bigger problem is that every other builder in the region has received the same phone call."
+Tim should make the consequences of insurance decisions tangible.
+If the player has selected high excesses, limited cover or inadequate sums insured, those decisions should become apparent during Tim's assessments.
+He should not have arbitrary power to deny legitimate claims. Claims outcomes should follow the simulated contracts and the assessed damage.
+ALEX — THE UNDERWRITER
+Alex is responsible for evaluating individual properties and developments.
+Their fictional responsibilities include:
+
+* Property risk assessment.
+* Underwriting.
+* Technical premium calculations.
+* Policy terms.
+* Excesses.
+* Coverage limits.
+* Building vulnerability.
+* Risk mitigation requirements.
+* Acceptance and referral decisions.
+* Insurability.
+
+Alex should provide the player with clear underwriting assessments.
+Possible outcomes:
+
+* Standard acceptance.
+* Acceptance with a higher premium.
+* Acceptance with a higher excess.
+* Acceptance subject to mitigation.
+* Referral for additional assessment.
+* Restricted coverage.
+* Declined coverage.
+
+Example dialogue:
+"The building itself is acceptable. The single access road is a concern."
+"We can offer cover if the fire-resistant construction requirements are met."
+"The premium increases significantly once we incorporate the concentration of exposure across the entire precinct."
+Alex should be the first professional insurance character that the player encounters when seeking cover for Harry's early developments.
+KRISTINE — THE REINSURANCE AND CAPITAL SPECIALIST
+Kristine should become increasingly important during the later stages of the game.
+Her fictional responsibilities include:
+
+* Catastrophe exposure.
+* Reinsurance.
+* Capital adequacy.
+* Insurer solvency.
+* Aggregate portfolio losses.
+* Reinsurance market conditions.
+* Risk transfer.
+* Stress testing.
+* Catastrophe bonds.
+* Portfolio optimisation.
+
+She should be highly competent, precise and able to explain the implications of extreme losses.
+Example dialogue:
+"The expected annual loss is manageable. The one-in-two-hundred-year loss is not."
+"You've protected the individual buildings reasonably well. You haven't protected the insurer's balance sheet."
+"We can purchase another layer of reinsurance. Whether we can afford the renewal is a separate question."
+Kristine should lead the annual reinsurance renewal interface, initially with substantial assistance from Rhys.
+She should also communicate major changes in the international reinsurance market.
+8. CHARACTER HIERARCHY AND NARRATIVE STRUCTURE
+Do not make all twelve characters equally prominent at all times.
+The principal narrative hierarchy should be:
+
+1. Harry.
+2. Ollie.
+3. Rhys as the permanent player-facing guide.
+
+The remaining characters appear when their expertise is relevant.
+Organise them into three overlapping groups.
+The development group
+
+* Harry.
+* Ollie.
+* Rhys.
+* Liam.
+* Chris.
+
+The strategic advisers
+
+* Jon.
+* Roxanne.
+* Leila.
+
+The insurance industry
+
+* Ralph.
+* Tim.
+* Alex.
+* Kristine.
+
+The player should gradually become familiar with each character.
+Introduce no more characters than are necessary for the current gameplay situation.
+Avoid exhausting the player with lengthy conversations involving the entire cast.
+Characters should feel like people with differing interests, not merely different dialogue boxes explaining game mechanics.
+Character relationships
+Create recurring professional tensions:
+
+* Harry versus Ollie: ambition versus practical delivery.
+* Harry versus Liam: development opportunities versus physical constraints.
+* Harry versus Ralph: development profitability versus underwriting profitability.
+* Roxanne versus Leila: broad strategic benefits versus measurable financial viability.
+* Alex versus Harry: individual insurability versus development ambition.
+* Kristine versus Ralph: growth in premium income versus aggregate capital exposure.
+* Tim versus everyone: what actually happened versus what was previously assumed.
+* Rhys versus technical terminology: the player's ordinary perspective.
+
+Allow the characters to change their opinions based on the actual simulation state.
+They should sometimes agree, sometimes disagree and occasionally acknowledge that another character was right.
+9. HUMOUR AND WRITING STYLE
+I want intelligent, understated Australian humour throughout the game.
+Consider the dry satire of P. J. O'Rourke, the bureaucratic absurdities associated with Joseph Heller and the witty professional dialogue found in strong narrative strategy games.
+Do not directly imitate or reproduce any author's prose.
+Develop an original voice.
+The humour should emerge from:
+
+* Conflicting professional incentives.
+* Optimistic financial forecasts.
+* Construction delays.
+* Insurance terminology.
+* Corporate bureaucracy.
+* Contradictory regulations.
+* Economic absurdities.
+* The difference between plans and reality.
+* The recurring personalities of the characters.
+
+Example:
+Harry: "We're expecting a margin of twenty per cent."
+Leila: "Before or after the costs?"
+Harry: "Ideally before."
+Example:
+Ollie: "The retaining wall's going to cost another hundred grand."
+Harry: "What's it retaining?"
+Liam: "Your development."
+Example:
+Kristine: "We've transferred a substantial portion of the catastrophe risk to the international reinsurance market."
+Rhys: "So if the mountain catches fire, someone in Switzerland has a bad afternoon?"
+Kristine: "Among others."
+Example:
+Jon: "We've successfully converted a profitable insurance enterprise into a charitable organisation."
+Roxanne: "Without the tax advantages."
+Use humour sparingly enough that important financial decisions and disasters retain their significance.
+Do not make light of injury, fatalities or the suffering of affected residents.
+The characters can make fun of corporate decisions and their own mistakes, but the human consequences of disasters should be handled respectfully.
+10. RHYS: THE HEAVILY GUIDED GAMEPLAY SYSTEM
+This is one of the highest-priority requirements.
+The existing Harbourline Mutual game contains an impressive contextual guidance system through Jacko and the `ideaScan()` function.
+Use this as a foundation.
+Rhys should be a dramatically expanded version of that guidance architecture.
+I want an ordinary person with no knowledge of insurance, engineering, finance or economics to be able to play the game confidently.
+At every moment, the player should be able to understand:
+
+* What their current objective is.
+* Why the objective exists.
+* What information they need.
+* Which action to take.
+* Where to click.
+* What the action costs.
+* What the expected consequences are.
+* What they should do next.
+
+Three guidance modes
+Provide three selectable guidance levels.
+Hold my hand
+The default mode for new players.
+
+* Step-by-step instructions.
+* Highlighted UI elements.
+* Highlighted development parcels.
+* Automatic camera movement.
+* Plain-English explanations.
+* Recommended actions.
+* Automatic pausing for significant decisions.
+* Explicit confirmation of completed objectives.
+* Visual feedback.
+* Guided recovery from mistakes.
+* Progressive introduction of controls.
+* Optional automatic execution of straightforward recommended actions.
+
+Give me a nudge
+
+* Contextual recommendations.
+* Alerts about important problems.
+* Suggested development opportunities.
+* Optional tutorials.
+* Minimal interruptions during ordinary gameplay.
+
+I've got this, mate
+
+* Full sandbox control.
+* Minimal guidance.
+* Optional specialist advice.
+* Complete access to technical dashboards.
+* Advanced financial and insurance settings.
+
+The underlying simulation should remain sophisticated in every mode.
+Guidance modes should alter the accessibility layer rather than fundamentally replace the simulation.
+Players must be able to change guidance modes during a game.
+Rhys's permanent interface
+Rhys should remain accessible through a portrait, button or persistent interface element.
+Possible controls:
+
+* What should I do?
+* Explain this.
+* Show me where.
+* Why is this happening?
+* What does this mean?
+* Recommend an option.
+* Compare my options.
+* Help me fix this.
+* Show me the numbers.
+* Do this for me.
+* Leave me alone for now.
+
+Make recommendations genuinely responsive to the underlying state.
+Do not merely cycle through generic scripted dialogue.
+Contextual guidance architecture
+Build a structured recommendation engine that evaluates:
+
+* Current campaign objectives.
+* Available money.
+* Development profitability.
+* Construction progress.
+* Pending decisions.
+* Loan repayments.
+* Insurance coverage.
+* Insurance affordability.
+* Insurer solvency.
+* Regional housing demand.
+* Seasonal tourism demand.
+* Infrastructure limitations.
+* Hazard exposure.
+* Upcoming weather events.
+* Annual insurance renewals.
+* Environmental constraints.
+* Uninsured properties.
+* Development delays.
+* Potential insolvency.
+
+Recommendations should have priorities, prerequisites, target locations, explanations and suggested actions.
+The player should never be left with a dead-end instruction.
+If an objective becomes impossible due to a previous decision, generate a recovery route or an alternative objective.
+Avoid repeated pop-ups for conditions that the player has already acknowledged.
+Implement snoozing, dismissal and prioritisation.
+Layered explanations
+Every major technical concept should have three explanation levels.
+Example: reinsurance.
+Rhys's explanation:
+"The insurance company is also buying insurance, because it doesn't want one really bad disaster to wipe out all its money."
+Kristine's explanation:
+"We retain the first portion of each catastrophe loss and transfer additional layers to reinsurers, subject to the purchased limits."
+Technical explanation:
+Provide attachment points, limits, expected recoveries, annual aggregate exposure, reinstatement assumptions and the associated financial calculations.
+The player should be able to expand or collapse these layers.
+Use the same principle for:
+
+* Insurance premiums.
+* Excesses.
+* Expected losses.
+* Solvency.
+* Return periods.
+* Mortgage financing.
+* Development margins.
+* Discounted cash flow.
+* Adverse selection.
+* Risk pooling.
+* Moral hazard.
+* Insurance protection gaps.
+* Construction cost inflation.
+
+Tutorial design principles
+
+* Teach through action.
+* Introduce one important concept at a time.
+* Keep introductory explanations short.
+* Use real simulation numbers in dialogue.
+* Highlight the relevant objects.
+* Pause the game where necessary.
+* Avoid information overload.
+* Let the player repeat explanations.
+* Never punish the player for reading.
+* Provide optional advanced detail.
+
+The guidance system should feel like having a knowledgeable friend sitting beside the player, not reading a textbook.
+11. CORE PROPERTY DEVELOPMENT GAMEPLAY
+The fundamental gameplay loop should be:
+
+1. Harry identifies a development opportunity.
+2. The player inspects the land.
+3. Chris can provide an aerial survey.
+4. Liam assesses engineering feasibility.
+5. Roxanne assesses regional demand.
+6. Leila evaluates financial viability.
+7. Ollie estimates construction costs.
+8. Alex assesses insurability.
+9. The player obtains financing.
+10. The player selects development and mitigation options.
+11. The project is approved or revised.
+12. Construction begins.
+13. The project encounters delays, cost movements or other events.
+14. Buildings are completed.
+15. Properties are sold, leased or operated.
+16. Insurance policies renew.
+17. Actual financial performance is evaluated.
+18. Capital is reinvested into further development.
+
+Each stage should involve meaningful decisions.
+Avoid making the game merely a process of clicking approval buttons.
+Development opportunities
+Harry should identify potential projects such as:
+
+* A four-house hillside development.
+* A luxury ridgeline chalet.
+* A twenty-four-dwelling subdivision.
+* Affordable worker accommodation.
+* A lakeside boutique hotel.
+* An apartment complex.
+* A holiday rental precinct.
+* A ski lodge.
+* A mixed-use commercial development.
+* A tourism village.
+* A regional shopping precinct.
+* A large master-planned residential community.
+
+The player should also be able to propose their own developments.
+Site assessment
+Each site should have attributes including:
+
+* Elevation.
+* Gradient.
+* Aspect.
+* Lake views.
+* Distance from existing roads.
+* Distance from services.
+* Proximity to vegetation.
+* Drainage characteristics.
+* Modelled hazard exposure.
+* Simulated land price.
+* Construction difficulty.
+* Infrastructure capacity.
+* Environmental sensitivity.
+* Development suitability.
+* Potential sale or rental value.
+
+Use actual geographical data where it is available.
+Use explicitly simulated or approximated values for information that cannot be obtained reliably.
+Property development economics
+Separate:
+
+* Land acquisition.
+* Site preparation.
+* Construction.
+* Labour.
+* Materials.
+* Engineering.
+* Planning and professional fees.
+* Infrastructure contributions.
+* Financing expenses.
+* Contingencies.
+* Marketing.
+* Insurance expenses.
+* Maintenance.
+* Sale proceeds.
+* Rental income.
+* Taxes and simplified transaction costs where appropriate.
+
+Use consistent Australian-dollar financial units.
+Avoid making an entire house cost a few thousand dollars merely because the original game uses scaled gameplay values.
+Calibrate prices to plausible orders of magnitude, while clearly documenting the fictional nature of individual estimates.
+Project viability
+Leila should provide:
+
+* Expected revenue.
+* Total development cost.
+* Gross development profit.
+* Net project profit.
+* Development margin.
+* Return on invested capital.
+* Break-even sale price.
+* Break-even occupancy.
+* Debt servicing.
+* Cash-flow timing.
+* Sensitivity to construction cost increases.
+* Sensitivity to falling property prices.
+* Sensitivity to delays.
+* Sensitivity to insurance premiums.
+
+Do not expose all these metrics immediately.
+Introduce them progressively.
+12. TERRAIN AS AN ECONOMIC RESOURCE
+The geography should be one of the most important gameplay mechanics.
+Different geographical locations should create materially different economic outcomes.
+For example:
+Lake frontage
+Potential advantages:
+
+* Attractive views.
+* Tourism demand.
+* Premium land values.
+* Recreational access.
+
+Potential disadvantages:
+
+* Inundation constraints.
+* Environmental restrictions.
+* Expensive land.
+* Infrastructure requirements.
+
+Gentle slopes
+Potential advantages:
+
+* Lower construction costs.
+* Easier access.
+* More conventional foundations.
+* Potentially more affordable housing.
+
+Potential disadvantages:
+
+* Less spectacular views.
+* Potentially lower sale prices.
+
+Ridgelines
+Potential advantages:
+
+* Panoramic views.
+* Luxury development potential.
+* Higher willingness to pay.
+
+Potential disadvantages:
+
+* Wind exposure.
+* Difficult roads.
+* Infrastructure costs.
+* Earthworks.
+* Potential bushfire exposure.
+
+Steep bushland
+Potential advantages:
+
+* Potentially inexpensive undeveloped land.
+* Attractive natural surroundings.
+
+Potential disadvantages:
+
+* Expensive earthworks.
+* Difficult emergency access.
+* Bushfire exposure.
+* Ecological constraints.
+* Landslip susceptibility.
+* Higher construction complexity.
+
+Avoid simplistic rules in which all high elevations are dangerous or all lakeside areas are risky.
+Risk should arise from interacting site characteristics.
+Engineering mechanics
+Liam should be able to recommend:
+
+* Alternative development footprints.
+* Contour-following roads.
+* Reduced housing density.
+* Retaining walls.
+* Enhanced drainage.
+* Alternative foundation systems.
+* Slope stabilisation.
+* Additional access roads.
+* Utility extensions.
+* Alternative building designs.
+
+Each intervention should involve upfront costs and potential long-term benefits.
+13. REGIONAL ECONOMIC SIMULATION
+Jindabyne should not behave like a generic industrial city.
+Its economy should reflect its alpine and tourism-oriented identity.
+Simulate an appropriate set of economic sectors, including:
+
+* Tourism.
+* Accommodation.
+* Hospitality.
+* Retail.
+* Construction.
+* Professional services.
+* Recreation.
+* Local services.
+* Transport.
+
+Population composition
+Distinguish between:
+
+* Permanent residents.
+* Seasonal workers.
+* Tourists.
+* Property investors.
+* Second-home owners.
+* Construction workers.
+
+These groups should have different housing needs, spending patterns and sensitivities to economic conditions.
+Seasonal tourism
+Tourism demand should fluctuate throughout the year.
+Winter ski tourism should generate substantial demand, with additional summer and holiday activity where appropriate.
+Seasonality should influence:
+
+* Hotel occupancy.
+* Holiday rental prices.
+* Local business revenue.
+* Employment.
+* Worker accommodation demand.
+* Road congestion.
+* Infrastructure pressure.
+* Property investment.
+* Regional tax and revenue flows.
+
+Avoid arbitrary seasonality if better public regional statistics are readily accessible.
+Otherwise, use plausible, clearly labelled simulated seasonal demand patterns.
+Housing markets
+Distinguish between:
+
+* Owner-occupied housing.
+* Permanent rental housing.
+* Short-term holiday rentals.
+* Seasonal worker accommodation.
+* Vacant properties.
+
+Simulate the trade-off between lucrative tourism accommodation and the housing needs of permanent residents and workers.
+Example:
+Harry converts several developments into short-term rentals.
+Initially, revenue increases.
+Over time, permanent rental supply falls, local rents rise, seasonal workers struggle to find accommodation and tourism businesses face labour shortages.
+Roxanne should explain this feedback loop.
+Property market dynamics
+Include:
+
+* Supply and demand.
+* Property prices.
+* Rental prices.
+* Housing affordability.
+* Location premiums.
+* Amenity values.
+* Interest rates.
+* Construction costs.
+* Insurance affordability.
+* Hazard-related valuation discounts.
+* Development pipelines.
+
+Avoid arbitrary price increases purely because the player has reached a new milestone.
+Macroeconomic conditions
+Consider simplified external economic scenarios involving:
+
+* Rising interest rates.
+* Falling interest rates.
+* Recessions.
+* Inflation.
+* Construction material shortages.
+* Strong tourism demand.
+* Weak consumer spending.
+* Exchange-rate movements affecting tourism.
+* Labour shortages.
+* Changing household incomes.
+
+These should influence local development without turning the game into a national macroeconomic management simulator.
+14. FINANCING AND BANKING
+Property development requires capital.
+The player should not simply receive an enormous public budget and construct everything without financial constraints.
+Introduce:
+
+* Equity capital.
+* Development loans.
+* Interest rates.
+* Loan-to-value ratios.
+* Construction drawdowns.
+* Loan repayments.
+* Interest expenses.
+* Refinancing.
+* Cash-flow constraints.
+* Bank lending criteria.
+* Financial covenants.
+* Pre-sale requirements.
+* Debt servicing.
+* Insolvency risk.
+
+Make lender behaviour responsive to:
+
+* Expected project profitability.
+* Developer equity.
+* Existing debt.
+* Construction progress.
+* Property demand.
+* Insurance availability.
+* Hazard exposure.
+* Market conditions.
+
+If a development cannot obtain appropriate insurance, financing should become more difficult where that is relevant to the simulated lending requirements.
+A profitable project should still be capable of causing financial distress if its cash flows are poorly timed.
+Leila should introduce these mechanics gradually.
+Distinct financial accounts
+Maintain separate accounting for:
+
+* Harry's development enterprise.
+* Construction operations, if separately modelled.
+* Public or regional infrastructure funds.
+* The mutual insurer.
+* Corporate insurance providers.
+
+Do not allow unrestricted transfers between these entities.
+Any capital injections, subsidies, loans or dividends should be explicitly represented.
+This is important for meaningful financial decision-making.
+15. INSURANCE: THE DEFINING MECHANIC
+Insurance must remain one of the deepest systems in the game.
+Do not reduce it to a fixed annual expense.
+Every building or development should have an associated risk profile.
+Possible insurance-related attributes:
+
+* Building replacement value.
+* Contents value.
+* Market value.
+* Land value.
+* Construction type.
+* Building age.
+* Vulnerability.
+* Bushfire exposure.
+* Flood exposure.
+* Wind exposure.
+* Hail exposure.
+* Slope instability exposure.
+* Risk mitigation.
+* Policy excess.
+* Coverage limits.
+* Insurance availability.
+* Annual premium.
+* Insurer identity.
+* Policy renewal date.
+* Claims history.
+
+Important actuarial distinction
+Do not use land value or total market value indiscriminately as the insured replacement cost.
+A house overlooking Lake Jindabyne may be worth substantially more than an identical house elsewhere because of its location.
+That does not necessarily mean it costs more to reconstruct.
+Separate:
+
+* Land value.
+* Market value.
+* Building replacement cost.
+* Contents value.
+* Additional insured costs.
+* Business interruption exposure where relevant.
+
+Insurance products
+Introduce gradually:
+
+* Home building insurance.
+* Contents insurance.
+* Landlord insurance.
+* Construction insurance.
+* Commercial property insurance.
+* Strata insurance.
+* Business interruption insurance.
+* Appropriate optional extensions or exclusions.
+
+Do not overload the introductory campaign with insurance product complexity.
+Underwriting
+Alex should assess proposed developments and provide genuine simulated underwriting outcomes.
+Relevant factors should include:
+
+* Expected losses.
+* Natural hazard exposure.
+* Vulnerability.
+* Replacement cost.
+* Construction quality.
+* Risk mitigation.
+* Claims experience.
+* Portfolio concentration.
+* Insurer appetite.
+
+The player should be able to modify development proposals in response to underwriting requirements.
+Risk mitigation
+Potential measures include:
+
+* Fire-resistant construction.
+* Appropriate vegetation management.
+* Improved drainage.
+* Improved emergency access.
+* Higher-quality roofing.
+* Hail-resistant materials.
+* Improved structural design.
+* Appropriate defensible space.
+* Retaining wall improvements.
+* Slope stabilisation.
+* Elevated building platforms where appropriate.
+* Additional infrastructure.
+* Improved emergency response capacity.
+
+Mitigation should influence actual modelled losses, not simply produce arbitrary premium discounts.
+16. INSURANCE PRICING AND COMPETITION
+Adapt Harbourline Mutual's risk-based pricing architecture.
+The player should eventually be able to influence:
+
+* Premium levels.
+* Degree of risk-based pricing.
+* Policy excesses.
+* Coverage terms.
+* Risk appetite.
+* Portfolio composition.
+* Underwriting restrictions.
+
+A simplified technical pricing structure could include:
+Expected annual claims + operating expenses + reinsurance cost allocation + capital cost + profit margin.
+Exercise actuarial judgement over the implementation.
+Where Harbourline Mutual already contains effective mechanisms, preserve and improve them.
+Cross-subsidisation
+An insurer may choose to charge relatively uniform premiums across a broad population.
+This can make insurance more affordable for high-risk properties.
+However, lower-risk policyholders may move to competitors offering lower premiums.
+Retain the adverse selection dynamics from Harbourline Mutual.
+Competitor behaviour
+Model multiple fictional insurers with different:
+
+* Risk appetites.
+* Pricing strategies.
+* Operating costs.
+* Capital positions.
+* Underwriting criteria.
+* Reinsurance programmes.
+* Market shares.
+
+A conservative insurer may offer cheap policies to safe properties while declining particularly hazardous properties.
+A specialist insurer may offer coverage for difficult risks at materially higher premiums.
+An aggressive insurer may temporarily increase market share through underpricing and subsequently experience financial distress.
+Protection gap
+Track:
+
+* Uninsured properties.
+* Underinsured properties.
+* Affordability.
+* Declined risks.
+* Insurance non-renewals.
+* Insurance market withdrawal.
+
+These should have consequences for:
+
+* Property development.
+* Property values.
+* Mortgage availability.
+* Household financial resilience.
+* Regional economic recovery after disasters.
+
+The mutual insurer
+At an appropriate point in the campaign, introduce the option to establish, acquire or manage a regional mutual insurer.
+Potential branding: Alpine Mutual or High Country Mutual.
+This allows the player to experience the insurance industry from the supply side.
+Initially, the player purchases insurance from corporate insurers.
+Later, the player may help manage insurance pricing, claims, capital and reinsurance directly.
+This progression should feel natural and heavily guided.
+17. NATURAL HAZARDS AND CATASTROPHE MODELLING
+Adapt the catastrophe architecture of Harbourline Mutual to the Jindabyne setting.
+Remove hazards that are fundamentally inappropriate to the inland alpine region, such as coastal storm surge.
+Consider:
+
+* Bushfire.
+* Catchment and river flooding.
+* Lake-related inundation.
+* Intense rainfall.
+* Hailstorms.
+* Severe wind.
+* Landslips.
+* Slope instability.
+* Snow and ice damage.
+* Freeze-thaw deterioration.
+* Road closures.
+* Tourism disruption.
+* Ordinary building fires.
+
+Prioritise bushfire, flooding, hail and slope-related development risks.
+Do not implement inappropriate hazards merely for the sake of variety.
+Bushfires
+Develop a geographically responsive bushfire model incorporating simplified relationships between:
+
+* Vegetation.
+* Fuel availability.
+* Terrain slope.
+* Wind.
+* Weather.
+* Seasonal conditions.
+* Building vulnerability.
+* Risk mitigation.
+* Emergency access.
+
+Wildfire events should affect a spatially correlated set of properties.
+Do not model every property as experiencing completely independent catastrophe losses.
+Flooding and inundation
+Use actual elevation data and available hydrological information where appropriate.
+Simulate plausible water-related exposure, taking account of:
+
+* Local elevation.
+* Drainage.
+* Catchments.
+* Waterways.
+* Flood depths.
+* Inundation extent.
+* Building vulnerability.
+
+Do not simply assume that distance from the lake determines actual flood risk.
+Account for the limitations of modelling a managed reservoir.
+Landslips and slope instability
+Model simplified development risk associated with:
+
+* Gradient.
+* Drainage.
+* Rainfall.
+* Excavation.
+* Retaining structures.
+* Soil or geology proxies where data is unavailable.
+* Engineering interventions.
+
+Clearly distinguish illustrative gameplay assumptions from professional geotechnical assessments.
+Do not imply that a steep slope alone establishes real landslide risk.
+Weather and climate
+Simulate seasonal conditions and changing climate-related assumptions.
+Different scenarios could produce:
+
+* Dry years.
+* Wet years.
+* Severe fire seasons.
+* Strong winter tourism.
+* Unreliable ski seasons.
+* Extreme rainfall.
+* Rising construction and maintenance costs.
+
+If adapting ENSO mechanics from Harbourline Mutual, treat them as simplified influences on regional weather rather than deterministic predictions.
+18. MONTE CARLO CATASTROPHE MODEL
+Preserve the actuarial ambition of Harbourline Mutual.
+Its existing Monte Carlo catastrophe architecture is a valuable foundation.
+Consider improving it through:
+
+* Larger simulation samples.
+* Seeded random number generation.
+* Separate hazard frequency and severity distributions.
+* Spatially correlated catastrophe footprints.
+* Building-specific vulnerability functions.
+* Portfolio accumulation analysis.
+* Expected annual loss.
+* Annual aggregate loss distributions.
+* Occurrence exceedance probability.
+* Aggregate exceedance probability.
+* Return-period estimates.
+* Stress scenarios.
+* Reinsurance recoveries.
+* Net retained losses.
+* Sensitivity analysis.
+
+Consider running computationally expensive modelling in a Web Worker.
+The game should remain responsive while recalculating risk.
+Avoid recalculating everything unnecessarily.
+Use caching, incremental updates and controlled simulation frequency where appropriate.
+Tail-risk reliability
+The existing 900-year simulation provides relatively limited information about extreme-tail outcomes.
+Investigate an appropriate balance between statistical reliability and browser performance.
+Consider several thousand to tens of thousands of simulated years where feasible, or an alternative defensible approach.
+Provide reproducible seeded results for testing.
+Test convergence and sensitivity rather than assuming that more simulations automatically guarantee a credible model.
+Do not present the output as a validated commercial catastrophe model.
+Return-period education
+Rhys should explain that a one-in-two-hundred-year event corresponds to an approximate 0.5% annual exceedance probability under the model assumptions.
+It does not mean that such events occur exactly once every 200 years.
+Multiple severe events may occur within a short period.
+19. REINSURANCE
+Retain and enhance the reinsurance tower from Harbourline Mutual.
+This should be one of the game's signature advanced mechanics.
+Kristine should guide the player through annual reinsurance negotiations.
+Introduce:
+
+* Retention.
+* Attachment points.
+* Layer limits.
+* Excess-of-loss reinsurance.
+* Reinsurance premiums.
+* Reinstatements.
+* Annual aggregate limits.
+* Expected recoveries.
+* Portfolio exposure.
+* Catastrophe bond options where appropriate.
+* Net retained losses.
+* Capital implications.
+
+Consider retaining the 1 July annual renewal as a fictional convention for the mutual insurer.
+Do not imply that all Australian insurers renew on this date.
+Interactive reinsurance tower
+Create an attractive graphical tower displaying:
+
+* Insurer retention.
+* Lower reinsurance layers.
+* Upper reinsurance layers.
+* Total programme limit.
+* Uncovered losses.
+* Relevant modelled return-period loss levels.
+* Estimated reinsurance costs.
+* Expected recoveries.
+* Solvency implications.
+
+Allow the player to adjust the programme and immediately observe the consequences.
+In guided mode, Kristine recommends an appropriate programme and Rhys explains what it means.
+In advanced mode, the player can construct the programme themselves.
+International market conditions
+Simulate fictional global reinsurance market developments.
+For example:
+
+* A major international catastrophe causes reinsurance prices to rise.
+* Reinsurers reduce capacity.
+* The insurer's recent claims history affects renewal terms.
+* Improved mitigation reduces projected losses.
+* Growing portfolio concentration increases required protection.
+
+These should emerge as corporate reports, news events and character conversations.
+20. INSURER FINANCES AND SOLVENCY
+Create meaningful insurer accounting.
+Track:
+
+* Earned premiums.
+* Written premiums where relevant.
+* Expected claims.
+* Actual claims.
+* Claims reserves or simplified outstanding claim provisions.
+* Operating expenses.
+* Reinsurance premiums.
+* Reinsurance recoveries.
+* Investment income.
+* Capital.
+* Underwriting profit.
+* Loss ratio.
+* Expense ratio.
+* Combined ratio.
+* Solvency.
+* Market share.
+* Total insured replacement value.
+* Concentration of exposure.
+
+The player should be able to view simplified and advanced financial reports.
+Use coherent accounting conventions.
+Distinguish underwriting profitability from investment returns and changes in capital.
+The solvency model may be a simplified educational abstraction inspired by prudential capital concepts.
+Do not falsely represent it as an exact implementation of APRA's prudential requirements.
+Insurer distress
+Possible consequences include:
+
+* Premium increases.
+* Higher excesses.
+* Reduced underwriting appetite.
+* Capital injections.
+* Additional reinsurance purchases.
+* Regulatory warnings.
+* Restricted new business.
+* Portfolio run-off.
+* Insurer failure.
+
+Provide recovery opportunities before irreversible failure where appropriate.
+Do not create arbitrary insolvency outcomes unsupported by the simulation's accounts.
+21. CLAIMS AND TIM'S LOSS ADJUSTMENT GAMEPLAY
+When a catastrophe occurs, the game should not simply remove buildings and deduct a financial amount.
+Create a meaningful claims and recovery process.
+Potential sequence:
+
+1. An event warning is issued.
+2. Rhys alerts the player.
+3. The affected geographical area is highlighted.
+4. The simulation slows or pauses.
+5. Chris conducts an optional aerial assessment.
+6. Damage is generated according to the hazard and building vulnerability.
+7. Tim assesses damaged properties.
+8. Insurance contracts determine covered losses.
+9. Excesses and limits are applied.
+10. Reinsurance recoveries are calculated.
+11. Claims are settled or placed into a processing queue.
+12. Ollie assesses reconstruction costs.
+13. Leila assesses financial consequences.
+14. Ralph or Kristine reviews the insurer's position.
+15. Roxanne assesses broader economic impacts.
+16. Recovery takes place over subsequent months.
+
+Claims assessment interface
+Tim's interface could show:
+
+* Property identification.
+* Damage severity.
+* Cause of damage.
+* Estimated repair cost.
+* Replacement cost.
+* Policy limit.
+* Applicable excess.
+* Covered loss.
+* Uninsured loss.
+* Business interruption where applicable.
+* Reinsurance recovery at the portfolio level.
+* Expected repair timeline.
+
+Use visual explanations.
+Show how different previous decisions have changed the outcome.
+Claims should follow the policy terms that existed at the time of loss.
+Do not allow the player to increase coverage retroactively after a catastrophe has occurred.
+Persistent consequences
+Disasters should influence subsequent gameplay through:
+
+* Housing shortages.
+* Construction labour shortages.
+* Increased rebuilding costs.
+* Displaced residents.
+* Tourism cancellations.
+* Reduced local business revenue.
+* Insurance premium changes.
+* Insurer capital depletion.
+* Reinsurance price increases.
+* Property valuation changes.
+* Political pressure.
+* Infrastructure restoration costs.
+
+The region should take time to recover.
+22. GEOGRAPHICAL OVERLAYS
+Create an extensive, attractive collection of map overlays.
+Initially hide the advanced overlays from new players.
+Potential overlays include:
+Geography
+
+* Elevation.
+* Slope.
+* Aspect.
+* Contours.
+* Drainage.
+* Terrain suitability.
+* Lake views.
+
+Development
+
+* Existing buildings.
+* Proposed developments.
+* Construction progress.
+* Simulated land values.
+* Construction costs.
+* Planning constraints.
+* Available development capacity.
+
+Infrastructure
+
+* Roads.
+* Road gradients.
+* Accessibility.
+* Traffic pressure.
+* Utilities.
+* Emergency access.
+* Water capacity.
+* Sewerage capacity.
+
+Economics
+
+* Housing prices.
+* Rental prices.
+* Tourism demand.
+* Commercial demand.
+* Employment.
+* Population.
+* Housing affordability.
+* Development profitability.
+
+Insurance
+
+* Bushfire exposure.
+* Flood exposure.
+* Hail exposure.
+* Slope instability exposure.
+* Expected annual loss.
+* Insurance premiums.
+* Insurability.
+* Uninsured properties.
+* Claims.
+* Insured replacement value.
+* Portfolio concentration.
+
+Environment
+
+* Vegetation.
+* Environmental sensitivity.
+* Simulated conservation areas.
+* Development footprints.
+* Risk mitigation.
+
+Use clear legends, appropriate units, informative tooltips and accessible colour scales.
+The map should be an important analytical tool, not merely a decorative environment.
+23. CAMPAIGN STRUCTURE
+The primary experience should be a heavily guided narrative campaign.
+Do not begin with an intimidating sandbox containing dozens of unexplained mechanics.
+Consider the following progression.
+CHAPTER 1 — HARRY'S BIG IDEA
+Principal characters: Harry and Rhys.
+The game begins with a cinematic aerial view of Lake Jindabyne.
+Harry identifies a modest mountainside development opportunity.
+Rhys introduces:
+
+* Camera controls.
+* Selecting land.
+* Viewing property information.
+* Basic development costs.
+
+The first objective is to inspect a proposed development site.
+End with a simple, achievable decision.
+CHAPTER 2 — OLLIE'S ESTIMATE
+Principal characters: Harry, Ollie and Rhys.
+Introduce:
+
+* Construction costs.
+* Labour.
+* Materials.
+* Construction timelines.
+* Development margins.
+
+The player chooses the design and budget of a small residential project.
+CHAPTER 3 — GRAVITY HAS OTHER PLANS
+Principal characters: Liam and Ollie.
+Introduce:
+
+* Slope.
+* Excavation.
+* Retaining walls.
+* Access roads.
+* Drainage.
+* Engineering feasibility.
+
+The player compares two geographically different development sites.
+CHAPTER 4 — A MINOR INSURANCE PROBLEM
+Principal characters: Alex, Harry and Rhys.
+Introduce:
+
+* Property insurance.
+* Premiums.
+* Excesses.
+* Hazard exposure.
+* Risk mitigation.
+
+The player must secure appropriate insurance for an early development.
+CHAPTER 5 — A VIEW FROM ABOVE
+Principal character: Chris.
+Introduce:
+
+* Helicopter surveys.
+* Regional exploration.
+* Aerial site assessment.
+* Geographical overlays.
+
+The player investigates new development opportunities.
+CHAPTER 6 — THE NUMBERS DON'T ADD UP
+Principal characters: Leila and Roxanne.
+Introduce:
+
+* Development feasibility.
+* Financing.
+* Break-even analysis.
+* Housing demand.
+* Sensitivity analysis.
+
+The player evaluates several commercially plausible proposals.
+CHAPTER 7 — WINTER IS COMING
+Principal characters: Harry, Ollie and Roxanne.
+Introduce:
+
+* Seasonal tourism.
+* Worker accommodation.
+* Holiday rentals.
+* Regional labour shortages.
+* Business revenues.
+
+The player prepares for the winter tourism season.
+CHAPTER 8 — RALPH'S TERMS
+Principal characters: Ralph and Alex.
+Harry's development enterprise is now sufficiently large to require more sophisticated corporate insurance arrangements.
+Introduce:
+
+* Portfolio exposure.
+* Commercial insurance negotiations.
+* Underwriting restrictions.
+* Competing insurers.
+* Insurance affordability.
+
+CHAPTER 9 — WHERE THERE'S SMOKE
+Principal characters: Liam, Chris, Alex and Rhys.
+A serious simulated bushfire threatens part of the region.
+Introduce:
+
+* Event warnings.
+* Risk mitigation.
+* Catastrophe footprints.
+* Emergency access.
+* Damage.
+
+Ensure that the scenario is survivable for players who have made imperfect but reasonable decisions.
+CHAPTER 10 — TIM'S REPORT
+Principal character: Tim.
+Introduce:
+
+* Claims.
+* Loss adjustment.
+* Repair costs.
+* Excesses.
+* Uninsured losses.
+* Business interruption.
+* Reconstruction.
+
+The player must coordinate recovery.
+CHAPTER 11 — THE MUTUAL
+Principal characters: Harry, Ralph, Jon and Leila.
+Introduce the option of establishing or managing a regional mutual insurer.
+Teach:
+
+* Risk pooling.
+* Premium income.
+* Expected claims.
+* Insurance competition.
+* Capital.
+* Adverse selection.
+
+CHAPTER 12 — THE FIRST OF JULY
+Principal character: Kristine.
+Introduce:
+
+* Reinsurance.
+* Catastrophe return periods.
+* Retention.
+* Reinsurance layers.
+* Solvency.
+* Tail risk.
+
+The player purchases their first reinsurance programme.
+CHAPTER 13 — THE UNINSURABLE MOUNTAIN
+Principal characters: Ralph, Alex, Kristine, Roxanne and Jon.
+The region faces rising insurance costs and potential insurer withdrawal.
+The player must balance:
+
+* Housing affordability.
+* Insurance profitability.
+* Risk mitigation.
+* Development ambitions.
+* Capital adequacy.
+* Regional economic growth.
+
+CHAPTER 14 — THE GREAT ALPINE EXPANSION
+Principal characters: Harry and Ollie.
+The player receives an opportunity to undertake a major regional development.
+Apply the cumulative knowledge acquired throughout the campaign.
+Allow multiple successful development strategies.
+CHAPTER 15 — JINDABYNE 2050
+The full guided sandbox.
+All major systems are available.
+The player determines the long-term future of the region.
+Rhys remains permanently available.
+Campaign flexibility
+You may modify the chapter order, length or content.
+The objective is a coherent progression in which each chapter introduces manageable new concepts and provides achievable objectives.
+Avoid creating repetitive or artificially prolonged tutorials.
+Provide:
+
+* Chapter selection where appropriate.
+* Checkpoints.
+* Replayable scenarios.
+* Campaign saves.
+* Optional side missions.
+* Optional advanced lessons.
+
+Allow experienced players to enter the full sandbox without completing the entire introductory campaign.
+24. EXAMPLE OF THE DESIRED OPENING
+The game opens with a cinematic aerial flyover of the geographically authentic Jindabyne terrain.
+The camera moves across Lake Jindabyne and gradually approaches a mountainside.
+Harry appears.
+Harry:
+"There it is. Twenty-four houses, lake views, ten minutes from town. I reckon we've found something special."
+Ollie:
+"Depends on what we're building. Give me a budget and I'll tell you what's possible."
+Rhys appears.
+Rhys:
+"Right. Harry wants to build some houses. Before we spend any money, let's have a look at the land."
+The proposed development parcel is highlighted.
+The player is instructed to click on it.
+A simple information panel opens:
+
+* Land acquisition cost.
+* Terrain gradient.
+* Potential development capacity.
+* Distance to road.
+* Estimated sale values.
+
+Rhys:
+"That number there is how steep the land is. The steeper it gets, the more work Ollie has to do before we can put anything on it."
+Liam is introduced only when the player needs engineering assistance.
+Leila is introduced only when financial feasibility becomes relevant.
+Alex is introduced only when insurance is needed.
+The player should gradually discover the complexity of the game rather than being confronted with all twelve characters and every technical concept simultaneously.
+25. USER INTERFACE AND EXPERIENCE
+I want an exceptionally clear, polished interface.
+Main game screen
+Consider:
+
+* A large central three-dimensional map.
+* A compact top bar containing essential financial and regional indicators.
+* A contextual panel for the selected property.
+* A collapsible overlay menu.
+* Time controls.
+* A current objective indicator.
+* A persistent Rhys portrait.
+* A development toolbar.
+* A notification system.
+* Access to reports and character conversations.
+
+Top-level indicators
+Depending on progression:
+
+* Developer cash.
+* Debt.
+* Current project commitments.
+* Regional population.
+* Housing demand.
+* Tourism demand.
+* Completed developments.
+* Insurance coverage.
+* Insurer capital.
+* Solvency.
+* Date and season.
+
+Do not display every indicator from the beginning.
+Property inspection panel
+When selecting a site, provide:
+
+* Name or fictional identifier.
+* Geographical information.
+* Development suitability.
+* Construction estimates.
+* Market estimates.
+* Hazard information.
+* Insurance status.
+* Recommended actions.
+
+Where real building footprints are used, do not associate fictional risk or financial estimates with identifiable real owners or personal information.
+Notifications
+Use meaningful prioritisation.
+Examples:
+
+* Construction delay.
+* Loan repayment due.
+* Weather warning.
+* Insurance renewal.
+* Underwriting referral.
+* Claims assessment complete.
+* New development opportunity.
+* Tourism demand increase.
+* Capital warning.
+
+Avoid incessant notification spam.
+Technical dashboards
+Advanced players should have access to:
+
+* Financial statements.
+* Project forecasts.
+* Sensitivity analysis.
+* Insurance portfolio reports.
+* Claims reports.
+* Risk curves.
+* Reinsurance towers.
+* Regional economic trends.
+* Housing market statistics.
+* Construction performance.
+* Scenario comparisons.
+
+Make every dashboard attractive, readable and connected to actual game state.
+No decorative graphs containing invented values disconnected from the simulation.
+26. TIME, EVENTS AND SIMULATION SPEED
+Provide:
+
+* Pause.
+* Normal speed.
+* Fast speed.
+* Very fast speed.
+* Optional advance to next decision.
+* Optional advance to next month.
+
+Different systems can operate at different frequencies.
+For example:
+
+* Construction progress: daily or weekly.
+* Financial cash flows: monthly.
+* Demand changes: monthly.
+* Insurance renewals: staggered throughout the year.
+* Catastrophe events: event-based.
+* Reinsurance renewal: annual.
+* Regional demographic changes: monthly or quarterly.
+
+Use a coherent simulation clock.
+Pause or slow automatically during major decisions, disasters and important tutorial moments.
+Avoid forcing the player to sit through lengthy periods with nothing to do.
+27. REPLAYABILITY AND STRATEGIC DIVERSITY
+The game should support several viable strategies.
+Luxury development strategy
+Build relatively few expensive properties with spectacular views.
+Manage concentrated exposure, construction costs and premium market demand.
+Affordable housing strategy
+Develop lower-cost housing and worker accommodation.
+Improve regional affordability and labour availability.
+Tourism strategy
+Prioritise chalets, lodges, hotels and visitor infrastructure.
+Manage seasonality and business interruption.
+Risk-resilient development strategy
+Invest heavily in mitigation and infrastructure.
+Accept higher upfront costs in exchange for potentially lower long-term losses and greater insurability.
+Insurance-focused strategy
+Develop a profitable and resilient insurance portfolio.
+Balance premium affordability, competition, reinsurance and capital.
+Conservative growth strategy
+Avoid excessive leverage and geographical concentration.
+Grow slowly while maintaining financial resilience.
+Aggressive expansion strategy
+Undertake larger developments with substantial leverage and exposure.
+Potentially achieve strong returns at the cost of considerable financial risk.
+None of these should automatically constitute the objectively correct approach.
+Their effectiveness should depend on economic conditions, geography, financial constraints, management decisions and uncertainty.
+28. PROGRESSION AND SUCCESS CRITERIA
+Do not measure success purely by population growth.
+A small, prosperous, financially resilient region should be capable of outperforming a sprawling, financially fragile region.
+Potential performance indicators:
+
+* Developer net worth.
+* Return on invested capital.
+* Cumulative development profit.
+* Regional prosperity.
+* Housing affordability.
+* Tourism revenue.
+* Employment.
+* Infrastructure quality.
+* Environmental preservation.
+* Insurance coverage.
+* Uninsured losses.
+* Insurer solvency.
+* Disaster resilience.
+* Financial sustainability.
+* Debt burden.
+* Community satisfaction.
+
+Make scoring transparent.
+Distinguish player commercial success from regional social welfare.
+These objectives may conflict.
+Create optional achievements such as:
+
+* First development.
+* Million-dollar margin.
+* On Time and Under Budget.
+* Ollie Was Right.
+* Harry's Greatest Idea.
+* Gravity Wins.
+* The Mountain Remembers.
+* Fully Insured.
+* One-in-Two-Hundred.
+* A Very Expensive July.
+* Tim Has Seen Worse.
+* Leila Told You So.
+* Roxanne's Housing Solution.
+* Chris Was Flying Over Anyway.
+* No Uninsured Households.
+* The Resilient Region.
+
+Make achievements playful but grounded in actual gameplay.
+29. SCENARIO EDITOR AND SANDBOX
+If feasible, include a scenario creation interface allowing players to modify:
+
+* Starting capital.
+* Development costs.
+* Interest rates.
+* Tourism demand.
+* Population growth.
+* Hazard frequencies.
+* Hazard severity.
+* Reinsurance costs.
+* Insurance market competition.
+* Construction labour availability.
+* Climate assumptions.
+* Infrastructure capacity.
+* Guidance levels.
+
+Potential predefined scenarios:
+The Boom
+Strong demand, rising property prices and ambitious development opportunities.
+The Recession
+Weak demand, expensive financing and falling property values.
+The Insurance Crisis
+High premiums, restricted insurer appetite and widespread uninsured properties.
+The Bad Winter
+Weak ski tourism and underperforming accommodation businesses.
+The Summer of Fire
+A severe fire season with elevated catastrophe risk.
+The Construction Crisis
+Labour shortages, materials inflation and delayed projects.
+The Resilient Alpine Town
+Focus on affordable insurance, mitigation and sustainable development.
+The Perfect Storm
+Several adverse economic and catastrophe conditions occur in close succession.
+Advanced scenarios should be optional.
+The ordinary campaign should remain accessible.
+30. TECHNICAL ARCHITECTURE
+Do not feel obliged to maintain the single-file architecture of Harbourline Mutual.
+I am happy for this project to consist of a structured collection of local HTML, CSS, JavaScript or TypeScript modules, assets and geographical datasets.
+Choose the appropriate architecture autonomously.
+Potential project structure:
+
+* Main game application.
+* Terrain engine.
+* Geographical data loader.
+* Camera and rendering system.
+* Development simulation.
+* Construction simulation.
+* Regional economic simulation.
+* Financing engine.
+* Hazard engine.
+* Insurance pricing engine.
+* Insurance market engine.
+* Claims engine.
+* Reinsurance engine.
+* Catastrophe modelling worker.
+* Character system.
+* Dialogue engine.
+* Campaign engine.
+* Contextual recommendation engine.
+* User interface.
+* Audio system.
+* Save/load system.
+* Test suite.
+* Data provenance documentation.
+
+Maintain a clear separation between simulation state and visual presentation.
+Avoid coupling the entire game engine to rendering code.
+Use explicit units for:
+
+* Time.
+* Distance.
+* Area.
+* Elevation.
+* Gradient.
+* Currency.
+* Annual premium.
+* Monthly cash flow.
+* Probabilities.
+* Hazard intensity.
+
+Use deterministic seeded randomness where useful.
+Provide reproducible scenario generation.
+Use versioned save data.
+Ensure saves preserve:
+
+* Developments.
+* Buildings.
+* Financial accounts.
+* Loans.
+* Insurance policies.
+* Claims.
+* Reinsurance programmes.
+* Weather and hazard state.
+* Campaign progression.
+* Character interactions.
+* Guidance settings.
+* Relevant random number state.
+
+Consider local storage or IndexedDB, supplemented by exportable and importable save files.
+Do not require a remote backend unless it provides substantial benefits.
+Avoid requiring external AI services for ordinary gameplay.
+Rhys's contextual guidance should be capable of functioning locally through structured game-state rules and dynamic templates.
+Bundle assets and geographical data locally where licensing permits.
+If dependencies or local servers are required, provide clear launch instructions.
+31. PERFORMANCE AND ACCESSIBILITY
+The game should be playable in a modern desktop browser, including on a Mac.
+Prioritise desktop and laptop usability.
+Consider responsive layouts for tablets if feasible.
+Implement:
+
+* Graphics quality settings.
+* Reduced motion settings.
+* Readable text sizes.
+* Keyboard shortcuts.
+* Accessible colour palettes.
+* Non-colour-only hazard indicators.
+* Adjustable camera speed.
+* Sound controls.
+* Tutorial text that can be reread.
+* Clear error messages.
+* Loading progress for geographical assets.
+
+Avoid freezing the interface during Monte Carlo calculations or large terrain operations.
+Test WebGL compatibility and handle unsupported configurations gracefully.
+Do not spend disproportionate resources making the game functional on every possible device if this compromises the desktop experience.
+32. AUDIO AND ATMOSPHERE
+If time and resources permit, create an atmospheric audio layer.
+Potential sounds:
+
+* Wind across the mountains.
+* Lake ambience.
+* Birds.
+* Construction activity.
+* Passing vehicles.
+* Helicopters.
+* Rain.
+* Thunder.
+* Crackling fire at appropriate distances.
+* Interface feedback.
+* Subtle notification sounds.
+
+Consider original or appropriately licensed background music.
+Aim for a calm alpine atmosphere that becomes more tense during significant events.
+Character dialogue does not require voice acting, although optional original voice audio may be considered if feasible.
+Do not let audio become a prerequisite for gameplay comprehension.
+33. TESTING AND SIMULATION VALIDATION
+Test the functioning game extensively.
+At minimum, investigate the following.
+Geography
+
+* Terrain alignment.
+* Road alignment.
+* Correct water boundaries.
+* Building placement.
+* Slope calculations.
+* Camera selection.
+* Geographical scale.
+
+Property development
+
+* Land purchase accounting.
+* Construction budgets.
+* Construction timelines.
+* Financing drawdowns.
+* Cost overruns.
+* Project profitability.
+* Property sales.
+* Rental income.
+
+Insurance
+
+* Premium calculations.
+* Excess application.
+* Coverage limits.
+* Policy renewal timing.
+* Underinsured losses.
+* Uninsured losses.
+* Competitor switching.
+* Adverse selection.
+* Claims allocation.
+
+Reinsurance
+
+* Attachment points.
+* Layer limits.
+* Exhaustion.
+* Reinstatements where implemented.
+* Reinsurance recoveries.
+* Annual programme costs.
+* Capital effects.
+
+Accounting
+Ensure that money is not created or destroyed accidentally through bookkeeping errors.
+Distinguish external economic flows from transfers between simulated entities.
+Check that:
+
+* Cash flows reconcile.
+* Debt balances update correctly.
+* Claims reconcile with losses.
+* Reinsurance recoveries reconcile.
+* Insurer capital changes reconcile with financial performance.
+* Property sale proceeds are not double-counted.
+* Annual reports reconcile with monthly simulation records.
+
+Catastrophe modelling
+
+* Reproducibility.
+* Frequency and severity behaviour.
+* Spatial correlation.
+* Vulnerability calculations.
+* Expected loss calculations.
+* Return-period estimates.
+* Mitigation effects.
+* Tail sensitivity.
+
+Guidance
+
+* Every tutorial action is achievable.
+* Instructions refer to existing controls.
+* Highlighted elements are correct.
+* Objectives recognise completed actions.
+* The game handles player mistakes.
+* Guidance adapts to changed circumstances.
+* Campaign progression does not become permanently blocked.
+* Important decisions are not missed at high simulation speed.
+
+General usability
+
+* New game.
+* Save game.
+* Load game.
+* Restart chapter.
+* Change guidance settings.
+* Change graphics settings.
+* Pause and resume.
+* Complete the first development.
+* Experience a catastrophe.
+* Process claims.
+* Complete a reinsurance renewal.
+
+Whenever practical, use browser automation or other available tools to test the actual running game and inspect screenshots.
+Do not merely assume functionality because the code appears syntactically correct.
+34. DEVELOPMENT PRIORITIES AND AUTONOMOUS EXECUTION
+This is an ambitious project.
+I recognise that implementing every proposed feature to a high standard may not be possible in a single development session.
+Use judgement and prioritise a coherent, genuinely playable experience.
+Work in the following broad order.
+Phase 1 — Audit and geographical feasibility
+
+* Read Harbourline Mutual.
+* Identify reusable systems.
+* Investigate real geographical datasets.
+* Establish the technical architecture.
+* Verify that the chosen terrain approach works.
+
+Phase 2 — The world
+
+* Render geographically authentic terrain.
+* Render the lake.
+* Implement roads and existing settlement representations.
+* Implement camera controls.
+* Implement parcel selection.
+* Establish the main interface.
+
+Phase 3 — Core playable development loop
+
+* Introduce Harry, Ollie and Rhys.
+* Implement land acquisition.
+* Implement construction.
+* Implement project costs.
+* Implement financing.
+* Implement property sales or rentals.
+* Implement a playable initial chapter.
+
+At this point, the project should already function as a small guided property development game.
+Phase 4 — Insurance integration
+
+* Introduce Alex and Ralph.
+* Implement underwriting.
+* Adapt the pricing architecture.
+* Implement insurance competition.
+* Implement policy purchasing and renewal.
+* Implement mitigation.
+
+Phase 5 — Catastrophes and claims
+
+* Implement appropriate hazard models.
+* Implement disaster events.
+* Introduce Tim.
+* Implement claims.
+* Implement recovery.
+
+Phase 6 — Advanced insurance and finance
+
+* Introduce the mutual insurer.
+* Introduce Kristine.
+* Implement capital and solvency.
+* Adapt Monte Carlo catastrophe modelling.
+* Implement reinsurance.
+* Implement advanced financial reports.
+
+Phase 7 — Regional economy and expanded narrative
+
+* Introduce Roxanne and Leila's expanded systems.
+* Implement seasonal tourism.
+* Improve housing market dynamics.
+* Expand the campaign.
+* Implement contextual character interactions.
+* Add additional development opportunities.
+
+Phase 8 — Graphical and experiential polish
+
+* Improve buildings.
+* Improve terrain aesthetics.
+* Improve lighting.
+* Add character expressions.
+* Improve dialogue.
+* Improve interface aesthetics.
+* Add Chris's helicopter mechanics if feasible.
+* Add sound and atmosphere.
+
+Phase 9 — Testing and balancing
+
+* Test the complete gameplay loop.
+* Fix errors.
+* Balance economic values.
+* Improve tutorial clarity.
+* Optimise performance.
+* Verify save/load.
+* Polish the game.
+
+Do not spend all available resources on the terrain or portraits while leaving the actual game unplayable.
+Do not spend all available resources on sophisticated actuarial mathematics while neglecting the interface and onboarding.
+The systems must complement each other.
+If you encounter a technical blocker, investigate reasonable alternatives and proceed with a documented fallback.
+Do not silently claim that a feature is implemented when it is not.
+Maintain an updated record of completed, partially completed and outstanding features.
+35. FINAL DELIVERABLES
+I want the deliverables to include:
+
+1. A playable browser-based game.
+2. The complete source code.
+3. Required geographical datasets and attribution, where redistribution is permitted.
+4. Character artwork and visual assets.
+5. Clear instructions for launching the game locally.
+6. A summary of the implemented features.
+7. A summary of which Harbourline Mutual systems were retained or adapted.
+8. A description of the economic and insurance models.
+9. Geographical data provenance.
+10. Known limitations.
+11. Testing results.
+12. Recommendations for subsequent improvements.
+
+Where possible, make the game straightforward to launch without complicated manual configuration.
+Provide a polished main menu featuring:
+
+* New Campaign.
+* Continue Game.
+* Guided Sandbox.
+* Advanced Sandbox.
+* Scenarios.
+* Settings.
+* How to Play.
+* Credits and Data Sources.
+
+Include an attractive title screen that communicates the alpine setting and character-driven nature of the game.
+36. FINAL CREATIVE DIRECTIVE
+The game should not feel like an insurance spreadsheet with mountains drawn behind it.
+Nor should it feel like a generic city builder with an insurance premium added to the budget.
+It should feel like a living, interconnected regional economy.
+The land should determine what can be built.
+Engineering should determine what it costs.
+Harry should determine what might be possible.
+Ollie should determine what can actually be delivered.
+Roxanne should reveal the wider economic consequences.
+Leila should reveal the financial consequences.
+Liam should reveal the physical constraints.
+Chris should reveal the landscape.
+Jon should reveal the flaws in everyone's thinking.
+Alex should determine what can be insured.
+Ralph should reveal the commercial realities of insurance.
+Tim should reveal what happens when things go wrong.
+Kristine should reveal how the financial system absorbs extreme losses.
+Rhys should make sure the player understands all of it.
+The player should be able to spend an enjoyable afternoon developing a beautiful Australian alpine region while inadvertently learning sophisticated principles of economics, finance, engineering, insurance and risk management.
+The game should be accessible enough for a complete layperson but sufficiently sophisticated to interest someone who works professionally in insurance or property development.
+I want the finished product to be distinctive, intellectually engaging, visually impressive, occasionally hilarious and genuinely enjoyable to play.
+Be ambitious. Exercise judgement. Make decisions independently where appropriate. Improve upon this brief where you identify opportunities.
+Above all, build something that feels like a real game.
+Commence development.
