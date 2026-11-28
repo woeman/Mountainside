@@ -65,10 +65,10 @@ stored in `tests/baseline_v1.json`. The two must match exactly.
 1. **Play-test the targets.** Targets come from runs of the balancing bot (`tools/bot.mjs`). The bot plays a
    sensible but simple strategy and doesn't run a Mutual, so the Insurance Titan targets are estimates. A person
    should play them.
-2. **Illustrated portraits and building cards.** The manifest has slots for them. Painted portraits in the style
-   of the supplied art would lift the dialogue the most.
-3. **Non-fire event art.** Flood and storm reports are plain for now, by design (the brief forbids reusing the fire
-   painting for them).
+2. **Painted mood expressions and building cards.** Neutral portraits are painted (art pack, 28 November); the
+   other nine moods are still procedural, so a character's look changes between neutral and other lines. Building
+   cards are still renders of the 3D models.
+3. ~~Non-fire event art.~~ Done: flood, landslip and storm illustrations on their own reports.
 4. **Real-GPU performance pass on a Mac.** Measurements so far are in software rendering only.
 5. **Snow gums with branching trunks and LOD.** V1's instanced trees are kept. V2 added only terrain ground cover
    and garden planting.

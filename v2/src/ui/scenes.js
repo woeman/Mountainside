@@ -1,7 +1,7 @@
 // Full-screen "scenes" built on the supplied artwork: main menu, act briefings and summaries,
 // ambitions, Headquarters, the annual review, The Alpine Chronicle, catastrophe loss reports,
 // failure and the 2050 epilogue. Every figure shown is read from the live game state.
-import { ART } from '../assets.js';
+import { ART, eventArtKey } from '../assets.js';
 import { $, $$, face, say, kv, nameOf, roleOf } from './kit.js';
 import { money, pct, fmt, dateStr, yearOf, monthOf, esc, clamp, MONTHS } from '../core/util.js';
 import { PATHS, DYNASTY, pathStatus, stressTest, ACTS, actOf, actStatus, metrics, LANDMARKS, projectProfit } from '../sim/paths.js';
@@ -71,7 +71,7 @@ export function actSummary(A, act, rec, done) {
   scene(A, { art: act.n === 3 ? 'dusk' : 'dusk', kicker: `Act ${ROMAN[act.n]} complete`, title: act.title, closeLabel: 'Continue', onClose: done,
     body: `<div class="sgrid one"><div class="sglass">${say('jon', 'neutral', pick(act.n, ["The board has reviewed the year's work. It is, I am told, acceptable.", 'A creditable result. Do not let it go to your head.', 'We survived. That is not nothing, in this business.', 'The regulators have stopped writing to us. I count that as a triumph.', 'A legacy is starting to take shape.']), 52)}
       <h3>Milestones</h3><ul class="mslist done">${ms.map(m => `<li>✓ ${esc(m.label)} <small>${m.fmt(m.v)}</small></li>`).join('')}</ul>${kv(rows)}
-      ${act.reward ? `<div class="note good"><b>Reward:</b> ${esc(act.reward.text)}</div>` : ''}${nxt ? `<p class="sub">Next: Act ${ROMAN[nxt.n]}, ${esc(nxt.title)}.</p>` : ''}
+      ${act.reward ? `<div class="note good"><b>Reward:</b> ${esc(act.reward.text)}</div>` : ''}${nxt ? `<p class="sub">Next: ${nxt.n < 6 ? `Act ${ROMAN[nxt.n]}, ` : ''}${esc(nxt.title)}${nxt.n < 6 ? '' : ', free play to 2050'}.</p>` : ''}
       <div class="row"><button class="btn go" data-sclose2>Continue</button></div></div></div>`,
     mount: s => { $('[data-sclose2]', s).onclick = () => closeScene(A, done); } });
 }
@@ -200,8 +200,9 @@ export function lossReport(A, ev, acc, title, o = {}) {
   const myLoss = mine.reduce((s, c) => s + c.loss, 0), myPaid = mine.reduce((s, c) => s + c.paid, 0), open = S.claims.filter(c => c.status === 'open').reduce((s, c) => s + (c.paid - (c.settled || 0)), 0);
   const months = mine.length ? Math.max(...mine.map(c => c.months)) : 0;
   const by = Object.entries(acc.byInsurer || {}).map(([k, v]) => [k === 'mutual' ? 'High Country Mutual' : INSURERS[k]?.name || k, v]);
-  scene(A, { art: fire ? 'aftermath' : null, shade: fire ? 'left' : 'dark', kicker: `${dateStr(S.day)} · Loss report`, title: esc(title), closeLabel: 'Continue', onClose: o.done,
-    sub: fire ? '<span class="artnote">Illustration of a bushfire aftermath. It is not a picture of this fire or its footprint.</span>' : '',
+  const art = eventArtKey(ev, acc), cap = art && ART[art]?.caption;
+  scene(A, { art, shade: art ? 'left' : 'dark', kicker: `${dateStr(S.day)} · Loss report`, title: esc(title), closeLabel: 'Continue', onClose: o.done,
+    sub: fire ? '<span class="artnote">Illustration of a bushfire aftermath. It is not a picture of this fire or its footprint.</span>' : cap ? `<span class="artnote">Illustration: ${esc(cap)} It is not a picture of this event or where it struck.</span>` : '',
     body: `<div class="sgrid"><div class="sdoc"><h3>Across the region</h3><div class="lossgrid">
       <span>Buildings damaged</span><b>${fmt(acc.n)}${acc.dest ? ` (${fmt(acc.dest)} destroyed)` : ''}</b><span>Total damage</span><b>${money(acc.gross)}</b>
       ${by.map(([n, v]) => `<span>Paid by ${esc(n)}</span><b>${money(v.paid)}</b>`).join('')}
@@ -210,6 +211,7 @@ export function lossReport(A, ev, acc, title, o = {}) {
       ${re ? `<h3>High Country Mutual</h3><div class="lossgrid"><span>Claims on the Mutual</span><b>${money(re.L)}</b><span>Recovered from reinsurers</span><b>${money(re.rec)}</b>${re.bond ? `<span>Catastrophe bond</span><b>${money(re.bond)}</b>` : ''}<span class="t">Net cost to the Mutual</span><b class="t">${money(re.net)}</b><span>Mutual capital now</span><b>${money(GM.capOf(S))}</b></div>` : ''}</div>
       <div class="sglass"><h3>Our properties</h3>${mine.length ? `<div class="lossgrid"><span>Properties hit</span><b>${mine.length}</b><span>Damage</span><b>${money(myLoss)}</b><span>Insurers will pay</span><b>${money(myPaid)}</b><span class="t">Our cost</span><b class="t">${money(myLoss - myPaid)}</b><span>Rebuild time</span><b>up to ${months} months</b><span>All claims still to be paid (to everyone)</span><b>${money(open)}</b></div>` : '<p class="sub">None of our properties were damaged.</p>'}
       ${say(fire ? 'chris' : 'tim', mine.length ? 'concerned' : 'relieved', fire ? `It's out. ${fmt(acc.n)} buildings damaged, ${fmt(acc.dest)} destroyed. Nobody was hurt.` : `${fmt(acc.n)} buildings damaged across the region.`, 44)}
+      ${art === 'flood' ? say('liam', 'thoughtful', "Drainage and slope help explain where the water collected. They don't make every low road a safe bet.", 40) : art === 'landslip' ? say('liam', 'thoughtful', "Slope and soaked ground explain where the hill gave way. They don't make every cutting a safe bet.", 40) : ''}
       ${mine.some(c => !c.ins) ? say('alex', 'concerned', 'Some of what was hit had no insurance. That loss is all ours.', 40) : ''}
       <div class="row"><button class="btn" data-l="tim">Tim's claims report</button>${o.fly ? '<button class="btn sec" data-l="fly">Fly over with Chris</button>' : ''}<button class="btn sec" data-l="ok">Continue</button></div></div></div>`,
     mount: s => $$('[data-l]', s).forEach(b => b.onclick = () => closeScene(A, () => o.pick?.(b.dataset.l))) });
@@ -219,13 +221,30 @@ export function lossReport(A, ev, acc, title, o = {}) {
 export function epilogue(A, o = {}) {
   const S = A.S, ps = pathStatus(S), sel = S.campaign.path ? ps.paths[S.campaign.path] : null, sc = score(S);
   const met = Object.values(ps.paths).filter(p => p.ok);
-  const verdict = sel ? (sel.ok ? `You set out to be the ${sel.name}, and you are.` : sel.p > 0.75 ? `You set out to be the ${sel.name}. You came close: ${Math.round(sel.p * 100)}% of the way.` : `You set out to be the ${sel.name}. You got ${Math.round(sel.p * 100)}% of the way.`) : 'You never chose an ambition, which is a kind of choice.';
+  const aim = sel ? (sel.k === 'dynasty' ? 'You set out to build a Mountainside Dynasty' : `You set out to be the ${sel.name}`) : '';
+  const verdict = sel ? (sel.ok ? `${aim}, and you did.` : sel.p > 0.75 ? `${aim}. You came close: ${Math.round(sel.p * 100)}% of the way.` : `${aim}. You got ${Math.round(sel.p * 100)}% of the way.`) : 'You never chose an ambition, which is a kind of choice.';
   scene(A, { art: 'dusk', kicker: `Jindabyne, ${yearOf(S.day)}`, title: sel?.ok ? 'A legacy on the mountain' : 'The view from 2050', closeLabel: 'Keep playing',
     body: `<div class="sgrid one"><div class="sglass">${say('jon', sel?.ok ? 'enthusiastic' : 'thoughtful', verdict, 56)}
     ${kpis([['Jindabyne Score', `${sc.total} (${sc.grade[1]})`], ['Net assets', money(ps.x.nw)], ['Dwellings built', fmt(ps.x.dwellings)], ['Uninsured homes', pct(ps.x.gap, 0)]])}
+    <h3>Your record</h3><ul class="mslist">${legacyRecord(S, ps.x).map(t => `<li>${t}</li>`).join('')}</ul>
     <h3>Ambitions achieved</h3><p>${met.length ? met.map(p => `<b>${esc(p.name)}</b>`).join(', ') : 'None in full.'}</p>${ambitionHTML(S, S.campaign.path)}
     <div class="row"><button class="btn go" data-e="card">Full report card</button><button class="btn sec" data-e="menu">Main menu</button><button class="btn sec" data-sclose2>Keep playing</button></div></div></div>`,
     mount: s => { $$('[data-e]', s).forEach(b => b.onclick = () => closeScene(A, () => o.pick?.(b.dataset.e))); $('[data-sclose2]', s).onclick = () => closeScene(A); } });
+}
+// What the player actually did, read from the game record (no new state)
+function legacyRecord(S, x) {
+  const out = [], done = S.projects.filter(p => p.stage === 'done' || p.stage === 'complete');
+  out.push(done.length ? `Finished ${fmt(done.length)} project${done.length > 1 ? 's' : ''} and ${fmt(x.dwellings)} dwellings${x.workerBeds ? `, including ${fmt(x.workerBeds)} worker beds` : ''}.` : 'Finished no projects.');
+  const hill = S.projects.filter(p => p.siteId === 'hilltop-panorama');
+  if (hill.length) out.push(`Built at Hill Top Panorama: ${hill.map(p => `${p.units.length} ${esc(TYPES[p.plan.type].plural)}`).join(', ')}.`);
+  if (S.campaign.route === 'retrofit') out.push(`In the Act IV crisis the board chose <i>A Safer Mountain</i>${S.mutual ? ', and later founded the Mutual anyway' : ''}.`);
+  else if (S.campaign.route === 'mutual') out.push('In the Act IV crisis the board chose to found High Country Mutual.');
+  if (S.mutual) out.push(S.mutual.dead ? 'High Country Mutual did not survive.' : `High Country Mutual insures ${fmt(x.policies)} homes${x.solv != null ? ` at ${pct(x.solv, 0)} solvency` : ''}.`);
+  if (x.retrofits) out.push(`${fmt(x.retrofits)} homes retrofitted; ${pct(x.safer, 0)} of the region's homes made safer.`);
+  if (S.policy?.contrib) out.push(`Gave ${money(S.policy.contrib)} to the regional resilience fund.`);
+  out.push(S.log.length ? `Came through ${fmt(S.log.length)} catastrophe${S.log.length > 1 ? 's' : ''}; ${pct(x.unInsShare || 0, 0)} of the damage across the region was uninsured.` : 'No catastrophe struck the region.');
+  if (x.debt > 0) out.push(`Debt ${money(x.debt)}, ${pct(x.gearing, 0)} of assets.`); else out.push('No debt.');
+  return out;
 }
 export function collapse(A, o = {}) {
   const S = A.S, x = metrics(S);
@@ -250,4 +269,4 @@ export function trackerHTML(S, ch, st, min) {
     h += `<div class="path">${sel ? `<span>Ambition: <b>${esc(sel.name)}</b> ${Math.round(sel.p * 100)}%</span><button class="lnk" data-o="amb">Details</button>` : `<span>No ambition chosen</span><button class="lnk" data-o="amb">Choose</button>`}</div>`; }
   return h;
 }
-const msRows = list => `<div class="ms">${list.map(m => `<span class="${m.ok ? 'ok' : ''}">${m.ok ? '✓ ' : ''}${esc(m.label)}</span><b>${m.fmt(m.v)}${m.t != null && !m.ok ? ` / ${m.fmt(m.t)}` : ''}</b><div class="mbar"><i class="${m.ok ? 'ok' : ''}" style="width:${Math.round(clamp(m.p, 0, 1) * 100)}%"></i></div>`).join('')}</div>`;
+const msRows = list => `<div class="ms">${list.map(m => `<span class="${m.ok ? 'ok' : ''}">${m.ok ? '✓ ' : ''}${esc(m.label)}</span><b>${m.fmt(m.v)}${m.t != null && !m.ok && /\d/.test(m.fmt(m.t)) ? ` / ${m.fmt(m.t)}` : ''}</b><div class="mbar"><i class="${m.ok ? 'ok' : ''}" style="width:${Math.round(clamp(m.p, 0, 1) * 100)}%"></i></div>`).join('')}</div>`;

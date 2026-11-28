@@ -1,0 +1,23 @@
+ready
+painted imgs 60
+shot a01_portrait_sizes
+shot a02_dialogue_painted
+shot a03_dialogue_mood
+rain 79 landslip {"kick":"4 JAN 2027 · LOSS REPORT","title":"Heavy rain: 251 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361480}
+shot a04_report_rain_landslip
+rain 78 landslip {"kick":"7 JAN 2027 · LOSS REPORT","title":"Heavy rain: 209 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361479}
+rain 77 landslip {"kick":"10 JAN 2027 · LOSS REPORT","title":"Heavy rain: 183 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361480}
+rain 76 landslip {"kick":"13 JAN 2027 · LOSS REPORT","title":"Heavy rain: 177 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361480}
+rain 75 landslip {"kick":"16 JAN 2027 · LOSS REPORT","title":"Heavy rain: 168 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361479}
+rain 74 landslip {"kick":"19 JAN 2027 · LOSS REPORT","title":"Heavy rain: 160 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361477}
+rain 73 landslip {"kick":"22 JAN 2027 · LOSS REPORT","title":"Heavy rain: 157 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361477}
+rain 72 landslip {"kick":"25 JAN 2027 · LOSS REPORT","title":"Heavy rain: 154 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361463}
+rain 71 landslip {"kick":"28 JAN 2027 · LOSS REPORT","title":"Heavy rain: 149 mm in 24 hours","note":"Illustration: The hill has left its mark on the road. It is not a picture of this event or where it struck.","art":"webp","html":361477}
+rain 70 flood {"kick":"1 FEB 2027 · LOSS REPORT","title":"Heavy rain: 143 mm in 24 hours","note":"Illustration: A difficult morning along the lake road. It is not a picture of this event or where it struck.","art":"webp","html":368427}
+shot a04_report_rain_flood
+hail 4 storm {"kick":"16 FEB 2027 · LOSS REPORT","title":"Hailstorm: stones up to 4.1 cm","note":"Illustration: The ranges disappear behind the weather. It is not a picture of this event or where it struck.","art":"webp","html":292180}
+shot a04_report_hail_storm
+wind 44 storm {"kick":"1 JUL 2027 · LOSS REPORT","title":"Severe wind: gusts to 129 km/h","note":"Illustration: The ranges disappear behind the weather. It is not a picture of this event or where it struck.","art":"webp","html":292175}
+shot a04_report_wind_storm
+reports seen ["landsliprain","floodrain","stormhail","stormwind"]
+errors 0

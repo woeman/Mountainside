@@ -260,7 +260,7 @@ export function evTitle(lib, ev) {
 const FIRE_NAMES = ['Grey Mare', 'Ingebirah', 'Mowamba', 'Wollondibby', 'Crackenback', 'Bimblegumbie', 'Ironbark Hill', 'Paupong', 'Gaden', 'Snowy Plains', 'Cobbin', 'Rocky Plain', 'Kalkite', 'Jillamatong'];
 // damage to every property from one event; returns the accumulator for Tim's report
 export function strike(S, G, lib, ev) {
-  ensureMaps(lib); const e = evObj(lib, ev); const acc = { n: 0, gross: 0, ins: {}, unins: 0, under: 0, excess: 0, excl: 0, dest: 0, player: [], byInsurer: {}, homes: 0, displaced: 0 };
+  ensureMaps(lib); const e = evObj(lib, ev); const acc = { n: 0, gross: 0, ins: {}, unins: 0, under: 0, excess: 0, excl: 0, dest: 0, player: [], byInsurer: {}, homes: 0, displaced: 0, byCause: {} };
   ev.name = ev.name || FIRE_NAMES[ev.id % FIRE_NAMES.length];
   for (const p of S.props) { if (p.status === 'destroyed' || (p.owner === 'player' && p.status === 'sold')) continue;
     const h = p._h || (p._h = siteHaz(G, p.gx, p.gy, p.devSlope)); const vul = vulOf(p);
@@ -273,7 +273,7 @@ export function strike(S, G, lib, ev) {
     if (dr > 0) { const rr = ((p.id * 9301 + ev.id * 49297) % 233280) / 233280; dr = ev.p === 'fire' ? (rr < dr ? Math.min(1, dr * (1.6 + rr)) : dr * 0.25 * rr) : dr * (0.6 + 0.8 * rr); }
     if (p.status === 'construction') dr *= 0.4 + 0.6 * (p.progress || 0);
     if (dr < 0.004) continue;
-    const loss = Math.min(1, dr) * p.V; acc.n++; acc.gross += loss; if (p.kind === 'home') acc.homes++;
+    const loss = Math.min(1, dr) * p.V; acc.n++; acc.gross += loss; acc.byCause[cause] = (acc.byCause[cause] || 0) + loss; // byCause is for the report's illustration only if (p.kind === 'home') acc.homes++;
     const destroyed = dr >= 0.6;
     p.dmg = Math.min(1, (p.dmg || 0) + dr); if (destroyed) { acc.dest++; p.status = p.status === 'construction' ? 'construction' : 'damaged'; acc.displaced += 2.4; }
     else if (p.status !== 'construction') p.status = 'damaged';

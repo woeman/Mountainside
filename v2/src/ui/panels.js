@@ -139,7 +139,7 @@ export function planPanel(A, id) {
       alex: () => { const units = tempUnits(A, s, a, plan, est); ui.uw = underwrite(S, A.ctx.G, A.ctx.lib, plan, units); ui.uw.plan = JSON.stringify([plan.type, plan.units, plan.std, plan.mit]); ui.flags.alexAsked = 1; ui.tpl.uw = OUTCOME_TEXT[ui.uw.outcome].toLowerCase(); ui.planCover = null; A.render(); },
       lodge: () => {
         if (fireEmbargo(S)) return A.toast("Nobody will sell cover during a fire warning. Wait until it passes.", 'alarm', 'alex');
-        if (est.profit < 0 && S.mode === 'campaign' && S.campaign.ch < 15) return A.toast("The bank won't lend on a project that loses money. Change the plan.", 'alarm', 'leila');
+        if (est.profit < 0 && est.debt > 0 && S.mode === 'campaign' && S.campaign.ch < 15) return A.toast("The bank won't lend on a project that loses money. Change the plan, or set the equity share to 100% and pay for it all ourselves.", 'alarm', 'leila');
         const c = ui.planCover, q = A.ui.qs?.[c.ins]; if (!q) return A.toast('That insurer is no longer offering cover. Choose again.', 'warn', 'alex');
         const need = est.fees * 0.2 + est.debt * D.EST_FEE + q.cw; if (S.acc.dev.cash < need) return A.toast(`We need ${money(need)} up front for fees and insurance and have ${money(S.acc.dev.cash)}.`, 'alarm', 'leila');
         if (est.equity > S.acc.dev.cash * 1.05) A.toast(`Careful: this needs about ${money(est.equity)} of our own money over the build and we have ${money(S.acc.dev.cash)}.`, 'warn', 'leila');

@@ -1,3 +1,4 @@
+import { PORTRAITS } from '../assets.js';
 // Procedural painted portraits: one consistent semi-realistic style for all twelve characters,
 // each with ten expressions. Original designs; the brief only informed broad age, grooming and demeanour.
 const SK = { fair: ['#f1d2bb', '#d9b298'], olive: ['#e2bc98', '#c59a77'], tan: ['#dcae86', '#bd8c66'], warm: ['#b98660', '#99694a'], deep: ['#8d5f42', '#6f4a33'], pale: ['#f4dccb', '#dcbfab'] };
@@ -39,6 +40,9 @@ const CAP = { std: 'M57,99 C55,60 76,43 100,43 C124,43 145,60 143,99 C140,82 128
 const cache = new Map();
 export function portraitSVG(id, mood = 'neutral', size = 120) {
   const c = CAST[id]; if (!c) return '';
+  // the painted portrait stands for the neutral face; every other mood keeps its procedural expression
+  const art = mood === 'neutral' && PORTRAITS[id];
+  if (art) return `<img class="pimg painted" src="${size < 40 ? art.face : art.card}" width="${size}" height="${Math.round(size * 1.2)}" alt="${c.name}" draggable="false">`;
   const k = id + '|' + mood; let uri = cache.get(k);
   if (!uri) { uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portraitMarkup(id, mood)); cache.set(k, uri); }
   return `<img class="pimg" src="${uri}" width="${size}" height="${Math.round(size * 1.2)}" alt="${c.name}, ${mood}" draggable="false">`;

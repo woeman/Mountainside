@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.1.0, 28 November 2026: campaign validation and the art pack
+
+### Fixes found by playing Act V and Legacy
+* **Blocker:** the bank refused any loss-making project before chapter 15, even one paid entirely from the company's
+  own cash. Worker housing loses money on every site at every date in the model (it pays its way in rent, not in
+  book profit), so the Community Builder landmark (120 worker beds) could not be built in Act V. Hill Top
+  Panorama houses also lose money in small stages until the late 2030s. The bank now refuses only plans that borrow;
+  a plan with a 100% equity share goes ahead, and the toast and chapter 14 hint say so. No simulation maths changed.
+* The Act V summary said "Next: Act Epilogue". It now says "Next: Your Legacy, free play to 2050".
+* Yes/no milestones showed "Not yet / Passed". They now show only "Not yet".
+* The 2050 epilogue said "You set out to be the Mountainside Dynasty". Reworded.
+
+### Art pack (approved concepts, 28 November 2026)
+* Twelve painted neutral portraits replace the procedural face when a character is neutral. Every other mood keeps
+  its procedural expression. Icons under 40 px use a tighter head crop.
+* Flood, storm and landslip illustrations on the matching loss reports only, each with a caption saying it is an
+  illustration, not the event. Heavy rain shows flood or landslip, whichever did more damage in that event
+  (`strike()` now also records damage by cause; no result changes). Hail and wind use the storm scene. The fire
+  painting stays fire-only.
+* `tools/prep_art.py` converts the PNG sources to the shipped WebP files.
+
+### Story (from the art direction and story handoff, checked against existing dialogue)
+* The 2050 epilogue adds "Your record": projects and dwellings, worker beds, what was built at Hill Top, the Act IV
+  route, the Mutual, retrofits, gifts to the regional fund, catastrophes and the uninsured share, and debt. All
+  from tracked state.
+* Act IV briefing: Roxanne and Harry frame the route choice in one line each.
+* Flood and landslip reports: one line from Liam on why water collected or the hill gave way.
+* Not added, because the game already says it: the draft lines restating the illustration caption, Tim's
+  walk-through of the report order (the report shows it), and the Act IV lines on Mutual capital and reinsurance
+  (the route-choice screen and chapter 12 already cover them).
+
 ## 2.0.0 (Mountainside), 28 November 2026
 
 ### Campaign and goals

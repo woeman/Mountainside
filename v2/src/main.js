@@ -387,7 +387,7 @@ function nextPresent() {
     setSpeed(0); A.sound('fire'); A.closePanel(); const cw = A.ctx.G.CW, ig = [(f.ig % cw) * 3, ((f.ig / cw) | 0) * 3]; W.flyTo(ig[0], ig[1], 7000, 0.95);
     AUDIO.setState({ fire: 1 });
     let t = 0; const dur = SET.reduced ? 0.5 : 9; W.showFire(f, A.ctx.G, 0); A.toast(`${title}. It started near ${nearestPlace(ig[0], ig[1])}.`, 'alarm', 'liam'); catBanner(ev, 'strike', `Started near ${nearestPlace(ig[0], ig[1])}. Spreading with the wind.`);
-    const tick = () => { t += 1 / 30; W.fireData.progress = Math.min(1.15, t / dur); A.world.colourTerrain(S.day, S.econ.snowQ?.q, scorchUpTo(f, t / dur)); if (t < dur) setTimeout(tick, 33); else { W.showFire(null); AUDIO.setState({ fire: 0 }); A.world.colourTerrain(S.day, S.econ.snowQ?.q, A.scorch); summary(ev, acc, title); } };
+    const tick = () => { if (A.S !== S || !A.scorch) { W.showFire(null); AUDIO.setState({ fire: 0 }); return; } /* a new or loaded game ends the animation */ t += 1 / 30; W.fireData.progress = Math.min(1.15, t / dur); A.world.colourTerrain(S.day, S.econ.snowQ?.q, scorchUpTo(f, t / dur)); if (t < dur) setTimeout(tick, 33); else { W.showFire(null); AUDIO.setState({ fire: 0 }); A.world.colourTerrain(S.day, S.econ.snowQ?.q, A.scorch); summary(ev, acc, title); } };
     setTimeout(tick, 600); return; }
   if (ev.p === 'rain') W.setWeather('rain'); if (ev.p === 'hail') W.setWeather('hail');
   setTimeout(() => W.setWeather(null), 9000);
@@ -585,4 +585,5 @@ async function boot() {
   setTimeout(() => { try { A.previews = renderPreviews(Object.keys(TYPES)); if (A.ui.panel === 'plan') A.render(); } catch (e) { console.warn('Catalogue previews unavailable', e); } }, 1500);
 }
 A.runTo = runTo; A.setSpeed = setSpeed; A.startChapter = startChapter; A.newGame = newGame; A.saveGame = saveGame; A.loadText = loadText;
+A.test = { face, say }; // used by the browser tests to check portraits at their real sizes
 boot();

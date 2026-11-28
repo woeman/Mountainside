@@ -1,5 +1,59 @@
 # Test results
 
+## Mountainside 2.1 (campaign validation and art pack), run 28 November 2026
+
+Headless Chromium with software WebGL (SwiftShader), as before. Screenshots in `screenshots/` (`m01`–`m08`).
+
+### Simulation (`npm test`)
+13 of 13 pass, including the V1 baseline fingerprint (seeds 11, 23 and 2027 match V1 exactly) and a new test that
+each heavy-rain event picks the flood or landslip illustration by its own damage, and that the new damage-by-cause
+record adds up to the gross loss.
+
+### Act V and Legacy (`tests/e2e/v2_act5_legacy.cjs`, about 35 minutes)
+Played from a chapter 14 jump with the Property Magnate ambition, seed 7. The jump gives $14.3m; the script adds
+$30m of "earlier profits" to stand in for a company that has grown through Acts I to IV.
+* Act V briefing, tracker, landmark "Complete 30 dwellings at Hill Top Panorama" and the board stress test shown.
+* 30 houses at Hill Top on 40% equity: the bank refuses (the plan loses $1.0m). The same plan at 100% equity has no
+  finance cost, shows a $0.4m profit and is lodged.
+* Built and insured by 2029: landmark ✓, stress test ✓, Act V summary, then the Legacy briefing and chapter 15.
+* Save and load in Legacy: identical state.
+* Played month by month to 2050 (18 annual reviews and 25 catastrophe loss reports): the epilogue
+  appeared in January 2050. No annual review after that. The game keeps running after "Keep playing".
+* The landmark follows each ambition: Titan 800 policies at 150% solvency, Community 120 worker beds,
+  Resilience 300 retrofits, Dynasty uses Hill Top.
+* `tests/e2e/v2_epilogue.cjs` repeats the short version and moves the clock to late 2049 to read the epilogue
+  text and take the screenshot.
+
+### Art (`tests/e2e/v2_art.cjs`)
+* All 12 painted portraits load at 92, 56, 48, 30 and 22 px; faces stay recognisable at 22 px with the head crop.
+  Other moods still show the procedural expression.
+* Real library events struck in the game: heavy rain gave both the flood and the landslip report depending on
+  which did more damage; hail and wind gave the storm report. Every report shows its caption and the simulated
+  figures on solid panels, readable over the picture.
+
+### Fixed in this round
+* Loss-making plans could not be built before chapter 15 even with no loan. This blocked worker housing (it never
+  shows a book profit in the model) and so the Community Builder landmark.
+* A fire animation still running when a new game started or a save loaded threw an error (`scorch` was null).
+* "Next: Act Epilogue" on the Act V summary; "Not yet / Passed" on yes/no milestones; Dynasty epilogue wording.
+
+### Still not verified, or known
+* Acts I to IV were not replayed end to end in this round; the earlier `v2_campaign.cjs` results stand. The
+  chapter 13 Mutual goal may be unwinnable after the insurance crisis: see
+  `/mnt/project-files/mountainside/proposals/mutual-reinsurance-balance.md` (no simulation change made).
+* Insurance Titan targets and the Titan landmark were not reached in play.
+* Hill Top houses lose money in small stages until the late 2030s, so the Magnate landmark is costly in an early
+  Act V. Paying from our own cash works; this is by design ("a long way from the water main"), but play-test it.
+* On the Resilience route the Act IV goal already requires 300 retrofits, so the Resilience landmark is met as
+  soon as Act V starts.
+* After a chapter jump the Magnate net-assets target is 20 times the jump's starting money ($286m in the test),
+  so the 2050 verdict after a jump is harsher than in a full campaign.
+* Painted neutral portraits and procedural moods are different styles, so a character's look changes between
+  lines (as asked: moods stay procedural until an expression approach is approved).
+* Build size: 13.0 MB (was 11.9 MB). Art adds 1.1 MB.
+
+---
+
 ## Mountainside V2 (2.0.0), run 28 November 2026
 
 All browser runs use headless Chromium with software WebGL (SwiftShader). That is far slower than any Mac GPU, so
