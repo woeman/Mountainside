@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.8.0, 29 November 2026: linked to the OzBot map
+
+The standalone game is unchanged: same rules, same saves, same V1 baseline fingerprint.
+
+* **Mountainside can run as a business on the OzBot map of Australia.** Opened inside the hub (`?linked=1`), the
+  company takes its interest rates, dollar, inflation, building costs, tourism, snow and ENSO from the hub's
+  national economy, and reports its month back: output, sales, completions, jobs, local spending, cash and debt.
+  Insurance stays inside Mountainside. The hub is told only the share of homes with no insurance and the month's
+  insured and uninsured disaster losses.
+* **A manager runs the company when nobody is playing** (`src/linked/autopilot.js`): buys land, starts projects
+  that clear a margin, insures what it builds, keeps debt under half of assets, and is rescued by new investors
+  if it fails, so Jindabyne never drops off the map.
+* **Time.** Each time a month closes in Jindabyne the whole country moves on a month. The page asks the hub first,
+  so a decision waiting on the map holds the month open.
+* **Saves.** The hub owns a linked company's save. The game page writes nothing to the browser for it.
+* **Three small hooks in the rules**, all inert without a link: the economy's monthly drivers can be supplied
+  (`setLinkedMacro` in `src/sim/economy.js`), loan rates add a lending spread that is zero standalone, and the
+  January ENSO draw and monthly hazard rates can be set by the hub.
+* New builds: `npm run build:linked` (headless engine for the hub) and `npm run build:web` (the game as several
+  files under 16 MB each). New tests in `tests/linked.test.mjs`.
+
 ## 2.7.0, 29 November 2026: native ground cover and a still title view
 
 The rules are unchanged. Everything here is display only.

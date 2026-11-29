@@ -18,16 +18,23 @@ export function econ0(S, regionDwellings) {
 }
 export function snowSeason(r) { const u = r(); return u < 0.22 ? { q: 0.62, t: 'a poor ski season: thin cover and a late start' } : u > 0.8 ? { q: 1.28, t: 'a cracking ski season with early, deep snow' } : { q: 1, t: 'an average ski season' }; }
 
+// A game linked to the OzBot hub takes the national economy from the hub instead of rolling its own. The linked
+// add-on (src/linked/adapter.js) registers a function here; it returns the month's national figures. Without it,
+// or for a game with no S.link, everything below runs exactly as before.
+let linkedMacro = null;
+export function setLinkedMacro(f) { linkedMacro = f; }
+
 export function econMonth(S, r, m) {
   const E = S.econ, sc = S.scen || {};
+  const X = S.link && linkedMacro ? linkedMacro(S, r, m) : null; // sets E.cash and E.fx itself
   // macro drift
-  E.cash = clamp(E.cash + 0.0009 * gauss(r) + (sc.rateDrift || 0) + (0.035 - E.cash) * 0.01, 0.01, 0.09);
-  const infl = 0.0025 + 0.0012 * gauss(r) + (sc.inflation || 0);
+  if (!X) E.cash = clamp(E.cash + 0.0009 * gauss(r) + (sc.rateDrift || 0) + (0.035 - E.cash) * 0.01, 0.01, 0.09);
+  const infl = X ? X.infl : 0.0025 + 0.0012 * gauss(r) + (sc.inflation || 0);
   E.cpi *= 1 + infl;
   const labourTight = clamp(1 - E.labour, -0.3, 0.6);
-  E.cci *= 1 + 0.0032 + 0.0015 * gauss(r) + 0.004 * labourTight + (E.disasterShock > 0 ? 0.006 * E.disasterShock : 0) + (sc.cciDrift || 0);
-  E.fx = clamp(E.fx + 0.015 * gauss(r), 0.8, 1.2);
-  E.tourTrend = clamp(E.tourTrend * (1 + 0.0018 + 0.004 * gauss(r) + (sc.tourDrift || 0)) * (1 - 0.02 * E.disasterShock), 0.5, 1.8);
+  E.cci *= 1 + (X ? X.cci : 0.0032 + 0.0015 * gauss(r)) + 0.004 * labourTight + (E.disasterShock > 0 ? 0.006 * E.disasterShock : 0) + (sc.cciDrift || 0);
+  if (!X) E.fx = clamp(E.fx + 0.015 * gauss(r), 0.8, 1.2);
+  E.tourTrend = clamp((X ? X.tour : E.tourTrend * (1 + 0.0018 + 0.004 * gauss(r) + (sc.tourDrift || 0))) * (1 - 0.02 * E.disasterShock), 0.5, 1.8);
   const tour = TOURISM_SEASON[m] * E.tourTrend * (m >= 5 && m <= 8 ? E.snow : 1) * (1.1 - 0.1 * E.fx) * (1 - 0.6 * E.disasterShock);
   E.tourists = Math.round(tour * 52000);
   // seasonal workers needed vs housed; housing stress feeds labour availability
@@ -38,11 +45,12 @@ export function econMonth(S, r, m) {
   const demandPerm = E.residents / 2.35, supplyPerm = E.owner + ltrStock + p.owner;
   E.housingStress = clamp((demandPerm - supplyPerm) / Math.max(1, supplyPerm) * 4 + (E.workersNeed - beds) / Math.max(1, E.workersNeed) * 0.6 + 0.25, 0, 1.5);
   E.labour = clamp(1 - 0.35 * Math.max(0, (E.workersNeed - beds) / Math.max(400, E.workersNeed)) - 0.25 * Math.max(0, E.housingStress - 0.6) - 0.15 * E.disasterShock, 0.45, 1.05);
+  if (X) E.labour = clamp(E.labour * X.labour, 0.45, 1.05);
   // rents and prices respond to stress, interest rates and insurance availability
   E.rentIdx *= 1 + 0.0035 * (E.housingStress - 0.35) + infl * 0.5;
   E.rentWk = 640 * E.rentIdx;
   const ins = S.stats.protectionGap ?? 0.05;
-  const target = 1 + 0.35 * (E.tourTrend - 1) + 0.25 * (E.housingStress - 0.35) - 5 * (E.cash - 0.0385) - 0.6 * Math.max(0, ins - 0.08) - 0.25 * E.disasterShock + (sc.priceTilt || 0);
+  const target = 1 + 0.35 * (E.tourTrend - 1) + 0.25 * (E.housingStress - 0.35) - 5 * (E.cash - 0.0385) - 0.6 * Math.max(0, ins - 0.08) - 0.25 * E.disasterShock + (sc.priceTilt || 0) + (X ? X.priceTilt : 0);
   E.priceIdx *= 1 + 0.0028 + 0.012 * (target * E.cpi - E.priceIdx) / E.priceIdx + 0.002 * gauss(r);
   E.medianPrice = 1.18e6 * E.priceIdx;
   // permanent population: jobs and housing

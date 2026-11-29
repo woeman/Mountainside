@@ -243,7 +243,7 @@ function playerRenewals(S, G, lib) {
 export function scheduleMonth(S, lib, r, m) {
   const R = modelRates(S, 'true');
   for (const p of PERILS) { if (S.campaign.flags.noCat && p !== 'hail') continue;
-    const n = poisson((p === 'fire' ? R.fire : R[p]) * SEASON[p][m] * (S.scen.catF || 1), r);
+    const n = poisson((p === 'fire' ? R.fire : R[p]) * SEASON[p][m] * (S.scen.catF || 1) * (S.link?.hazF?.[p] || 1), r); // hazF: a national disaster declared in the hub (linked games only)
     for (let j = 0; j < n; j++) { let ev;
       if (p === 'fire') { let u = r() * R.fire, c = 0; for (; c < 3; c++) { u -= R.fireCls[c]; if (u <= 0) break; } const list = lib.fires.map((f, i) => [f, i]).filter(([f]) => f.c === c); const [f, i] = list[(r() * list.length) | 0]; ev = { p, lib: i, c }; }
       else { const list = lib[p + 's']; ev = { p, lib: (r() * list.length) | 0 }; }
@@ -413,7 +413,7 @@ export function stepDay(S, ctx) {
 }
 function monthly(S, ctx, r) {
   const { T, G, lib } = ctx, m = monthOf(S.day);
-  if (m === 0) { const ek = r(); S.enso = ek < ENSO.nino.w ? 'nino' : ek < ENSO.nino.w + ENSO.neutral.w ? 'neutral' : 'nina'; note(S, `The Bureau's outlook for ${yearOf(S.day)}: ${ENSO[S.enso].name} conditions. ${S.enso === 'nino' ? 'Dry and hot: a dangerous fire season is more likely.' : S.enso === 'nina' ? 'Wet: more flooding, hail and landslips, fewer fires.' : 'Nothing unusual expected.'}`, 'info', 'Rhys'); }
+  if (m === 0) { const ek = r(); S.enso = S.link?.enso ? S.link.enso /* a linked game takes the outlook from the hub */ : ek < ENSO.nino.w ? 'nino' : ek < ENSO.nino.w + ENSO.neutral.w ? 'neutral' : 'nina'; note(S, `The Bureau's outlook for ${yearOf(S.day)}: ${ENSO[S.enso].name} conditions. ${S.enso === 'nino' ? 'Dry and hot: a dangerous fire season is more likely.' : S.enso === 'nina' ? 'Wet: more flooding, hail and landslips, fewer fires.' : 'Nothing unusual expected.'}`, 'info', 'Rhys'); }
   if (m === 4) { S.econ.snowQ = snowSeason(r); S.econ.snow = S.econ.snowQ.q; }
   if (m === 6) S.modelYear = Math.max(S.modelYear, S.day / 360 - 1);
   econMonth(S, r, m);
