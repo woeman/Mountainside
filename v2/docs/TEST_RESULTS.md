@@ -108,6 +108,22 @@ landscape adds about 33k triangles on low and 170k on high; frame time did not g
 the noise of software rendering). Water flicker check (`water_flicker.cjs high`): worst lakebed-through 0.17%, lake
 pixels changed by a 35 cm nudge 2.0% / 0.2% / 0.6% / 0.1% / 0.2%, the same as V2.2.1.
 
+V2.4 (3D trees, rocks, detailed town, traffic, near band), measured back to back with the V2.3 build in the same
+session. Early / with 210 extra buildings:
+
+| Quality | V2.3 | V2.4 | Triangles V2.3 → V2.4 | Draw calls early V2.3 → V2.4 |
+|---|---|---|---|---|
+| Low | 891 / 945 ms | 1,064 / 1,091 ms | 1.39m → 1.28m | 19 → 130 |
+| High | 3,654 / 3,354 ms | 5,535 / 6,241 ms | 6.0m → 8.5m | 20 → 174 |
+
+Software rendering runs every vertex shader on the CPU, so the instanced forest (about 765,000 trees, each choosing
+its own level of detail in the vertex shader) costs far more here than on a real GPU; script time per frame (tree
+gathering, town, traffic) is under 1 ms. A first version drew 13.5m triangles on High; the mid-distance trees were
+simplified and handed to the far shapes sooner, which cut it to 8.5m. Late-game draw calls are unchanged (about
+1,340–1,380, from the player's buildings). Not yet measured on a real Mac GPU: if High stutters, Medium draws about 60%
+of the trees and rocks. Water flicker (`water_flicker.cjs high`): worst lakebed-through 0.21% (V2.3: 0.17%), within
+the noise. Memory: about 290–340 MB JavaScript heap on High after load (V2.3: about 200 MB).
+
 The terrain is most of the cost (1.4m triangles on low, 5.8m on high). 210 buildings add about 3–6% to frame time
 and 100k triangles. Each building is one mesh per material, so a very large town reaches about 1,400 draw calls;
 merging buildings by material across a whole site is the next optimisation if a Mac struggles late in a game.

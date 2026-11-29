@@ -6,6 +6,8 @@
 // a few hundred buildings stays at a few draw calls each.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ArchGeo, lin, shade } from './archgeo.js';
+import { surfaceMaterial, roofMaterial, plainMaterial, SURF, ROOF } from './materials.js';
 
 const M = {}; const mat = (k, o) => M[k] || (M[k] = new THREE.MeshStandardMaterial(o));
 // lit windows: one shared material whose glow follows the time of day (see setNight)
@@ -77,32 +79,8 @@ export function buildingMesh(p) {
   // ------------------------------------------------------------- ruins
   if (dmg > 0.6) { K.box(char, w * .9, 1.4, d * .9, 0, y0, 0); K.box(sm, 1.2, 4, 1.2, -w / 3, y0, 0); K.box(char, 0.3, 3, 0.3, w / 4, y0, d / 4); if (p.repairing) { K.box(conc, w, .35, d, 0, y0, 0); K.box(white, 4, 2.2, 2.2, w / 2 + 5, y0, 0); } return K.bake(); }
   // ---------------------------------------------------------- finished
-  const roofV = (seed >>> 12) % 3; // 0 gable, 1 hip-ish (two gables crossed), 2 skillion (where it suits)
-  if (p.type === 'townhouse') { const n = 2 + (seed % 2); for (let k = 0; k < n; k++) { const x = (k - (n - 1) / 2) * w; K.box(k % 2 ? wm : mat('w2' + wallC, { color: new THREE.Color(wallC).multiplyScalar(0.9).getHex(), roughness: .85 }), w - .3, hgt, d, x, y0, 0); K.gable(rm, w, roofH, d + .6, x, y0 + hgt, 0);
-      K.box(WIN, w * .6, 1.5, .1, x, y0 + 3.6, d / 2 + .05); K.box(WIN, w * .3, 2.1, .1, x - w * .2, y0 + .2, d / 2 + .05); K.box(trim, w * .7, .15, 1.2, x, y0 + 2.9, d / 2 + .6); } }
-  else if (p.type === 'chalet') { const lo = hgt * .5; K.box(sm, w, lo, d, 0, y0, 0); K.box(tm, w, hgt - lo, d, 0, y0 + lo, 0); K.gable(rm, w + 1.6, roofH, d + 1.4, 0, y0 + hgt, 0);
-    K.box(WIN, w * .55, hgt * .8, .12, 0, y0 + .6, d / 2 + .1); K.gable(WIN, w * .5, roofH * .8, .12, 0, y0 + hgt, d / 2 + .7); K.box(tm, w + 3, .3, 4.5, 0, y0 + lo, d / 2 + 2.2); for (const x of [-w / 2 - 1, w / 2 + 1]) K.box(tm, .3, lo, .3, x, y0, d / 2 + 4.2);
-    K.box(sm, 1.4, roofH + hgt * .4, 1.4, -w / 2 + 1, y0 + hgt * .6, -d / 4); }
-  else if (p.type === 'apartments' || p.type === 'worker' || p.type === 'hotel') {
-    const wing = p.type === 'hotel' ? 1 : 0; K.box(wm, w, hgt, d, 0, y0, 0);
-    for (let f = 0; f < fl; f++) { const fy = y0 + f * STOREY; for (let x = -w / 2 + 2; x < w / 2 - 1; x += p.type === 'worker' ? 3 : 4) { K.box(WIN, p.type === 'worker' ? 1.3 : 2.4, 1.5, .1, x + 1, fy + 1.1, d / 2 + .06); K.box(WIN, p.type === 'worker' ? 1.3 : 2.4, 1.5, .1, x + 1, fy + 1.1, -d / 2 - .06); }
-      if (p.type !== 'worker') K.box(tm, w * .92, .22, 1.8, 0, fy + .3 + (f ? 0 : 0), d / 2 + .9); if (p.type === 'apartments' && f) for (let x = -w / 2 + 2; x < w / 2; x += 4) K.box(steel, .06, 1, 1.8, x, fy + .5, d / 2 + .9); }
-    if (roofV === 2 || p.type === 'worker') K.add(skillionGeo(w + 1, 1.2, d + 1), rm, 0, y0 + hgt, 0); else { K.box(rm, w + 1, .5, d + 1, 0, y0 + hgt, 0); K.box(steel, 4, 1.4, 3, w / 4, y0 + hgt + .5, 0); }
-    if (wing) { K.box(wm, w * .45, hgt * .66, d * 1.2, -w * .3, y0, d * .9); K.box(rm, w * .45 + .6, .4, d * 1.2 + .6, -w * .3, y0 + hgt * .66, d * .9); K.box(WIN, w * .4, 1.6, .1, -w * .3, y0 + 1, d * 1.5 + .05); K.box(mat('pool', { color: 0x3f8fb0, roughness: .1, metalness: .3 }), 8, .2, 4, w * .2, y0, d / 2 + 6); }
-    if (p.type === 'worker') { for (let i = 0; i < 6; i++) K.box(steel, .1, 1, 1.6, -w / 2 + 3 + i * .7, y0, d / 2 + 2); K.box(mat('solar', { color: 0x1d2a3a, metalness: .7, roughness: .3 }), w * .7, .1, d * .5, 0, y0 + hgt + .9, -d * .1); } }
-  else if (p.type === 'lodge') { K.box(sm, w, STOREY, d, 0, y0, 0); K.box(tm, w, hgt * .7 - STOREY, d, 0, y0 + STOREY, 0); K.gable(rm, w + 1.6, roofH, d + 1.6, 0, y0 + hgt * .7, 0);
-    for (let f = 0; f < 2; f++) for (let x = -w / 2 + 2; x < w / 2 - 1; x += 3.5) K.box(WIN, 1.6, 1.5, .1, x + .8, y0 + 1 + f * STOREY, d / 2 + .06);
-    K.box(sm, 1.8, roofH + 3, 1.8, w / 3, y0 + hgt * .7, 0); K.box(tm, 8, .3, 4, -w / 4, y0 + STOREY, d / 2 + 2); K.gable(rm, 5, 2, 4, -w / 4, y0 + STOREY * 2, d / 2 + 2, Math.PI / 2); }
-  else if (p.type === 'shops') { K.box(wm, w, hgt, d, 0, y0, 0); K.box(WIN, w * .9, 2.6, .1, 0, y0 + .4, d / 2 + .06); for (let x = -w / 2 + 2; x < w / 2; x += 4) K.box(WIN, 2, 1.4, .1, x + 1, y0 + STOREY + 1, d / 2 + .06);
-    K.box(mat('awn' + (seed % 3), { color: [0x2f5d50, 0x7a3b2a, 0x2c3e5a][seed % 3], roughness: .8 }), w, .2, 2.4, 0, y0 + 3.1, d / 2 + 1.2); K.box(rm, w + .6, .4, d + .6, 0, y0 + hgt, 0); K.box(trim, w + .6, .8, .2, 0, y0 + hgt - .4, d / 2 + .35);
-    for (let i = 0; i < 3; i++) K.box(tm, 1.6, .5, .8, -w / 3 + i * 3, y0, d / 2 + 3); }
-  else { // detached house: L-plan, deck, chimney; three roof forms
-    K.box(wm, w, hgt + .4, d, 0, y0, 0); K.box(wm, w * .45, hgt + .4, d * .55, w * .3, y0, d * .55);
-    if (roofV === 2) { K.add(skillionGeo(w + .8, roofH * .6, d + .8), rm, 0, y0 + hgt + .4, 0); K.add(skillionGeo(w * .45 + .6, roofH * .5, d * .55 + .6), rm, w * .3, y0 + hgt + .4, d * .55); }
-    else { K.gable(rm, w + .8, roofH, d + .8, 0, y0 + hgt + .4, 0); K.gable(rm, d * .55 + .6, roofH * .8, w * .45 + .6, w * .3, y0 + hgt + .4, d * .55, Math.PI / 2); if (roofV === 1) K.gable(rm, d + .8, roofH * .9, w * .5, -w * .25, y0 + hgt + .4, 0, Math.PI / 2); }
-    K.box(WIN, w * .5, 1.7, .1, -w * .15, y0 + .9, d / 2 + .06); K.box(WIN, 1.6, 1.4, .1, w * .3, y0 + 1, d * .825 + .06); K.box(trim, 1.1, 2.2, .12, w * .1, y0 + .4, d / 2 + .07);
-    K.box(tm, w * .6, .25, 3.5, -w * .15, y0 + .2, d / 2 + 1.75); for (const x of [-w * .45, w * .15]) K.box(tm, .18, 1, .18, x, y0 + .45, d / 2 + 3.4);
-    K.box(sm, 1, roofH + 2, 1, -w * .35, y0 + hgt, -d / 6); if (seed % 3 === 0) K.add(skillionGeo(5, .5, 5), steel, -w / 2 - 3.2, y0 + 2.6, 0); /* carport */ }
+  // the finished building itself: architectural geometry with procedural cladding, windows, roofs (see archBody)
+  const arch = archBody(p, seed, rnd, w, d, fl, hgt, roofH, y0, { fireRes, mit, wallC, roofC, trimC });
   // landscaping for everything finished: driveway, fence line, garden, a parked car
   const front = d / 2 + 2, big = w > 25;
   K.box(conc, big ? 6 : 3.2, .06, 9, big ? 0 : w / 2 - 2, y0 - .02, front + 4.5);
@@ -114,10 +92,76 @@ export function buildingMesh(p) {
   if (mit.tanks) { K.cyl(mat('tank', { color: 0x5b6d63, metalness: .3, roughness: .6 }), 1.3, 2.6, -w / 2 - 3, y0, -d / 4); K.cyl(mat('tank', { color: 0x5b6d63 }), 1.3, 2.6, -w / 2 - 3, y0, -d / 4 + 3); }
   if (mit.elevated) for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) K.box(conc, .5, .8, .5, x * (w / 2 - .4), y0 - .4, z * (d / 2 - .4));
   if (p.repairing || (dmg > 0.05 && dmg <= 0.6)) { K.box(steel, .12, hgt + 1, d + 2, w / 2 + 1.2, y0, 0); K.box(steel, .12, hgt + 1, d + 2, -w / 2 - 1.2, y0, 0); K.box(mat('tarp', { color: 0x2f5f9a, roughness: .7 }), w * .5, .1, d * .5, w * .1, y0 + hgt + roofH * .55, 0); }
-  const grp = K.bake();
+  const grp = K.bake(); grp.add(arch);
   if (dmg > 0.05) grp.traverse(o => { if (o.isMesh && o.material !== char && o.material !== WIN) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.55); } });
   if (dmg > 0.05) grp.traverse(o => { if (o.isMesh && o.material === WIN) o.material = glass; }); // nobody home
   return grp;
 }
 // small preview of a building type for the property catalogue (rendered once, cached as an image)
 export function previewMesh(type, variant = 0) { return buildingMesh({ id: 11 + variant * 13, type, status: 'complete', progress: 1, devSlope: 3, mit: {}, std: 'std', dmg: 0 }); }
+
+// ---- finished player buildings in architectural detail -------------------------------------------------------
+// Same procedural materials as the existing town (materials.js), so the player's developments sit in it naturally.
+let AM = null; const amats = () => AM || (AM = [surfaceMaterial(), roofMaterial(), plainMaterial()]);
+function archBody(p, seed, rnd, w, d, fl, hgt, roofH, y0, o) {
+  const S = new ArchGeo(), R = new ArchGeo(), P = new ArchGeo(); for (const g of [S, R, P]) g.frame(0, y0 + 0.35, 0, 0, 0);
+  const sd = rnd(9), wc = lin(o.wallC), rc = lin(o.roofC), tc = lin(o.trimC), tim = lin(0x8a6440), stone = lin(0x9a9284), glassC = lin(0x8fa6b2), dark = lin(0x2f3133);
+  const rf = [o.mit.hailroof ? ROOF.corrugated : (seed % 5 === 0 ? ROOF.tile : ROOF.corrugated), 3, sd], wSt = o.fireRes ? SURF.render : [SURF.weather, SURF.brick, SURF.timber, SURF.render][seed % 4];
+  const sH = STOREY, H = fl * sH, pitch = Math.atan2(roofH, d / 2), wf = [wSt, sH, sd];
+  const deck = (x0, x1, z0, dd, y) => { P.box(x0, x1, y - 0.15, y, z0, z0 + dd, tim, [SURF.timber, 3, sd], 'XxZzYy'); P.rail(x0, z0 + dd, x1, z0 + dd, y + 1.0, 0.04, tim); for (let x = x0; x <= x1 + 0.01; x += 1.2) P.post(x, z0 + dd, y - (y > 0.5 ? y : 0.4), y + 1.0, 0.05, tim); };
+  const glassRail = (x0, x1, z, y) => { S.quad([[x0, y, z], [x1, y, z], [x1, y + 1.0, z], [x0, y + 1.0, z]], [0, 0, 1], [[0, 0], [x1 - x0, 0], [x1 - x0, 1], [0, 1]], glassC, [SURF.glass, 3, sd, 0]); P.rail(x0, z, x1, z, y + 1.02, 0.03, dark); };
+  const flue = (x, z, top) => { P.cyl(x, z, H, top, 0.13, lin(0x9a9ea2), [0], 6, false); P.cyl(x, z, top, top + 0.22, 0.24, lin(0x5d6064), [0], 6, true); };
+  const solar = (x, zc, n, pt, yb) => P.slab(x, yb, zc, n * 0.5, 0.83, 0.05, pt, lin(0x1a2230), [SURF.solar, 3, sd]);
+  const t = p.type;
+  if (t === 'townhouse') { const n = 2 + (seed % 2); for (let k = 0; k < n; k++) { const x = (k - (n - 1) / 2) * w, c2 = k % 2 ? wc : shade(wc, 0.86);
+      S.box(x - w / 2 + 0.05, x + w / 2 - 0.05, 0, H, -d / 2, d / 2, c2, wf, 'XxZz');
+      // front-facing gables, one per house, as in a terrace
+      R.frame(0, y0 + 0.35, 0, Math.PI / 2, 0); R.roof('gable', 0, -x, d, w - 0.1, H, 0.62, 0.35, rc, rf, c2, wf, tc); R.frame(0, y0 + 0.35, 0, 0, 0);
+      S.quad([[x - 1.6, 0, d / 2 + 0.04], [x + 1.0, 0, d / 2 + 0.04], [x + 1.0, 2.2, d / 2 + 0.04], [x - 1.6, 2.2, d / 2 + 0.04]], [0, 0, 1], [[0, 0], [2.6, 0], [2.6, 2.2], [0, 2.2]], lin(0x3c3d3f), [SURF.garage, 3, sd]);
+      P.box(x - w / 2 + 0.4, x + w / 2 - 0.4, sH - 0.15, sH, d / 2, d / 2 + 1.3, lin(0xb7b2a8), [0], 'XxZzYy'); glassRail(x - w / 2 + 0.4, x + w / 2 - 0.4, d / 2 + 1.3, sH);
+      if (k === 0) flue(x + 1, -d / 4, H + d / 2 * Math.tan(0.62) + 0.6); } }
+  else if (t === 'chalet') { const lo = sH; S.box(-w / 2, w / 2, 0, lo, -d / 2, d / 2, stone, [SURF.stone, sH, sd], 'XxZz'); S.box(-w / 2, w / 2, lo, H, -d / 2, d / 2, lin(0x7a5638), [SURF.timber, sH, sd], 'XxZz');
+    // steep alpine gable facing the view (+z), with a glazed gable end
+    R.frame(0, y0 + 0.35, 0, Math.PI / 2, 0); const pt = 0.82; R.roof('gable', 0, 0, d, w, H, pt, 0.9, rc, rf, lin(0x7a5638), [SURF.timber, sH, sd], tc); R.frame(0, y0 + 0.35, 0, 0, 0);
+    const gh = (w / 2) * Math.tan(pt) * 0.8; S.quad([[-w * 0.4, H, d / 2 + 0.05], [w * 0.4, H, d / 2 + 0.05], [0, H + gh, d / 2 + 0.05], [0, H + gh, d / 2 + 0.05]], [0, 0, 1], [[0, 0], [w * 0.8, 0], [w * 0.4, gh], [w * 0.4, gh]], glassC, [SURF.glass, gh, sd, 0]);
+    S.quad([[-w * 0.3, lo + 0.1, d / 2 + 0.05], [w * 0.3, lo + 0.1, d / 2 + 0.05], [w * 0.3, H - 0.1, d / 2 + 0.05], [-w * 0.3, H - 0.1, d / 2 + 0.05]], [0, 0, 1], [[0, 0], [w * 0.6, 0], [w * 0.6, sH], [0, sH]], glassC, [SURF.glass, sH - 0.2, sd, 0]);
+    deck(-w / 2 - 1, w / 2 + 1, d / 2, 3.6, lo); for (const x of [-w / 2 - 0.8, w / 2 + 0.8]) P.post(x, d / 2 + 3.4, -0.4, lo, 0.14, tim);
+    P.box(-w / 2 + 0.5, -w / 2 + 1.9, -0.4, H + w / 2 * Math.tan(pt) * 0.6 + 1.2, -d / 4 - 0.7, -d / 4 + 0.7, stone, [SURF.stone, 3, sd], 'XxZzY'); }
+  else if (t === 'lodge') { S.box(-w / 2, w / 2, 0, sH, -d / 2, d / 2, stone, [SURF.stone, sH, sd], 'XxZz'); S.box(-w / 2, w / 2, sH, H * 0.7 + sH * 0.3, -d / 2, d / 2, lin(0x6e5034), [SURF.timber, sH, sd], 'XxZz');
+    const Hl = H * 0.7 + sH * 0.3, pt = 0.72; R.roof('gable', 0, 0, w, d, Hl, pt, 0.9, rc, rf, lin(0x6e5034), [SURF.timber, sH, sd], tc);
+    // a cross gable over the entrance, dormers, a big stone chimney, and a deck on the view side
+    R.frame(0, y0 + 0.35, 0, Math.PI / 2, 0); R.roof('gable', d / 2 + 1.5, -w / 6, 5, 7, sH * 2, 0.8, 0.5, rc, rf, lin(0x6e5034), [SURF.timber, sH, sd], tc); R.frame(0, y0 + 0.35, 0, 0, 0);
+    S.box(w / 6 - 3.5, w / 6 + 3.5, 0, sH * 2, d / 2, d / 2 + 3, lin(0x6e5034), [SURF.timber, sH, sd], 'XxZ');
+    for (const x of [-w / 3, -w / 6, w / 3]) { R.frame(0, y0 + 0.35, 0, Math.PI / 2, 0); R.roof('gable', d / 2 - 1.2, -x, 2.2, 2.4, Hl + 0.2, 0.9, 0.2, rc, rf, lin(0x6e5034), [SURF.timber, sH, sd], tc); R.frame(0, y0 + 0.35, 0, 0, 0);
+      S.box(x - 1.2, x + 1.2, Hl - 0.4, Hl + 1.3, d / 2 - 2.3, d / 2 - 0.1, lin(0x6e5034), [SURF.timber, 1.7, sd, 1.6], 'XxZ'); }
+    P.box(w / 3 - 1.1, w / 3 + 1.1, -0.4, Hl + (d / 2) * Math.tan(pt) + 1.5, -1.1, 1.1, stone, [SURF.stone, 3, sd], 'XxZzY');
+    deck(-w / 2 + 1, -w / 6 - 4, d / 2, 4, sH); }
+  else if (t === 'apartments' || t === 'worker' || t === 'hotel') {
+    const st = t === 'worker' ? SURF.weather : o.fireRes ? SURF.render : seed % 2 ? SURF.render : SURF.weather, wf2 = [st, sH, sd];
+    S.box(-w / 2, w / 2, 0, H, -d / 2, d / 2, wc, wf2, 'XxZz');
+    if (t === 'worker') { // motel-style staff block: open walkway with rails along the upper floor, stairs at one end, skillion roof with solar
+      P.box(-w / 2, w / 2, sH - 0.2, sH, d / 2, d / 2 + 1.6, lin(0xa9a59b), [0], 'XxZzYy'); P.rail(-w / 2, d / 2 + 1.6, w / 2, d / 2 + 1.6, sH + 1.0, 0.04, dark); for (let x = -w / 2; x <= w / 2; x += 3) P.post(x, d / 2 + 1.55, -0.3, sH + 1.0, 0.06, dark);
+      R.roof('skillion', 0, 0, w, d + 1.6, H, 0.12, 0.4, rc, rf, wc, wf2, tc); solar(0, -d * 0.1, Math.floor(w * 0.5), -Math.atan(Math.tan(0.12)), H - 0.4 * Math.tan(0.12) + ((d + 1.6) / 2 + 0.4 + d * 0.1) * Math.tan(0.12) + 0.08); }
+    else {
+      for (let f = 1; f < fl; f++) for (let x = -w / 2 + 1; x < w / 2 - 3; x += 4.2) { P.box(x, x + 3.6, f * sH - 0.18, f * sH, d / 2, d / 2 + 1.7, lin(0xb7b2a8), [0], 'XxZzYy'); glassRail(x, x + 3.6, d / 2 + 1.7, f * sH); }
+      if (t === 'hotel' || seed % 3 === 0) { R.roof('flat', 0, 0, w, d, H, 0, 0, lin(0x6d6c6e), [ROOF.flat, 3, sd], wc, wf2, tc); for (let i = 0; i < 3; i++) P.box(-w / 3 + i * w / 3 - 1, -w / 3 + i * w / 3 + 1, H + 0.25, H + 1.4, -1, 1, lin(0x9ea2a4), [0]); }
+      else R.roof('hip', 0, 0, w, d, H, 0.42, 0.6, rc, rf, wc, wf2, tc);
+      if (t === 'hotel') { const wx = w * 0.45; S.box(-w * 0.3 - wx / 2, -w * 0.3 + wx / 2, 0, H * 0.66, d / 2, d / 2 + d * 0.7, wc, wf2, 'XxZ'); R.roof('flat', -w * 0.3, d / 2 + d * 0.35, wx, d * 0.7, H * 0.66, 0, 0, lin(0x6d6c6e), [ROOF.flat, 3, sd], wc, wf2, tc);
+        P.box(w * 0.1, w * 0.1 + 8, 3.6, 3.85, d / 2, d / 2 + 6, dark, [0], 'XxZzYy'); for (const [x, z] of [[w * 0.1 + 0.3, d / 2 + 5.7], [w * 0.1 + 7.7, d / 2 + 5.7]]) P.post(x, z, 0, 3.6, 0.15, lin(0x9a9284));
+        P.box(w * 0.18, w * 0.18 + 8, -0.05, 0.12, d / 2 + 7, d / 2 + 11, lin(0x3f8fb0), [0], 'XxZzY'); } } }
+  else if (t === 'shops') { S.box(-w / 2, w / 2, 0, H, -d / 2, d / 2, wc, [SURF.shop, sH, sd], 'XxZz'); R.roof('flat', 0, 0, w, d, H, 0, 0, lin(0x6d6c6e), [ROOF.flat, 3, sd], wc, wf, tc);
+    P.box(-w / 2, w / 2, 3.0, 3.2, d / 2, d / 2 + 2.6, lin([0x2f5d50, 0x7a3b2a, 0x2c3e5a][seed % 3]), [0], 'XxZzYy'); for (let x = -w / 2 + 0.3; x <= w / 2; x += 4.5) P.post(x, d / 2 + 2.45, 0, 3.0, 0.07, dark);
+    P.box(-w * 0.3, w * 0.3, H + 0.2, H + 1.3, d / 2 - 0.05, d / 2 + 0.12, lin(0xe4e2d5), [0], 'Z'); for (let i = 0; i < 3; i++) P.box(-w / 3 + i * 3 - 0.8, -w / 3 + i * 3 + 0.8, 0, 0.45, d / 2 + 3, d / 2 + 3.8, tim, [SURF.timber, 3, sd]); }
+  else { // detached house: L-plan, roof form by seed, deck to the front, flue, solar on half of them
+    const kind = ['gable', 'hip', 'skillion'][(seed >>> 12) % 3], pt = kind === 'skillion' ? 0.16 : pitch, dm = d * 0.62, wx = w * 0.45;
+    S.box(-w / 2, w / 2, 0, H, -d / 2, -d / 2 + dm, wc, wf, 'XxZz'); S.box(w / 2 - wx, w / 2, 0, H, -d / 2 + dm - 0.01, d / 2, wc, wf, 'XxZz');
+    R.roof(kind, 0, -d / 2 + dm / 2, w, dm, H, pt, 0.55, rc, rf, wc, wf, tc);
+    R.frame(0, y0 + 0.35, 0, Math.PI / 2, 0); R.roof(kind === 'skillion' ? 'gable' : kind, d / 2 - (d - dm) / 2 + 0.6, -(w / 2 - wx / 2), d - dm + 1.2, wx, H, Math.min(pt + 0.05, 0.7), 0.55, rc, rf, wc, wf, tc); R.frame(0, y0 + 0.35, 0, 0, 0);
+    deck(-w / 2 + 0.4, w / 2 - wx - 0.3, -d / 2 + dm, 3.2, 0.05);
+    flue(-w * 0.25, -d / 2 + dm * 0.35, H + dm / 2 * Math.tan(pt) + 0.7);
+    if (seed % 2 && kind !== 'skillion') solar(-w * 0.15, -d / 2 + dm / 2 - dm / 4, Math.floor(w * 0.4), Math.atan(Math.tan(pt)), H - 0.55 * Math.tan(pt) + (dm / 4 + 0.55) * Math.tan(pt) + 0.08);
+    if (seed % 3 === 0) { for (const [x, z] of [[-w / 2 - 5.6, 2.4], [-w / 2 - 0.6, 2.4], [-w / 2 - 5.6, -2.4], [-w / 2 - 0.6, -2.4]]) P.post(x, z, -0.4, 2.5, 0.07, tc); R.roof('skillion', -w / 2 - 3.1, 0, 5.4, 5.6, 2.5, 0.06, 0.15, rc, rf, tc, [0], tc); } }
+  const grp = new THREE.Group(), mats = amats();
+  [S, R, P].forEach((g, i) => { const geo = g.geometry(); if (!geo) return; const m = new THREE.Mesh(geo, mats[i]); m.castShadow = true; m.receiveShadow = true; grp.add(m); });
+  return grp;
+}
