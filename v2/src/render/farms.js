@@ -340,7 +340,7 @@ export function buildFarms(world) {
     return { gx, gy, yaw: Math.atan2(dir[0] * w.sgn, dir[1] * w.sgn) }; };
 
   // a 10 m map of the crops for the 3D grass (grass.js), which grows them as standing crop near the camera
-  if (world.grass && !world.grass.off) { const sub = 3, w = W * sub, h = H * sub, d = new Uint8Array(w * h);
+  if (world.grass?.u) { const sub = 3, w = W * sub, h = H * sub, d = new Uint8Array(w * h);
     for (const F of farms) { for (const p of F.f.paddocks) { if (p.crop === 'pasture') continue; const xs = p.poly.map(v => v[0]), ys = p.poly.map(v => v[1]), v = (1 + CROP_ID[p.crop]) * 20;
         for (let y = Math.floor(Math.min(...ys) * sub); y <= Math.ceil(Math.max(...ys) * sub); y++) for (let x = Math.floor(Math.min(...xs) * sub); x <= Math.ceil(Math.max(...xs) * sub); x++) if (x >= 0 && y >= 0 && x < w && y < h && inQuad(p.poly, (x + 0.5) / sub, (y + 0.5) / sub)) d[y * w + x] = v; }
       const { gx, gy } = F.f.yard; for (let y = Math.floor((gy - 1.6) * sub); y <= (gy + 1.6) * sub; y++) for (let x = Math.floor((gx - 1.6) * sub); x <= (gx + 1.6) * sub; x++) if (x >= 0 && y >= 0 && x < w && y < h && Math.hypot(x / sub - gx, y / sub - gy) < 1.5) d[y * w + x] = 250; }

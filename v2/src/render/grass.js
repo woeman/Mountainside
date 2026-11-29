@@ -33,7 +33,6 @@ function tuftGeometry(n, seed) {
 export class Grass {
   constructor(world) {
     this.world = world; const q = world.q;
-    if (q === 'low') { this.off = true; return; }
     // terrain vertex heights (exact, the same numbers as the terrain mesh)
     const tp = world.tGeo.attributes.position, hd = new Float32Array(W * H);
     for (let v = 0; v < W * H; v++) hd[v] = tp.getY(v);
@@ -45,6 +44,8 @@ export class Grass {
       uGrid: { value: new THREE.Vector4(W, H, CELL, 0) },
       // the farms' crop paddocks (farms.js fills these in): a 10 m map of what is sown where, and the crops' colours
       uFarm: { value: null }, uCropC: { value: Array.from({ length: 9 }, () => new THREE.Color(0.2, 0.2, 0.1)) } };
+    // on Low the textures above are still built (the native ground cover, shrubs.js, uses them) but no grass is drawn
+    if (q === 'low') { this.off = true; return; }
     const hi = q === 'high';
     // [instances, repeat size m, blades per tuft, tuft scale, visible radius share]
     this.layers = [[hi ? 80000 : 40000, hi ? 160 : 120, 11, 1.0], [hi ? 50000 : 22000, hi ? 600 : 480, 9, 1.7]].map(([n, S, nb, sc], li) => this.layer(n, S, nb, sc, li));
@@ -110,7 +111,7 @@ export class Grass {
     this.world.scene.add(mesh); return mesh;
   }
   // stop grass growing on new ground works (estate streets, lot pads, the main street's paving): a disc r metres
-  block(gx, gy, r) { if (this.off || !this.md) return; const k = this.msub, R = r / CELL * k, cx = gx * k, cy = gy * k;
+  block(gx, gy, r) { if (!this.md) return; const k = this.msub, R = r / CELL * k, cx = gx * k, cy = gy * k;
     for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) if (x >= 0 && y >= 0 && x < this.mw && y < this.mh && (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= R * R) this.md[y * this.mw + x] = 255;
     this.dirty = true; }
   refreshMask() { if (this.dirty && this.mt) { this.mt.needsUpdate = true; this.dirty = false; } }

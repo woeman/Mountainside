@@ -9,6 +9,7 @@ import { buildingMesh, stageOf, setNight } from './buildings.js';
 import { IMAGERY } from '../data/imagery.js';
 import { Ground, GROUND_PARS } from './ground.js';
 import { Grass } from './grass.js';
+import { Shrubs } from './shrubs.js';
 import { Estate } from './estate.js';
 import { buildMainStreet } from './mainstreet.js';
 import { CENTRE } from '../geo/towncentre.js';
@@ -28,6 +29,20 @@ import { uNight as archNight } from './materials.js';
 const { W, H, CELL } = T;
 export const VX = { ex: 1.0 }; // vertical exaggeration (display only)
 const wy = h => (h - 900) * VX.ex; // world Y from elevation (m)
+// painted scrub for the terrain shader: one octave of shrub crowns on a jittered grid of cell size cs (m); returns
+// 0..1 darkness, with a lit top edge and a short shadow so each crown reads as a bush, antialiased to the pixel size fp
+const SCRUB_GLSL = `
+float scrubH(vec2 c, float k) { return fract(sin(dot(c, vec2(127.1, 311.7)) + k) * 43758.5453); }
+float scrubL(vec2 p, float cs, float dens, float fp) { vec2 c = floor(p / cs); float acc = 0.0;
+  for (int j = 0; j < 4; j++) { vec2 cc = c + vec2(float(j & 1), float(j >> 1)) - 0.5; cc = floor(cc + 0.5);
+    float h = scrubH(cc, 1.7); if (h > dens) continue;
+    vec2 o = (cc + 0.2 + 0.6 * vec2(scrubH(cc, 3.1), scrubH(cc, 5.3))) * cs; float r = cs * (0.22 + 0.22 * scrubH(cc, 7.9));
+    vec2 d = p - o; float aa = fp * 0.9, crown = 1.0 - smoothstep(r - aa, r + aa, length(d)), sh = 1.0 - smoothstep(r - aa, r + aa, length(d - vec2(r * 0.55, r * 0.35)));
+    acc = max(acc, max(crown * mix(0.95, 0.5, smoothstep(0.0, -r, d.x * 0.5 + d.y)), sh * 0.5)); }
+  return clamp(acc, 0.0, 1.0); }
+`;
+// the title screen's still view (see menuFlyFrame)
+const MENU_POSE = [326, 448, 45, 288, 414, 0, 0.16]; // over the wooded slope east of the town, looking north-west up the lake
 export const worldPos = (gx, gy) => new THREE.Vector3(T.gx2wx(gx), wy(T.elevAt(gx, gy)), T.gy2wz(gy));
 
 export class World {
@@ -106,7 +121,7 @@ export class World {
     m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det }; sh.uniforms.uLakeY = { value: lakeY }; Object.assign(sh.uniforms, G.u); Object.assign(sh.uniforms, { uBand: { value: this.bandTex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; attribute vec2 aux; attribute float shoreD; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vAux = aux; vShore = shoreD; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;\n' + GROUND_PARS + 'float gNearW = 0.0, gHgt = 0.0;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;\n' + GROUND_PARS + 'float gNearW = 0.0, gHgt = 0.0;' + SCRUB_GLSL)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           // fine ground relief close to the camera: a bump from two octaves of the detail noise, stronger on open,
           // steeper ground (rock and tussock) and fading out with distance, so slopes read as rough ground, not a sheet
@@ -184,6 +199,15 @@ export class World {
           float steep = 1.0 - smoothstep(0.62, 0.86, vWn.y);
           vec3 rock = vec3(0.34, 0.33, 0.31) * (0.8 + 0.4 * texture2D(uDetail, vec2(vWp.x + vWp.z, vWp.y * 3.0) / 23.0).r);
           c0 = mix(c0, rock, steep * 0.4);
+          // painted scrub: from a few hundred metres out the 3D bushes (shrubs.js) are a pixel or two, so the open
+          // country also carries a crisp, dense scatter of small dark shrub crowns, sized to stay a few pixels across
+          // at any distance, so the land reads as scrub and tussock instead of a soft wash
+          { vec4 mwS = texture2D(uGMat, vec2(vMapUv.x, 1.0 - vMapUv.y)); float openK = clamp(mwS.g * 1.15 + mwS.r * 0.85 + mwS.a * 0.45 - mwS.b * 1.2, 0.0, 1.0) * (1.0 - tree * 0.5) * uGOn * (1.0 - steep * 0.6);
+            float kS = openK * smoothstep(200.0, 700.0, camD) * (1.0 - smoothstep(9000.0, 22000.0, camD)) * (1.0 - eb);
+            if (kS > 0.01) { float fp = max(length(fwidth(vWp.xz)), 0.05), l = log2(max(fp * 3.2 / 2.5, 1.0)), lf = floor(l), bl = l - lf, cs = 2.5 * exp2(lf);
+              float dens = 0.34 + 0.45 * mwS.g + 0.2 * mwS.a;
+              float sA = scrubL(vWp.xz, cs, dens, fp), sB = scrubL(vWp.xz + 17.3, cs * 2.0, dens, fp), sk = mix(sA, sB, bl);
+              c0 *= 1.0 - kS * sk * 0.55; } }
           diffuseColor.rgb = c0 * mix(vAux.x, 1.0, 0.6 * gNearW);   // the 30 m valley shading would smear over the sharp ground
           vec3 oc = vOvl.rgb * (0.9 + 0.2 * d2);
           // lawns and paddocks are not one flat green: drier yellowed patches, darker damp hollows and mown texture
@@ -294,7 +318,7 @@ export class World {
     const L = v => { v /= 9 * 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; out = out || [0, 0, 0]; out[0] = L(r); out[1] = L(g); out[2] = L(b); return out; }
   recolourTrees() { if (this.forest && this.imgPx) tintForest(this.forest, this); if (this.paddockTrees && this.imgPx) tintForest(this.paddockTrees, this); }
   colourTerrain(day, snowQ, scorched) {
-    const m = monthOf(day); this.farms?.setMonth(m); const col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
+    const m = monthOf(day); this.farms?.setMonth(m); this.shrubs?.setMonth(m); const col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
     const green = [0, 0, 0, .05, .2, .35, .45, .55, .65, .6, .35, .1][m];
     const dry = [.85, .85, .7, .5, .3, .18, .12, .12, .18, .3, .55, .75][m];   // summer curing of grass
     const winter = [0, 0, 0, 0, .1, .55, .95, 1, .7, .25, 0, 0][m];
@@ -423,6 +447,8 @@ export class World {
     this.scat = [mk(tus, cap[0], { side: THREE.DoubleSide }), mk(shr, cap[1], {}), mk(rock, cap[2], { color: 0xffffff })];
     // real 3D grass (grass.js) replaces the old tussock cards where the quality setting allows it
     this.grass = new Grass(this); if (!this.grass.off) this.scat[0].visible = false;
+    // native ground cover everywhere in the open country: tussocks, heath, tea-tree, wildflowers, stones (shrubs.js)
+    this.shrubs = new Shrubs(this); this.stats = { ...(this.stats || {}), shrubs: this.shrubs.count };
     // boats on deep water
     const deep = []; for (let y = 4; y < H - 4; y += 2) for (let x = 4; x < W - 4; x += 2) { let ok = 1; for (let d = -4; d <= 4 && ok; d += 2) for (let e = -4; e <= 4 && ok; e += 2) if (!T.water[T.idx(x + d, y + e)]) ok = 0; if (ok) deep.push([x, y]); }
     this.deepOk = (gx, gy) => { for (let d = -3; d <= 3; d += 3) for (let e = -3; e <= 3; e += 3) if (!T.water[T.idx(gx + d, gy + e)]) return false; return true; };
@@ -454,7 +480,7 @@ export class World {
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     // ground scatter, anchored to world positions so it doesn't swim as you pan
     const showS = dist < 2600; this.scat.forEach((m, k) => m.visible = showS && !(k === 0 && this.grass && !this.grass.off));
-    this.grass?.update(cam, tgt, this.t || 0);
+    this.grass?.update(cam, tgt, this.t || 0); this.shrubs?.update(cam, tgt, this.t || 0, this.weather === 'rain' || this.weather === 'hail' ? 2.2 : this.fireActive ? 1.8 : 1);
     if (showS && this.imgPx !== undefined) { const gx0 = T.wx2gx(tgt.x), gy0 = T.wz2gy(tgt.z);
       if (!this.scatterAt || Math.hypot(gx0 - this.scatterAt[0], gy0 - this.scatterAt[1]) > 4) { this.scatterAt = [gx0, gy0]; const R = Math.min(18, 6 + dist / 90), sp = 0.24, o = [0, 0, 0], col = new THREE.Color(); const n = [0, 0, 0], caps = this.scat.map(m => m.instanceMatrix.count);
         for (let y = Math.floor(gy0 - R); y <= gy0 + R; y += sp) for (let x = Math.floor(gx0 - R); x <= gx0 + R; x += sp) {
@@ -572,11 +598,10 @@ export class World {
     const ground = gx >= 0 && gy >= 0 && gx < W && gy < H ? wy(Math.max(T.elevAt(gx, gy), T.LAKE)) : wy(T.LAKE);
     const n = clamp((p.y - ground) * 0.2, 4, 150); if (Math.abs(n - this.camera.near) > 0.5) { this.camera.near = n; this.camera.updateProjectionMatrix(); } }
   setTimeOfDay(f) { this.tod = f; }
-  // Title screen: a live, low glide over Lake Jindabyne. The camera follows a closed loop a few tens of metres
-  // above the water (boats and their wakes pass below), turning to look along the shore at the town, the
-  // Snowy Mountains to the west and up the lake, and at building work under way on three lots in the distance
-  // (construction.js: tower cranes slewing loads, house frames, an excavator, trucks). The light runs from a
-  // misty golden morning through the day to dusk with the first lit windows and the cranes' warning lights.
+  // Title screen: one still view from a bushy slope above Lake Jindabyne, as much native plant life in frame as the
+  // map has (gums, tea-tree and heath thickets, tussock, wildflowers and granite in the foreground, forest
+  // running down to the water), in warm late-afternoon light. The camera does not move; only the scene does:
+  // the trees and grass sway, the water ripples, boats cross and a few birds wheel over the lake.
   // Leaving it puts the camera, light and mist back exactly as they were.
   setMenuFly(on, keepCam) {
     if (this.labelLayer) this.labelLayer.style.visibility = on ? 'hidden' : '';
@@ -585,44 +610,33 @@ export class World {
       this.menuFly = { t: 0 }; this.anim = null; this.pathAnim = null; this.controls.enabled = false; if (this.weather && this.weather !== 'clear') this.setWeather('clear'); }
     if (!on && this.menuFly) { const m = this.menuSave; this.menuFly = null; this.controls.enabled = true; if (!keepCam) { this.camera.position.copy(m.p); this.controls.target.copy(m.t); } this.tod = m.tod; this.todAuto = m.todAuto; this.mist = m.mist; if (m.weather) this.setWeather(m.weather); this.controls.update(); }
   }
-  menuPath() {
-    if (this.menuCurves) return this.menuCurves;
-    const L = wy(T.LAKE);
-    // [camera gx, gy, metres above the lake, look-at gx, gy, metres above the ground there]. The loop keeps to the
-    // southern basin, so it passes within a kilometre or so of the three building sites, the town and the estate.
-    const K = [[300, 300, 75, 333, 331, 12], [316, 318, 60, 334, 332, 14], [301, 344, 55, 305, 364, 10], [286, 371, 65, 262, 404, 6],
-      [256, 378, 80, 218, 419, 8], [226, 384, 120, 217, 421, 10], [244, 332, 130, 150, 330, 140], [266, 296, 150, 292, 160, 40]];
-    const pos = K.map(k => new THREE.Vector3(T.gx2wx(k[0]), L + k[2], T.gy2wz(k[1]))), look = K.map(k => new THREE.Vector3(T.gx2wx(k[3]), wy(Math.max(T.LAKE, T.elevAt(k[3], k[4]))) + k[5], T.gy2wz(k[4])));
-    this.menuCurves = { pos: new THREE.CatmullRomCurve3(pos, true, 'centripetal'), look: new THREE.CatmullRomCurve3(look, true, 'centripetal'), L };
-    return this.menuCurves;
-  }
-  // two loose flocks of birds (cockatoos and ravens, as dark and pale silhouettes) crossing ahead of the camera;
-  // each bird is a shallow V whose wings beat by flexing the instance's vertical scale
-  menuBirds(t, u, P, still) {
+  // [camera gx, gy, metres above the ground, look-at gx, gy, metres above the ground there, time of day]
+  menuPose() { return this.menuPoseOverride || MENU_POSE; }
+  // two loose flocks of birds (cockatoos and ravens, as dark and pale silhouettes) wheeling slowly over the lake in
+  // front of the camera; each bird is a shallow V whose wings beat by flexing the instance's vertical scale
+  menuBirds(t, still) {
     if (!this.birds) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.35, -0.95, 0.25, -0.2, 0, 0, -0.25, 0, 0, 0.35, 0, 0, -0.25, 0.95, 0.25, -0.2, 0, 0.02, 0.4, 0, 0.02, -0.55, 0.05, 0.02, 0], 3)); g.computeVertexNormals();
       const n = 26, m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x1d1f22, side: THREE.DoubleSide }), n); m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       const r = makeRng(99).next; this.birds = { m, b: Array.from({ length: n }, (_, i) => ({ f: i < 14 ? 0 : 1, ox: (r() - 0.5) * 40, oy: (r() - 0.5) * 10, oz: (r() - 0.5) * 40, ph: r() * 6.28, sp: 6 + r() * 2, s: 0.8 + r() * 0.4 })) };
       this.birds.b.forEach((b, i) => m.setColorAt(i, new THREE.Color(b.f ? 0xe8e6e0 : 0x1d1f22))); this.scene.add(m); }
     const B = this.birds, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
-    B.m.visible = !!this.menuFly;
-    B.b.forEach((b, i) => { const fu = (u + (b.f ? 0.035 : 0.06) + 0.004 * Math.sin(t * 0.05 + b.f)) % 1, c = P.pos.getPointAt(fu), c2 = P.pos.getPointAt((fu + 0.003) % 1), dir = c2.clone().sub(c).setY(0).normalize();
-      const side = b.f ? 70 : -55, x = c.x + dir.z * side + b.ox + Math.sin(t * 0.3 + b.ph) * 3, z = c.z - dir.x * side + b.oz + Math.cos(t * 0.27 + b.ph) * 3, y = c.y + (b.f ? 12 : 28) + b.oy + Math.sin(t * 0.5 + b.ph) * 1.5;
-      const flap = still ? 0.6 : Math.sin(t * b.sp + b.ph); E.set(0, Math.atan2(dir.x, dir.z) + Math.sin(t * 0.2 + b.ph) * 0.2, 0); Q.setFromEuler(E); V.set(x, y, z); S.set(b.s * 0.9, b.s * flap * 1.6, b.s * 0.9); M.compose(V, Q, S); B.m.setMatrixAt(i, M); });
+    B.m.visible = !!this.menuFly; const cam = this.camera.position, fw = this.controls.target.clone().sub(cam).setY(0).normalize();
+    B.b.forEach((b, i) => { // each flock circles a point some way out over the water, a lap every couple of minutes
+      const R = b.f ? 260 : 380, w = (b.f ? 0.05 : -0.04), a = t * w + (b.f ? 0 : 2.4), cx = cam.x + fw.x * (b.f ? 900 : 1500), cz = cam.z + fw.z * (b.f ? 900 : 1500);
+      const x = cx + Math.cos(a) * R + b.ox + Math.sin(t * 0.3 + b.ph) * 3, z = cz + Math.sin(a) * R + b.oz + Math.cos(t * 0.27 + b.ph) * 3, y = cam.y + (b.f ? 10 : 45) + b.oy + Math.sin(t * 0.5 + b.ph) * 1.5;
+      const flap = still ? 0.6 : Math.sin(t * b.sp + b.ph), hd = Math.atan2(-Math.sin(a) * Math.sign(w), Math.cos(a) * Math.sign(w));
+      E.set(0, hd + Math.sin(t * 0.2 + b.ph) * 0.2, 0); Q.setFromEuler(E); V.set(x, y, z); S.set(b.s * 0.9, b.s * flap * 1.6, b.s * 0.9); M.compose(V, Q, S); B.m.setMatrixAt(i, M); });
     B.m.instanceMatrix.needsUpdate = true; B.m.instanceColor.needsUpdate = true;
   }
   menuFlyFrame(dt) {
-    const a = this.menuFly, still = this.reduced; a.t += still ? 0 : dt; const P = this.menuPath(), LOOP = 150;
-    const u = still ? 0.12 : ((a.t + 6) / LOOP) % 1, tk = P.pos.getUtoTmapping(u), p = P.pos.getPoint(tk), l = P.look.getPoint(tk); // the same keyframe parameter for both, so the camera faces each site as it passes
-    // a gentle drift and bank, as if flown
-    p.y += Math.sin(a.t * 0.23) * 4 + Math.sin(a.t * 0.071) * 6;
-    const ground = wy(Math.max(T.LAKE, T.elevAt(T.wx2gx(p.x), T.wz2gy(p.z)))); p.y = Math.max(p.y, ground + 25);
-    this.camera.position.copy(p); this.controls.target.copy(l); this.camera.up.set(Math.sin(a.t * 0.11) * 0.03, 1, 0).normalize(); this.camera.lookAt(l);
-    // the title and menu cover the left of the screen, so frame what the camera is looking at a little right of centre
+    const a = this.menuFly, still = this.reduced; a.t += still ? 0 : dt; const K = this.menuPose();
+    const gAt = (gx, gy) => wy(Math.max(T.LAKE, T.elevAt(gx, gy)));
+    const p = new THREE.Vector3(T.gx2wx(K[0]), gAt(K[0], K[1]) + K[2], T.gy2wz(K[1])), l = new THREE.Vector3(T.gx2wx(K[3]), gAt(K[3], K[4]) + K[5], T.gy2wz(K[4]));
+    this.camera.position.copy(p); this.controls.target.copy(l); this.camera.up.set(0, 1, 0); this.camera.lookAt(l);
+    // the title and menu cover the left of the screen, so frame the view a little right of centre
     if (this.camera.aspect > 1.2) this.camera.rotateY(Math.atan(0.34 * Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect));
-    // golden morning → midday → dusk with lit windows and crane lights → back, every four minutes; mist at either end
-    this.menuBirds(a.t, u, P, still);
-    const k = 0.5 - 0.5 * Math.cos(a.t * 6.2832 / 240 + 0.5); this.tod = still ? 0.22 : 0.07 + 0.86 * k;
-    const edge = Math.min(this.tod, 1.0 - this.tod); this.mist = 0.6 * (1 - clamp((edge - 0.02) / 0.16, 0, 1));
+    this.menuBirds(a.t, still);
+    this.tod = K[6]; this.mist = 0.08;
   }
   frame(dt, S) {
     this.t += dt; const c = this.controls;

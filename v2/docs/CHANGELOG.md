@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.7.0, 29 November 2026: native ground cover and a still title view
+
+The rules are unchanged. Everything here is display only.
+
+* **Bushes and ground cover over all the open country.** The soft grass texture is now covered with native
+  Monaro and Snowy Mountains plants and stone: snow-grass (Poa) tussocks, rounded alpine heath shrubs that thicken
+  with height, upright tea-tree and Kunzea along the forest edges and gullies below about 1,400 m, patches of Billy
+  buttons and snow daisies, and loose granite through the grass, more on steep and bare ground. No outback plants.
+  Heath and tea-tree flower white and pink from October to January. Everything is placed on the GPU from the 10 m
+  ground map, so plants keep off water, roads, buildings, the estate's works, crops and farm yards, and the density
+  costs no memory (`src/render/shrubs.js`). Three size classes, each with a model fitted to its distance: small
+  plants and stones close up, shrubs out to about a kilometre, and shrub thickets several metres across out to a
+  few kilometres, which is what breaks up the ground at the usual playing zoom.
+* **Crisp scrub at the usual playing zoom.** From a few hundred metres out a 3D bush is only a pixel or two, so the
+  ground shader also paints a dense scatter of small shrub crowns, each with a lit side and a short shadow, over the
+  open country. Their size follows the camera distance so they stay a few pixels across at any zoom, and they fade
+  under forest, on bare ground, on steep rock and at the map edge. This is what turns the soft green-brown wash on
+  the hills into scrubby, tussocky country when zoomed out (`SCRUB_GLSL` in `src/render/world.js`).
+* **More trees and rocks.** More scattered snow gums and eucalypts in the open grassland (more again on the slopes),
+  denser shrubland and forest, and more granite floaters in the paddocks and tors on the knolls.
+* **Density follows the graphics setting.** High draws everything; Medium about 60%; Low about a third, with only the
+  shrub and thicket classes.
+* **A still title view.** The helicopter-style flight is gone. The title now holds one view from a bushy slope above
+  Lake Jindabyne in late-afternoon light. The camera does not move; trees and grass sway, the water ripples, boats
+  cross and birds wheel over the lake (`World.menuFlyFrame`, pose in `MENU_POSE`).
+
 ## 2.6.0, 29 November 2026: farmland and a live title screen
 
 The rules are unchanged. Everything here is display only.
