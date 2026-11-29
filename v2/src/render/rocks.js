@@ -8,6 +8,7 @@ import * as T from '../geo/terrain.js';
 import { clamp, makeRng } from '../core/util.js';
 import { Scatter, lump } from './scatter.js';
 import { groundMask } from './groundmask.js';
+import { meshyScatterGeometry } from './meshy.js';
 
 const { W, H } = T;
 function boulder(detail, seed) {
@@ -30,7 +31,7 @@ export function buildRocks(world) {
   const q = world.q, Q = { low: 0.4, mid: 0.7, medium: 0.7, high: 1 }[q] ?? 0.7, wy = world.wy;
   const D = { low: [150, 1100, 2600, 3400], mid: [220, 1500, 3400, 4400], medium: [220, 1500, 3400, 4400], high: [300, 1900, 4200, 5600] }[q] || [220, 1500, 3400, 4400];
   const sc = new Scatter(world.scene, { key: 'rock', jitter: 80, morph: MORPH, colour: 'vColor.rgb *= iC;', material: { roughness: 0.93, metalness: 0 }, thin: [D[1] * 0.7, D[2], D[3], 0.35],
-    levels: [{ geo: boulder(2, 1.3), near: 0, far: D[0], shadow: q !== 'low', dynamic: 9000, pad: 40 }, { geo: boulder(1, 1.3), near: D[0], far: D[1], shadow: q === 'high', dynamic: 50000, pad: 150 }, { geo: boulder(0, 1.3), near: D[1], far: 1e9 }] });
+    levels: [{ geo: meshyScatterGeometry('boulder', 0) || boulder(2, 1.3), near: 0, far: D[0], shadow: q !== 'low', dynamic: 9000, pad: 40 }, { geo: boulder(1, 1.3), near: D[0], far: D[1], shadow: q === 'high', dynamic: 50000, pad: 150 }, { geo: boulder(0, 1.3), near: D[1], far: 1e9 }] });
   const mask = groundMask(), r = makeRng(99).next, CH = 64, nx = Math.ceil(W / CH), ny = Math.ceil(H / CH), buf = new Float32Array(CH * CH * 16 * 11);
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) { let n = 0;
     const put = (gx, gy, size, keepAlways, tone) => { if (mask.at(gx, gy) || !T.inb(gx, gy)) return; const i = T.idx(gx, gy); if (T.water[i]) return; const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.15) return;

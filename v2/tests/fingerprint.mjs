@@ -2,9 +2,11 @@
 // Used to prove V2 keeps V1's financial and risk results where assumptions are unchanged.
 import { game, run, Gm, SITES, analyseSite, D } from './headless.mjs';
 import * as T from '../src/geo/terrain.js';
+export const V1_HARRYS_HILL = { name: "Harry's Hill", x: 281.5, y: 448.5, r: 3.2, cap: 8, estate: undefined };
 export function fingerprint(seed = 11, years = 6) {
   const { S, c } = game(seed);
-  const site = SITES.find(s => s.id === 'harrys-hill'), a = analyseSite(site); Gm.buyLand(S, site, a);
+  // V1's first site exactly as V1 had it (it has since moved to the real Mountainside estate, see catalog.js)
+  const site = { ...SITES.find(s => s.id === 'harrys-hill'), ...V1_HARRYS_HILL }, a = analyseSite(site); Gm.buyLand(S, site, a);
   const p = { type: 'house', units: 4, std: 'std', mit: {}, tenure: 'sell', X: 2000, equityShare: 0.4 };
   const est = D.estimate(S, site, a, p);
   const r = Gm.startProject(S, T, site, a, p, est, { cw: { ins: 'sag', prem: Math.round(est.cwIns), X: 2000, excl: {} } }); r.pr.cover = { ins: 'sag', X: 2000, excl: {} };

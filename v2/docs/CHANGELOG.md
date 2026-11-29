@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.5.0, 29 November 2026: sharp ground, Mountainside and a main street
+
+The rules are unchanged apart from where Mountainside sits (below). All 17 tests pass, including the V1 baseline
+fingerprint, which keeps the V1 position of Harry's Hill.
+
+* **The land is sharp close up.** The 10 m satellite image used to smear into one blur at medium and close zoom.
+  Each 10 m pixel now gets a material mix (pasture, snow-grass tussock, bare earth, granite, forest floor, lawn, lake
+  shore) worked out from its colour, the WorldCover class and the slope. Will's six seamless ground textures are
+  blended by height, so the edges between grass, earth and rock are crisp and ragged, with a little relief shading.
+  The satellite still sets the large-scale colour, so every field keeps its real colour (`src/render/ground.js`,
+  `tools/prep_ground.py`, `assets/ground/`).
+* **Real 3D grass.** Up to 180,000 tufts of curved, wind-blown blades near the camera on Medium and High: short green
+  pasture in the paddocks and tall straw tussock on the hills, coloured from the image under them. Nothing grows on
+  roads, buildings, forest floor, bare ground or water. Lone paddock trees and shrubs stand where the image shows
+  them, instead of dark smudges (`src/render/grass.js`, `buildPaddockTrees` in `trees.js`).
+* **Mountainside, a 75-lot extension of the town.** Harry's Hill is now *Mountainside, Stage 1*: 8 lots off Barry
+  Way beside Snowy Mountains Grammar, where the real Mountainside estate is. Stages 2 to 4 (a new site, 67 lots)
+  run further up the slope. The estate has its own street plan (Mountainside Drive and five side streets), and houses
+  go on its surveyed lots. Once a stage is bought, its streets go in with kerbs, footpaths and street lights, empty
+  lots show as cleared pads with survey pegs, built lots get driveways, fences and letterboxes, and a stone entry wall
+  stands at Barry Way (`src/geo/estate.js`, `src/render/estate.js`).
+* **A clear town centre.** Snowy River Avenue and the top of Thredbo Terrace are now a real main street: a wide
+  carriageway with parallel parking and parked cars, kerbs, paved footpaths up to the shopfronts, continuous awnings
+  with painted fascias and shop signs (the names are made up), street trees, benches, banner poles, zebra crossings and
+  a small paved square with a shelter. Labels mark the town centre, the avenue and the estate
+  (`src/geo/towncentre.js`, `src/render/mainstreet.js`).
+
 ## 2.4.0, 29 November 2026: a town and a forest in three dimensions
 
 No simulation changes (all 17 tests pass, including the V1 baseline fingerprint). Display only.

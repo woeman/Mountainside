@@ -12,8 +12,9 @@ import * as T from '../geo/terrain.js';
 import { clamp, makeRng } from '../core/util.js';
 import { ArchGeo, lin, shade } from './archgeo.js';
 import { surfaceMaterial, roofMaterial, plainMaterial, SURF, ROOF } from './materials.js';
-import { carGeometries, lightGeometry, CAR_COLOURS } from './cars.js';
+import { CarSet, CAR_COLOURS } from './cars.js';
 import { groundMask, ROAD_W } from './groundmask.js';
+import { nearMain } from '../geo/towncentre.js';
 
 const { W, H, CELL } = T;
 const COLORBOND = [0x323233, 0x4b4c46, 0x6d6c6e, 0xe4e2d5, 0xbdbfba, 0x888b8a, 0x6c5b4f, 0x364152, 0x304c3c, 0x5e1d0e, 0xcabfa4, 0xb1ada3, 0x3c3d3f, 0x2a2b2d];
@@ -86,7 +87,8 @@ export function buildTown(world) {
     const ridgeY = (pd) => wallH + (pd / 2) * Math.tan(pitch);
     // ---- big buildings: awnings, balconies, rooftop plant
     if (isBig) {
-      if (wallSt === SURF.shop) { cP.box(-w / 2, w / 2, 3.0, 3.18, d / 2, d / 2 + 2.6, lin(0x2f3133), [0], 'XxZzYy'); for (let x = -w / 2 + 0.3; x <= w / 2; x += 4.5) dP.post(x, d / 2 + 2.45, 0, 3.0, 0.07, lin(0x2f3133));
+      const onMain = nearMain(gx, gy, Math.max(w, d) / 2 + 14); // main-street frontages get the main street's own awnings and paving (mainstreet.js)
+      if (wallSt === SURF.shop && !onMain) { cP.box(-w / 2, w / 2, 3.0, 3.18, d / 2, d / 2 + 2.6, lin(0x2f3133), [0], 'XxZzYy'); for (let x = -w / 2 + 0.3; x <= w / 2; x += 4.5) dP.post(x, d / 2 + 2.45, 0, 3.0, 0.07, lin(0x2f3133));
         if (r() < 0.6) cP.box(-w * 0.3, w * 0.3, wallH + 0.2, wallH + 1.4, d / 2 - 0.05, d / 2 + 0.1, lin(pick([0x2c3e5a, 0x7a2a22, 0x2f5d50, 0xe4e2d5])), [0], 'Z'); }
       if ((cls === 'hotel' || cls === 'apartments' || cls === 'dormitory' || (wallSt !== SURF.shop && wallSt !== SURF.brick)) && storeys >= 2) {
         const bz = downZ * d / 2, glassB = r() < 0.5; for (let f = 1; f < storeys; f++) { const y = f * sH; for (let x = -w / 2 + 1; x < w / 2 - 3; x += 4.2) {
@@ -96,7 +98,7 @@ export function buildTown(world) {
       if (roofKind === 'flat') { const n = 1 + ((r() * 3) | 0); for (let i = 0; i < n; i++) { const x = (r() - 0.5) * w * 0.6, z = (r() - 0.5) * d * 0.5; dP.box(x - 1, x + 1, wallH + 0.25, wallH + 1.3, z - 0.7, z + 0.7, lin(0x9ea2a4), [0]); } }
       if (cls === 'church') { const x = w / 2 - 2; cS.box(x - 1.6, x + 1.6, 0, wallH + 4, -1.6, 1.6, wallC, wf, 'XxZz'); cR.roof('hip', x, 0, 3.2, 3.2, wallH + 4, 1.2, 0.2, roofC, rf, wallC, wf, trimC); }
       // car park beside commercial buildings, where the ground is free
-      if (wallSt === SURF.shop || cls === 'hotel' || cls === 'school') { const zc = -downZ * (d / 2 + 7); let ok = true; for (let x = -w / 2; x <= w / 2 && ok; x += 4) { const [a, bq] = toG(x, zc); if (mask.at(a, bq) & 2) ok = false; }
+      if ((wallSt === SURF.shop || cls === 'hotel' || cls === 'school') && !onMain) { const zc = -downZ * (d / 2 + 7); let ok = true; for (let x = -w / 2; x <= w / 2 && ok; x += 4) { const [a, bq] = toG(x, zc); if (mask.at(a, bq) & 2) ok = false; }
         if (ok) { const y = groundAt(0, zc) - fy + 0.08; cP.quad([[-w / 2, y, zc - 6], [w / 2, y, zc - 6], [w / 2, y, zc + 6], [-w / 2, y, zc + 6]].map(p => p), [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], lin(0x3a3b3c), [0]);
           for (let x = -w / 2 + 1.4; x < w / 2 - 1; x += 2.7) { dP.box(x - 0.05, x + 0.05, y + 0.01, y + 0.02, zc - 5.5, zc - 0.5, lin(0xdedede), [0], 'Y'); if (r() < 0.55 * detailK) cars.push([toG(x + 1.35, zc - 3), ang + (r() < 0.5 ? 0 : Math.PI), r()]); } } }
       return;
@@ -140,7 +142,7 @@ export function buildTown(world) {
           for (let i = 0; i < run.length; i += 2) dP.post(run[i][0], run[i][2], run[i][1] - 0.1, run[i][1] + fh + 0.05, 0.05, shade(fc[1], 0.8)); run = null; };
         for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, [a, bq] = toG(x, z), m = mask.at(a, bq);
           if (m) { flush(); continue; } (run = run || []).push([x, groundAt(x, z) - fy - 0.05, z]); } flush(); } }
-    const nG = Math.round((1 + r() * 3) * detailK); for (let i = 0; i < nG; i++) { const a = r() * 6.283, rr = Math.max(w, d) / 2 + 3 + r() * 5, x = Math.cos(a) * rr, z = Math.sin(a) * rr, [a2, b2] = toG(x, z); if (!mask.at(a2, b2)) garden.push([a2, b2, r() < 0.45 ? 3 : 2, r()]); }
+    const nG = Math.round((1 + r() * 3) * detailK); for (let i = 0; i < nG; i++) { const a = r() * 6.283, rr = Math.max(w, d) / 2 + 3 + r() * 5, x = Math.cos(a) * rr, z = Math.sin(a) * rr, [a2, b2] = toG(x, z); if (!mask.at(a2, b2) && !nearMain(a2, b2, 11)) garden.push([a2, b2, r() < 0.45 ? 3 : 2, r()]); }
   });
   // ---- bake tiles into meshes
   const mats = [surfaceMaterial(), roofMaterial(), plainMaterial()], group = new THREE.Group(), tileList = [];
@@ -150,10 +152,10 @@ export function buildTown(world) {
     tileList.push(entry); }
   world.scene.add(group);
   // ---- instanced: parked cars, rainwater tanks
-  const cg = carGeometries(), carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.55 }), carMeshes = cg.map((g, i) => { const n = cars.filter(cr => kindOf(cr[2]) === i).length; const m = new THREE.InstancedMesh(g, carMat, Math.max(1, n)); m.count = 0; m.castShadow = q === 'high'; m.receiveShadow = true; group.add(m); return m; });
+  const caps = [0, 0, 0, 0]; for (const cr of cars) caps[kindOf(cr[2])]++;
+  const carSet = new CarSet(group, caps, { shadow: q === 'high', near: q === 'low' ? 200 : 320 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-  for (const [[a, bq], yaw, h] of cars) { const kk = kindOf(h), m = carMeshes[kk]; V.set(T.gx2wx(a), wy(T.elevAt(a, bq)) + 0.02, T.gy2wz(bq)); Q.setFromAxisAngle(up, -yaw + Math.PI / 2 * 0); M.compose(V, Q, S); m.setMatrixAt(m.count, M); col.setHex(CAR_COLOURS[(h * 997 | 0) % CAR_COLOURS.length]); m.setColorAt(m.count, col); m.count++; }
-  carMeshes.forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); });
+  for (const [[a, bq], yaw, h] of cars) { V.set(T.gx2wx(a), wy(T.elevAt(a, bq)) + 0.02, T.gy2wz(bq)); Q.setFromAxisAngle(up, -yaw); M.compose(V, Q, S); col.setHex(CAR_COLOURS[(h * 997 | 0) % CAR_COLOURS.length]); carSet.add(kindOf(h), M, col); }
   const tankG = new ArchGeo(); tankG.frame(0, 0, 0, 0, 0); for (const [[a, bq], y0, rr, hh, hex] of tanks) { tankG.frame(T.gx2wx(a), 0, T.gy2wz(bq), 0, 0); const y = wy(T.elevAt(a, bq)) - 0.1; tankG.cyl(0, 0, y, y + hh, rr, lin(hex), [SURF.corrugated, 3, 0.5], 12, true); }
   const tg = tankG.geometry(); if (tg) { const m = new THREE.Mesh(tg, mats[0]); m.castShadow = q !== 'low'; m.receiveShadow = true; group.add(m); }
   // ---- street lights along town streets: every ~40 m, alternating sides, only where there are houses nearby
@@ -161,7 +163,7 @@ export function buildTown(world) {
   for (const rd of T.ROADS) { if (rd.k > 5 || rd.k < 2) continue; const p = rd.p; let acc = 0;
     for (let k2 = 0; k2 + 3 < p.length; k2 += 2) { const x0 = p[k2], y0 = p[k2 + 1], x1 = p[k2 + 2], y1 = p[k2 + 3], L = Math.hypot(x1 - x0, y1 - y0) * CELL; if (!L) continue; const ux = (x1 - x0) * CELL / L, uy = (y1 - y0) * CELL / L;
       for (let sd = (40 - acc); sd < L; sd += 40) { const fx = x0 + (x1 - x0) * sd / L, fyy = y0 + (y1 - y0) * sd / L; let near = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) near += T.bcount[T.idx(fx + dx, fyy + dy)] || 0;
-        if (near < 4) continue; side = -side; const off = ((ROAD_W[rd.k] || 6) / 2 + 1.2) / CELL, px = fx - uy * off * side, py = fyy + ux * off * side; if (mask.at(px, py) & 2) continue;
+        if (near < 4) continue; side = -side; const off = ((ROAD_W[rd.k] || 6) / 2 + 1.2) / CELL, px = fx - uy * off * side, py = fyy + ux * off * side; if (mask.at(px, py) & 2 || nearMain(px, py, 14)) continue;
         const gy0 = wy(T.elevAt(px, py)), wx0 = T.gx2wx(px), wz0 = T.gy2wz(py), armA = Math.atan2(-ux * side, uy * side);
         poleG.frame(wx0, 0, wz0, armA, 0); poleG.cyl(0, 0, gy0 - 0.3, gy0 + 7.2, 0.09, lin(0x8a8d90), [0], 6, false);
         poleG.box(-0.05, 1.6, gy0 + 7.0, gy0 + 7.12, -0.05, 0.05, lin(0x8a8d90), [0], 'XxZzYy'); poleG.box(1.2, 1.9, gy0 + 6.86, gy0 + 7.04, -0.16, 0.16, lin(0x55585c), [0], 'XxZzYy');
@@ -176,9 +178,9 @@ export function buildTown(world) {
   headPts.forEach(([x, y, z], i) => { V.set(x, y, z); M.makeTranslation(V.x, V.y, V.z); lamps.setMatrixAt(i, M); const g2x = T.wx2gx(x), g2y = T.wz2gy(z); M.makeTranslation(x, wy(T.elevAt(g2x, g2y)) + 0.35, z); pools.setMatrixAt(i, M); });
   lamps.count = pools.count = headPts.length; lamps.computeBoundingSphere(); pools.computeBoundingSphere(); pools.renderOrder = 3; group.add(lamps); group.add(pools);
   return {
-    group, tiles: tileList, cars: carMeshes, garden, lamps, pools, count: list.length, nCars: cars.length, nLights: headPts.length,
+    group, tiles: tileList, cars: carSet, garden, lamps, pools, count: list.length, nCars: cars.length, nLights: headPts.length,
     update(cam, night, detailR) { for (const e of tileList) { const dd = Math.hypot(e.cx - cam.x, e.cz - cam.z), on = dd < detailR + 700; e.det.forEach(m => m.visible = on); }
-      lampMat.opacity = clamp(night * 1.4, 0, 1); poolMat.opacity = clamp(night * 0.55, 0, 0.55); lamps.visible = pools.visible = night > 0.02; carMeshes.forEach(m => m.visible = Math.hypot(cam.x - world.controls.target.x, cam.z - world.controls.target.z) < 9000 && cam.y - world.controls.target.y < 7000); }
+      lampMat.opacity = clamp(night * 1.4, 0, 1); poolMat.opacity = clamp(night * 0.55, 0, 0.55); lamps.visible = pools.visible = night > 0.02; const show = Math.hypot(cam.x - world.controls.target.x, cam.z - world.controls.target.z) < 9000 && cam.y - world.controls.target.y < 7000; carSet.setVisible(show); if (show) carSet.maybeSync(cam); }
   };
 }
 const kindOf = h => h < 0.5 ? 0 : h < 0.82 ? 1 : h < 0.97 ? 2 : 3;
