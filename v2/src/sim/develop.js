@@ -6,8 +6,9 @@ import { marketValue } from './economy.js';
 import { estateLots } from '../geo/estate.js';
 
 export const STAMP = 0.055, FEES = 0.09, CONTING = 0.06, SELL_COST = 0.026, EST_FEE = 0.012, MARGIN = 0.032;
-export const devRate = S => S.econ.cash + MARGIN + (S.policy?.rateAdj || 0) + (S.policy && S.day < (S.policy.rateUntil || 0) ? S.policy.rateTmp || 0 : 0);           // construction loan rate
-export const invRate = S => S.econ.cash + 0.0235;          // investment loan rate
+// S.econ.spread is only set in a game linked to the OzBot hub: the part of the national lending margin that is out of the ordinary.
+export const devRate = S => S.econ.cash + MARGIN + (S.econ.spread || 0) + (S.policy?.rateAdj || 0) + (S.policy && S.day < (S.policy.rateUntil || 0) ? S.policy.rateTmp || 0 : 0);           // construction loan rate
+export const invRate = S => S.econ.cash + 0.0235 + (S.econ.spread || 0);          // investment loan rate
 
 // englobo land price for a site, $ (simulated)
 export function landPrice(S, a) {

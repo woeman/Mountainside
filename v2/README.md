@@ -35,6 +35,21 @@ node tools/bot.mjs 7 mixed     # balancing bot: an automated developer plays to 
 NODE_PATH=<playwright> node tests/e2e/v2_campaign.cjs   # browser play-through
 ```
 
+## Linked to OzBot
+
+Mountainside can also run as one business on the OzBot map of Australia (the hub, `woeman/ozbot`). Nothing changes
+for the standalone game: the link is only active when the page is opened inside the hub's frame with `?linked=1`.
+
+* The hub's national economy (cash rate, lending spread, dollar, inflation, building costs, tourism, snow and
+  ENSO) replaces this game's own random economy for a linked company. The company's monthly business report goes
+  back to the hub. Insurance stays here: the hub only hears the share of uninsured homes and the month's insured
+  and uninsured disaster losses.
+* When nobody is playing, a manager (`src/linked/autopilot.js`) runs the company.
+* A linked company is a sandbox game, not the story campaign, and the hub owns its save.
+* `npm run build:linked` writes `dist/ms-geo.js` and `dist/ms-linked.js`, the headless engine the hub loads.
+  `npm run build:web` writes `dist/web/`, the game as several smaller files for hosts with a file size limit.
+  The hub's `tools/sync-mountain.sh` runs both and copies the results.
+
 ## Layout
 
 | Path | What |
@@ -51,6 +66,7 @@ NODE_PATH=<playwright> node tests/e2e/v2_campaign.cjs   # browser play-through
 | `src/render/buildings.js` | **V2:** rebuilt building models: eight types, variants, landscaping, seven construction stages, lit windows |
 | `src/render/preview.js` | **V2:** catalogue pictures rendered from the in-game models |
 | `src/audio.js` | **V2:** procedural music and ambience with separate volume controls |
+| `src/linked/` | The link with the OzBot hub: economy adapter, monthly report, the manager, and the page's side of the conversation with the hub |
 | `tests/` | Node tests, the V1 baseline fingerprint, and browser play-throughs in `tests/e2e/` |
 | `docs/` | Brief, roadmap and audit, asset manifest, changelog, test results, data sources, models |
 
