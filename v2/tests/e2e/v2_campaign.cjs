@@ -60,7 +60,7 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
   // save and load
   await ev(() => HSJ.saveGame('2')); const before = await st(); await ev(() => HSJ.loadText(localStorage.getItem('msv2-save-2'))); await p.waitForTimeout(800); const after = await st(); log('save/load', JSON.stringify(before) === JSON.stringify({ ...after, scene: before.scene }) ? 'identical' : ['differs', before, after]);
   // Act III and IV from a chapter jump
-  await ev(() => HSJ.newGame({ mode: 'campaign', guide: 'nudge', chapter: 9 })); await p.waitForTimeout(1500); await click('[data-amb="titan"]'); await p.waitForTimeout(400); await click('[data-sclose2]'); await p.waitForTimeout(1500); await skip();
+  await ev(() => HSJ.newGame({ mode: 'campaign', guide: 'nudge', chapter: 9 })); await p.waitForSelector('[data-amb="titan"]'); await click('[data-amb="titan"]'); await p.waitForTimeout(400); await click('[data-sclose2]'); await p.waitForTimeout(1500); await skip();
   log('fire', await run(240, () => HSJ.S.log.some(e => e.p === 'fire')), await st()); await clear(); await run(60); await clear(); log('claims', await click('#tClaims')); await p.waitForTimeout(500); await click('[data-mclose]'); await clear();
   log('to ch11', await run(900, () => HSJ.S.campaign.ch >= 11), await st(), scenes);
   await clear(); await skip(); log('route', await ev(() => HSJ.S.campaign.route), await st());
