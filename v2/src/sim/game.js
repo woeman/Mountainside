@@ -118,7 +118,7 @@ export function startProject(S, T, site, a, plan, est, cover) {
   if (!S.sites[site.id].owned) return { ok: false, why: 'We need to own the land first.' };
   const upfront = est.equity - (S.sites[site.id].owned ? 0 : est.land + est.stamp);
   const id = S.nextId++;
-  const units = D.layoutUnits(T, site, a, plan.type, plan.units);
+  const units = D.layoutUnits(T, site, a, plan.type, plan.units, S.props.filter(p => Math.hypot(p.gx - site.x, p.gy - site.y) < site.r + 2));
   const ty = TYPES[plan.type];
   const pr = { id, siteId: site.id, name: site.name, plan: JSON.parse(JSON.stringify(plan)), est: { tdc: est.tdc, build: est.build, grv: est.grv, months: est.months, approvals: est.approvals, profit: est.profit, margin: est.margin, uv: est.uv, lines: est.lines },
     stage: 'approval', startDay: S.day, approvalLeft: est.approvals, progress: 0, months: est.months, spentBuild: 0, spent: 0, overrun: 0, contLeft: est.cont, units: [], events: [], landValue: S.sites[site.id].landValue, delays: 0,
@@ -455,4 +455,4 @@ export function reconcile(S) { const out = {}; for (const e of ENTITIES) { const
 export function serialise(S) { return JSON.stringify(S, (k, v) => (k[0] === '_' ? undefined : v)); }
 export function deserialise(txt) { const S = JSON.parse(txt); if (!S.v || S.v > SAVE_VERSION) throw new Error('This save comes from a newer or unknown version.'); if (S.v < 3) { S.custom = S.custom || []; S.decisions = S.decisions || []; } S.v = SAVE_VERSION; return migrateV2(S); }
 // Mountainside V2 additions: board policies, newspaper archive, campaign ambition. A V1 save gains neutral defaults.
-export function migrateV2(S) { S.policy = S.policy || {}; S.news = S.news || []; const c = S.campaign; c.flags = c.flags || {}; c.seen = c.seen || {}; if (c.path === undefined) c.path = null; c.acts = c.acts || {}; return S; }
+export function migrateV2(S) { for (const s of SITES) if (S.sites && !S.sites[s.id]) S.sites[s.id] = { owned: 0, survey: {} }; S.policy = S.policy || {}; S.news = S.news || []; const c = S.campaign; c.flags = c.flags || {}; c.seen = c.seen || {}; if (c.path === undefined) c.path = null; c.acts = c.acts || {}; return S; }

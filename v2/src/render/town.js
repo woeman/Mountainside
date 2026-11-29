@@ -14,6 +14,7 @@ import { ArchGeo, lin, shade } from './archgeo.js';
 import { surfaceMaterial, roofMaterial, plainMaterial, SURF, ROOF } from './materials.js';
 import { CarSet, CAR_COLOURS } from './cars.js';
 import { groundMask, ROAD_W } from './groundmask.js';
+import { nearMain } from '../geo/towncentre.js';
 
 const { W, H, CELL } = T;
 const COLORBOND = [0x323233, 0x4b4c46, 0x6d6c6e, 0xe4e2d5, 0xbdbfba, 0x888b8a, 0x6c5b4f, 0x364152, 0x304c3c, 0x5e1d0e, 0xcabfa4, 0xb1ada3, 0x3c3d3f, 0x2a2b2d];
@@ -86,7 +87,8 @@ export function buildTown(world) {
     const ridgeY = (pd) => wallH + (pd / 2) * Math.tan(pitch);
     // ---- big buildings: awnings, balconies, rooftop plant
     if (isBig) {
-      if (wallSt === SURF.shop) { cP.box(-w / 2, w / 2, 3.0, 3.18, d / 2, d / 2 + 2.6, lin(0x2f3133), [0], 'XxZzYy'); for (let x = -w / 2 + 0.3; x <= w / 2; x += 4.5) dP.post(x, d / 2 + 2.45, 0, 3.0, 0.07, lin(0x2f3133));
+      const onMain = nearMain(gx, gy, Math.max(w, d) / 2 + 14); // main-street frontages get the main street's own awnings and paving (mainstreet.js)
+      if (wallSt === SURF.shop && !onMain) { cP.box(-w / 2, w / 2, 3.0, 3.18, d / 2, d / 2 + 2.6, lin(0x2f3133), [0], 'XxZzYy'); for (let x = -w / 2 + 0.3; x <= w / 2; x += 4.5) dP.post(x, d / 2 + 2.45, 0, 3.0, 0.07, lin(0x2f3133));
         if (r() < 0.6) cP.box(-w * 0.3, w * 0.3, wallH + 0.2, wallH + 1.4, d / 2 - 0.05, d / 2 + 0.1, lin(pick([0x2c3e5a, 0x7a2a22, 0x2f5d50, 0xe4e2d5])), [0], 'Z'); }
       if ((cls === 'hotel' || cls === 'apartments' || cls === 'dormitory' || (wallSt !== SURF.shop && wallSt !== SURF.brick)) && storeys >= 2) {
         const bz = downZ * d / 2, glassB = r() < 0.5; for (let f = 1; f < storeys; f++) { const y = f * sH; for (let x = -w / 2 + 1; x < w / 2 - 3; x += 4.2) {
@@ -96,7 +98,7 @@ export function buildTown(world) {
       if (roofKind === 'flat') { const n = 1 + ((r() * 3) | 0); for (let i = 0; i < n; i++) { const x = (r() - 0.5) * w * 0.6, z = (r() - 0.5) * d * 0.5; dP.box(x - 1, x + 1, wallH + 0.25, wallH + 1.3, z - 0.7, z + 0.7, lin(0x9ea2a4), [0]); } }
       if (cls === 'church') { const x = w / 2 - 2; cS.box(x - 1.6, x + 1.6, 0, wallH + 4, -1.6, 1.6, wallC, wf, 'XxZz'); cR.roof('hip', x, 0, 3.2, 3.2, wallH + 4, 1.2, 0.2, roofC, rf, wallC, wf, trimC); }
       // car park beside commercial buildings, where the ground is free
-      if (wallSt === SURF.shop || cls === 'hotel' || cls === 'school') { const zc = -downZ * (d / 2 + 7); let ok = true; for (let x = -w / 2; x <= w / 2 && ok; x += 4) { const [a, bq] = toG(x, zc); if (mask.at(a, bq) & 2) ok = false; }
+      if ((wallSt === SURF.shop || cls === 'hotel' || cls === 'school') && !onMain) { const zc = -downZ * (d / 2 + 7); let ok = true; for (let x = -w / 2; x <= w / 2 && ok; x += 4) { const [a, bq] = toG(x, zc); if (mask.at(a, bq) & 2) ok = false; }
         if (ok) { const y = groundAt(0, zc) - fy + 0.08; cP.quad([[-w / 2, y, zc - 6], [w / 2, y, zc - 6], [w / 2, y, zc + 6], [-w / 2, y, zc + 6]].map(p => p), [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], lin(0x3a3b3c), [0]);
           for (let x = -w / 2 + 1.4; x < w / 2 - 1; x += 2.7) { dP.box(x - 0.05, x + 0.05, y + 0.01, y + 0.02, zc - 5.5, zc - 0.5, lin(0xdedede), [0], 'Y'); if (r() < 0.55 * detailK) cars.push([toG(x + 1.35, zc - 3), ang + (r() < 0.5 ? 0 : Math.PI), r()]); } } }
       return;
@@ -140,7 +142,7 @@ export function buildTown(world) {
           for (let i = 0; i < run.length; i += 2) dP.post(run[i][0], run[i][2], run[i][1] - 0.1, run[i][1] + fh + 0.05, 0.05, shade(fc[1], 0.8)); run = null; };
         for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, [a, bq] = toG(x, z), m = mask.at(a, bq);
           if (m) { flush(); continue; } (run = run || []).push([x, groundAt(x, z) - fy - 0.05, z]); } flush(); } }
-    const nG = Math.round((1 + r() * 3) * detailK); for (let i = 0; i < nG; i++) { const a = r() * 6.283, rr = Math.max(w, d) / 2 + 3 + r() * 5, x = Math.cos(a) * rr, z = Math.sin(a) * rr, [a2, b2] = toG(x, z); if (!mask.at(a2, b2)) garden.push([a2, b2, r() < 0.45 ? 3 : 2, r()]); }
+    const nG = Math.round((1 + r() * 3) * detailK); for (let i = 0; i < nG; i++) { const a = r() * 6.283, rr = Math.max(w, d) / 2 + 3 + r() * 5, x = Math.cos(a) * rr, z = Math.sin(a) * rr, [a2, b2] = toG(x, z); if (!mask.at(a2, b2) && !nearMain(a2, b2, 11)) garden.push([a2, b2, r() < 0.45 ? 3 : 2, r()]); }
   });
   // ---- bake tiles into meshes
   const mats = [surfaceMaterial(), roofMaterial(), plainMaterial()], group = new THREE.Group(), tileList = [];
@@ -161,7 +163,7 @@ export function buildTown(world) {
   for (const rd of T.ROADS) { if (rd.k > 5 || rd.k < 2) continue; const p = rd.p; let acc = 0;
     for (let k2 = 0; k2 + 3 < p.length; k2 += 2) { const x0 = p[k2], y0 = p[k2 + 1], x1 = p[k2 + 2], y1 = p[k2 + 3], L = Math.hypot(x1 - x0, y1 - y0) * CELL; if (!L) continue; const ux = (x1 - x0) * CELL / L, uy = (y1 - y0) * CELL / L;
       for (let sd = (40 - acc); sd < L; sd += 40) { const fx = x0 + (x1 - x0) * sd / L, fyy = y0 + (y1 - y0) * sd / L; let near = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) near += T.bcount[T.idx(fx + dx, fyy + dy)] || 0;
-        if (near < 4) continue; side = -side; const off = ((ROAD_W[rd.k] || 6) / 2 + 1.2) / CELL, px = fx - uy * off * side, py = fyy + ux * off * side; if (mask.at(px, py) & 2) continue;
+        if (near < 4) continue; side = -side; const off = ((ROAD_W[rd.k] || 6) / 2 + 1.2) / CELL, px = fx - uy * off * side, py = fyy + ux * off * side; if (mask.at(px, py) & 2 || nearMain(px, py, 14)) continue;
         const gy0 = wy(T.elevAt(px, py)), wx0 = T.gx2wx(px), wz0 = T.gy2wz(py), armA = Math.atan2(-ux * side, uy * side);
         poleG.frame(wx0, 0, wz0, armA, 0); poleG.cyl(0, 0, gy0 - 0.3, gy0 + 7.2, 0.09, lin(0x8a8d90), [0], 6, false);
         poleG.box(-0.05, 1.6, gy0 + 7.0, gy0 + 7.12, -0.05, 0.05, lin(0x8a8d90), [0], 'XxZzYy'); poleG.box(1.2, 1.9, gy0 + 6.86, gy0 + 7.04, -0.16, 0.16, lin(0x55585c), [0], 'XxZzYy');

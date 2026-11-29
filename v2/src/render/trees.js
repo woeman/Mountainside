@@ -162,3 +162,20 @@ export function buildBandForest(world, px, cw, chh) {
     sc.addChunk(bx + ',' + by, buf, n); }
   return sc;
 }
+
+// lone paddock trees and shrub clumps: the dark spots in the satellite image over open grassland that WorldCover
+// (30 m) misses. Without them the ground showed a dark smudge with nothing standing on it. One tree or a small
+// clump per dark 10 m pixel (from the ground material map, ground.js), on grass, scrub and pasture only.
+export function buildPaddockTrees(world, mat, w, h) {
+  const q = world.q, Q = { low: 0.3, mid: 0.6, medium: 0.6, high: 1 }[q] ?? 0.6, wy = world.wy, r = makeRng(8642).next, mask = groundMask();
+  const sc = treeScatter(world), CHP = 192, sx = w / W, sy = h / H, buf = new Float32Array(CHP * CHP * 11);
+  for (let by = 0; by < h; by += CHP) for (let bx = 0; bx < w; bx += CHP) { let n = 0;
+    for (let y = by; y < Math.min(h, by + CHP); y++) for (let x = bx; x < Math.min(w, bx + CHP); x++) { const lit = mat[(y * w + x) * 4 + 3] / 255; if (lit < 0.5) continue;
+      const gx = (x + r()) / sx, gy = (y + r()) / sy, i = T.idx(gx, gy), l = T.lc[i]; if (T.water[i] || !(l === 30 || l === 40 || l === 20 || l === 100) || T.treef[i] > 4) continue;
+      if (r() > (lit - 0.4) * 1.3 * Q || mask.at(gx, gy)) continue; const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.9) continue;
+      const o = n * 11; if (o + 11 > buf.length) break; const shrub = r() < 0.45, e = T.elev[i], sg = clamp((e - 1300) / 220, 0, 1), sp = shrub ? 2 : r() < sg ? 1 : 0;
+      buf[o] = T.gx2wx(gx); buf[o + 1] = wy(h0) - 0.4; buf[o + 2] = T.gy2wz(gy); buf[o + 3] = shrub ? 1.6 + r() * 2.6 : sp === 1 ? 5 + r() * 5 : 8 + r() * 12; buf[o + 4] = r() * 6.283; buf[o + 5] = r(); buf[o + 6] = r(); buf[o + 7] = sp + r() * 0.98;
+      const t = 0.8 + r() * 0.4; buf[o + 8] = 0.05 * t; buf[o + 9] = 0.075 * t; buf[o + 10] = 0.035 * t; n++; }
+    sc.addChunk('p' + bx + ',' + by, buf, n); }
+  return sc;
+}

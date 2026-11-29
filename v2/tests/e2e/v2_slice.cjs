@@ -26,7 +26,7 @@ const shot = async (p, n) => { await p.screenshot({ path: path.join(OUT, n + '.p
   for (const t of ['funding', 'insurance', 'risk', 'board', 'ambition']) { await js(t => document.querySelector(`[data-stab="${t}"]`).click(), t); await p.waitForTimeout(300); }
   await shot(p, 'v07_hq_ambition'); await js(() => document.querySelector('[data-stab="board"]').click()); await p.waitForTimeout(300); await shot(p, 'v08_hq_board');
   await js(() => document.querySelector('#scene [data-sclose]').click()); await p.waitForTimeout(300);
-  // play chapter 1 by the API: buy Harry's Hill, then run a month for the Chronicle
+  // play chapter 1 by the API: buy Mountainside Stage 1, then run a month for the Chronicle
   await js(() => { HSJ.openSite('harrys-hill'); }); await p.waitForTimeout(500); await js(() => document.querySelector('#btnBuy')?.click()); await p.waitForTimeout(600); await skipDlg(); await skipDlg();
   console.log('after buy', await st());
   await js(() => HSJ.runTo(31)); await p.waitForTimeout(600); await skipDlg();
