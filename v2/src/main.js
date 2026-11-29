@@ -271,7 +271,7 @@ function doStep() {
   const map = { select: () => A.openSite(st.where.site), scout: () => A.openSite('kalkite-slopes'), buy: () => { A.openSite('harrys-hill'); return click('#btnBuy'); }, open: () => ch().n === 8 ? A.openPanel('insurance') : A.openSite(site || 'harrys-hill', 'plan'), liam: () => { A.openSite(st.where.site); return click('#btnLiam'); },
     compare1: () => { A.openSite('tyrolean-ridge'); click('#btnLiam'); }, compare2: () => { A.openSite('cobbin-flats'); click('#btnLiam'); }, ask: () => { ui.selSite = 'harrys-hill'; ui.planTab = 'insure'; A.openSite('harrys-hill', 'plan'); click('#btnAlex'); },
     cover: () => { const q = Object.entries(ui.qs || {}).filter(([, v]) => v).sort((a, b) => a[1].annual - b[1].annual)[0]; if (q) { ui.planCover = { ins: q[0] }; A.render(); } }, lodge: () => click('#btnLodge'), heli: () => A.flyHeli('lake'), overlay: () => A.setOverlay('fire'), prep: () => A.setOverlay('fire'),
-    insureAll: () => A.autoInsure(S.props.filter(p => p.owner === 'player' && p.status !== 'sold' && p.status !== 'construction' && !p.pol)), report: () => A.openPanel('claims'), found: () => { A.openPanel('mutual'); click('[data-act="found"]'); }, price: () => { A.openPanel('mutual', 'price'); click('[data-act="apply"]'); }, tower: () => A.openPanel('mutual', 'reins'), feas: () => { ui.planTab = 'finance'; A.openSite('kalkite-slopes', 'plan'); } };
+    insureAll: () => A.autoInsure(S.props.filter(p => p.owner === 'player' && p.status !== 'sold' && p.status !== 'construction' && !p.pol)), report: () => A.openPanel('claims'), found: () => { A.openPanel('mutual'); click('[data-act="found"]'); }, price: () => { A.openPanel('mutual', 'price'); click('[data-act="apply"]'); }, tower: () => A.openPanel('mutual', 'reins'), fund: () => SC.hq(A, 'funding'), feas: () => { ui.planTab = 'finance'; A.openSite('kalkite-slopes', 'plan'); } };
   const ch = () => chapter(S); const f = map[id]; if (!f) return false; f(); campaignTick(); return true;
 }
 
@@ -512,7 +512,7 @@ function newGame(o) {
   GM.migrateV2(S);
   if (o.chapter && o.chapter > 1) { // jump-start: land and money you'd have by then
     const eq = Math.min(o.chapter, 13); S.unlocked.ch = eq; S.campaign.ch = o.chapter; if (o.chapter === 16) S.campaign.route = 'retrofit'; GM.post(S, 'dev', 2e6 + eq * 6e5, 'capital', 'Earlier profits (chapter start)'); GM.post(S, 'external', -(2e6 + eq * 6e5), '', '');
-    if (o.chapter >= 9) S.campaign.flags.noCat = 0; if (o.chapter >= 6) S.campaign.flags.workerGrant = 1; }
+    if (o.chapter >= 9) S.campaign.flags.noCat = 0; if (o.chapter >= 10) S.campaign.flags.fireSeason = 1; /* a later start has already been through chapter 9's fire */ if (o.chapter >= 6) S.campaign.flags.workerGrant = 1; }
   if (o.mode !== 'campaign') S.campaign.flags.workerGrant = 1;
   GM.initMarket(S, A.ctx.G, A.ctx.lib);
   if (o.mutual) { GM.foundMutual(S, 6e6); }

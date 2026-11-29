@@ -1,0 +1,19 @@
+ready
+ch10 {"ch":10,"step":0,"date":0,"cash":12500000,"scene":null} – | ACT III · 2027 | The Mountain Burns | Chapter 10 · Tim's Report | Open Tim's claims report | ACT MILESTONES | ✓ Come through the fire season | Yes | ✓ All your claims settled | Yes | ✓ Cash above zero | Yes | Ambition: Resilience Architect 0% | Details
+to ch16 true {"ch":16,"step":0,"wrap":0,"date":30,"cash":12500000,"scene":null} – | ACT IV · 2027 | The Protection Gap | Chapter IV·b · A Safer Mountain | Put money into the regional resilience fund | ACT MILESTONES | Homes retrofitted | 0 / 300 | Homes in the region made safer | 0% / 10% | ✓ Every finished property you hold insured | 100% | Ambition: Resilience Architect 0% | Details ["ACT III COMPLETE / The Mountain Burns","ACT IV · 2027 / The Protection Gap","ACT IV · BOARD DECISION / Who carries the risk?"]
+route retrofit {"ch":16,"step":0,"wrap":0,"date":30,"cash":12500000,"scene":null} – | ACT IV · 2027 | The Protection Gap | Chapter IV·b · A Safer Mountain | Put money into the regional resilience fund | ACT MILESTONES | Homes retrofitted | 0 / 300 | Homes in the region made safer | 0% / 10% | ✓ Every finished property you hold insured | 100% | Ambition: Resilience Architect 0% | Details
+shot a203_ch16_tracker
+hq tabs []
+board tab ok
+board says Resolution for 2027 | Hold cash, Marketing campaign, Pay a dividend, Regional resilience fund
+pass community ok
+after fund {"ch":16,"step":1,"wrap":0,"date":30,"cash":11500000,"scene":null} – | ACT IV · 2027 | The Protection Gap | Chapter IV·b · A Safer Mountain | Retrofit 300 homes on the bush edge | ACT MILESTONES | Homes retrofitted | 0 / 300 | Homes in the region made safer | 0% / 10% | ✓ Every finished property you hold insured | 100% | Ambition: Resilience Architect 0% | Details
+retro ok 100 homes retrofitted for $964k. Their modelled bushfire losses fall, and so will their premiums.
+retro ok 100 homes retrofitted for $964k. Their modelled bushfire losses fall, and so will their premiums. | 100 homes retrofitted for $964k. Their modelled bushfire losses fall, and so will their premiums.
+retro ok 100 homes retrofitted for $964k. Their modelled bushfire losses fall, and so will their premiums.
+retrofits 300 {"ch":16,"step":3,"wrap":0,"date":30,"cash":11500000,"scene":null} – | ACT IV · 2027 | The Protection Gap | ACT MILESTONES | ✓ Homes retrofitted | 300 | Homes in the region made safer | 9% / 10% | ✓ Every finished property you hold insured | 100% | Ambition: Resilience Architect 9% | Details
+act IV? false {"ch":16,"step":3,"wrap":4,"date":875,"cash":11500000,"scene":null} – | ACT IV · 2029 | The Protection Gap | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | ✓ Homes retrofitted | 300 | Homes in the region made safer | 9% / 10% | ✓ Every finished property you hold insured | 100% | Ambition: Resilience Architect 9% | Details
+act V {"ch":16,"step":3,"wrap":4,"date":875,"cash":11500000,"scene":null} – | ACT IV · 2029 | The Protection Gap | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | ✓ Homes retrofitted | 300 | Homes in the region made safer | 9% / 10% | ✓ Every finished property you hold insured | 100% | Ambition: Resilience Architect 9% | Details
+shot a204_act5_from_retrofit
+scenes ["ACT III COMPLETE / The Mountain Burns","ACT IV · 2027 / The Protection Gap","ACT IV · BOARD DECISION / Who carries the risk?","13 MAR 2028 · LOSS REPORT / Severe fire danger: the Paupong","20 JUL 2028 · LOSS REPORT / Severe fire danger: the Bimblegumbie","20 AUG 2028 · LOSS REPORT / Severe wind: gusts to 129 km/h","20 AUG 2028 · LOSS REPORT / Heavy rain: 130 mm in 24 hours","ANNUAL REVIEW · JANUARY 2028 / The year 2027","ANNUAL REVIEW · JANUARY 2029 / The year 2028"]
+errors 0

@@ -26,7 +26,7 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
   const txt = sel => ev(s => document.querySelector(s)?.innerText || '', sel);
   await p.goto('file://' + path.resolve(__dirname, '../../dist/index.html'));
   await p.waitForFunction(() => window.HSJ && window.HSJ.ready, null, { timeout: 180000 });
-  await ev(() => HSJ.newGame({ mode: 'campaign', guide: 'nudge', chapter: 11 })); await p.waitForTimeout(1500); await click('[data-amb="titan"]'); await p.waitForTimeout(400); await click('[data-sclose2]'); await p.waitForTimeout(1500); await clear();
+  await ev(() => HSJ.newGame({ mode: 'campaign', guide: 'nudge', chapter: 11 })); await p.waitForSelector('[data-amb="titan"]'); await click('[data-amb="titan"]'); await p.waitForTimeout(400); await click('[data-sclose2]'); await p.waitForTimeout(1500); await clear();
   await ev(() => { HSJ.S.acc.dev.cash += 0; HSJ.openPanel('mutual'); }); log('found', await click('[data-act="found"]')); await p.waitForTimeout(300); await clear(); log(await st());
   await run(120); await clear();
   await ev(() => HSJ.openPanel('mutual', 'overview')); await p.waitForTimeout(300);

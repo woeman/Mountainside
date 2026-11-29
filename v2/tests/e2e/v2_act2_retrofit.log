@@ -1,0 +1,49 @@
+ready
+briefing The Alpine Boom
+start {"ch":7,"step":0,"date":0,"cash":10700000,"scene":null}
+tracker – | ACT II · 2027 | The Alpine Boom | Chapter 7 · Winter Is Coming | Hold at least four dwellings as rentals (or build worker accommodation) | ACT MILESTONES | Projects started | 0 / 3 | A tourism or worker property built or under way | 0 / 1 | Every finished property you hold insured | — / 100% | Net assets | $10.7m / $12.7m | Ambition: Community Builder 0% | Details
+shot a201_act2_tracker
+buy mountainside-2 ok
+plan {"site":"mountainside-2","type":"house","units":6,"tenure":"rent","equityShare":0.4,"equity":3836368,"margin":0.024}
+cover true
+lodge ok
+toasts ✓ Done. Next: Get through a winter | Mountainside, Stages 2 to 4: plans lodged.
+projects [["mountainside-2","approval",6,"rent"]]
+ch7 hold? true {"ch":7,"step":1,"date":30,"cash":9192843,"scene":null} – | ACT II · 2027 | The Alpine Boom | Chapter 7 · Winter Is Coming | Get through a winter | ACT MILESTONES | Projects started | 1 / 3 | A tourism or worker property built or under way | 0 / 1 | Every finished property you hold insured | — / 100% | Net assets | $10.7m / $12.7m | Ambition: Community Builder 0% | Details
+ch8? true {"ch":8,"step":0,"date":180,"cash":9192843,"scene":null} – | ACT II · 2027 | The Alpine Boom | Chapter 8 · Ralph's Terms | Open the Insurance panel | ACT MILESTONES | Projects started | 1 / 3 | A tourism or worker property built or under way | 0 / 1 | Every finished property you hold insured | — / 100% | Net assets | $10.4m / $12.7m | Ambition: Community Builder 0% | Details
+ins panel ok
+shot a202_ins_panel
+insure [0,0]
+buy cobbin-flats ok
+plan {"site":"cobbin-flats","type":"worker","units":1,"tenure":"rent","equityShare":0.4,"equity":2302004,"margin":-0.267}
+cover true
+lodge ok
+toasts Chapter done. To finish Act II, meet the milestones in the objectives panel. | The bank won't lend on a project that loses money. Change the plan, or set the equity share to 100% and pay for it all ourselves.
+plan {"site":"cobbin-flats","type":"worker","units":1,"tenure":"rent","equityShare":1,"equity":4198465,"margin":-0.246}
+cover true
+lodge ok
+toasts Cobbin Creek Flats: plans lodged.
+plan {"site":"mountainside-2","type":"house","units":12,"tenure":"sell","equityShare":0.4,"equity":6187114,"margin":0.162}
+cover true
+lodge ok
+toasts Mountainside, Stages 2 to 4: plans lodged.
+act II {"ch":8,"step":2,"wrap":2,"date":240,"cash":8961931,"scene":null} – | ACT II · 2027 | The Alpine Boom | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | ✓ Projects started | 3 | A tourism or worker property built or under way | 0 / 1 | Every finished property you hold insured | — / 100% | Net assets | $11.1m / $12.7m | Ambition: Community Builder 0% | Details
+act II {"ch":8,"step":2,"wrap":2,"date":480,"cash":4503205,"scene":null} – | ACT II · 2028 | The Alpine Boom | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | ✓ Projects started | 3 | A tourism or worker property built or under way | 0 / 1 | Every finished property you hold insured | — / 100% | Net assets | $10.9m / $12.7m | Ambition: Community Builder 0% | Details
+act II {"ch":8,"step":2,"wrap":2,"date":720,"cash":1259636,"scene":"The year 2028"} – | ACT II · 2029 | The Alpine Boom | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | ✓ Projects started | 3 | ✓ A tourism or worker property built or under way | 1 | ✓ Every finished property you hold insured | 100% | Net assets | $10.8m / $12.7m | Ambition: Community Builder 56% | Details
+act II {"ch":8,"step":2,"wrap":2,"date":960,"cash":-2045928,"scene":null} – | ACT II · 2029 | The Alpine Boom | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | ✓ Projects started | 3 | ✓ A tourism or worker property built or under way | 1 | Every finished property you hold insured | 8% / 100% | ✓ Net assets | $14.3m | Ambition: Community Builder 60% | Details
+act II done? {"d0":0,"nw0":10700000,"dw0":0,"done":1020} {"ch":8,"step":2,"wrap":0,"date":1020,"cash":437169,"scene":"The Alpine Boom"} – | ACT II · 2029 | The Alpine Boom | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | ✓ Projects started | 3 | ✓ A tourism or worker property built or under way | 1 | ✓ Every finished property you hold insured | 100% | ✓ Net assets | $14.2m | Ambition: Community Builder 60% | Details
+scenes ["ANNUAL REVIEW · JANUARY 2028 / The year 2027","ANNUAL REVIEW · JANUARY 2029 / The year 2028"]
+ch10 {"ch":10,"step":0,"date":0,"cash":12500000,"scene":null} – | ACT III · 2027 | The Mountain Burns | Chapter 10 · Tim's Report | Open Tim's claims report | ACT MILESTONES | Come through the fire season | Not yet | ✓ All your claims settled | Yes | ✓ Cash above zero | Yes | Ambition: Resilience Architect 0% | Details
+to ch16 false {"ch":10,"step":2,"wrap":3,"date":398,"cash":12500000,"scene":null} – | ACT III · 2028 | The Mountain Burns | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | Come through the fire season | Not yet | ✓ All your claims settled | Yes | ✓ Cash above zero | Yes | Ambition: Resilience Architect 0% | Details ["9 AUG 2027 · LOSS REPORT / Heavy rain: 134 mm in 24 hours","ANNUAL REVIEW · JANUARY 2028 / The year 2027"]
+route  {"ch":10,"step":2,"wrap":3,"date":398,"cash":12500000,"scene":null} – | ACT III · 2028 | The Mountain Burns | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | Come through the fire season | Not yet | ✓ All your claims settled | Yes | ✓ Cash above zero | Yes | Ambition: Resilience Architect 0% | Details
+shot a203_ch16_tracker
+hq tabs []
+board tab ok
+board says Resolution for 2028 | Hold cash, Marketing campaign, Pay a dividend, Regional resilience fund
+pass community ok
+after fund {"ch":10,"step":2,"wrap":3,"date":398,"cash":11500000,"scene":null} – | ACT III · 2028 | The Mountain Burns | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | Come through the fire season | Not yet | ✓ All your claims settled | Yes | ✓ Cash above zero | Yes | Ambition: Resilience Architect 0% | Details
+retro missing [data-act="retro"] 
+retro missing [data-act="retro"] 
+retro missing [data-act="retro"] 
+retro missing [data-act="retro"] 
+retrofits 0 {"ch":10,"step":2,"wrap":3,"date":398,"cash":11500000,"scene":null} – | ACT III · 2028 | The Mountain Burns | Finish the act | The chapters are done. Meet the remaining milestones below to move on. | ACT MILESTONES | Come through the fire season | Not yet | ✓ All your claims settled | Yes | ✓ Cash above zero | Yes | Ambition: Resilience Architect 0% | Details

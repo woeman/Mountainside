@@ -70,7 +70,7 @@ h3{font:600 19px/1.15 var(--serif);color:var(--char);margin:18px 0 6px;letter-sp
 .btn{background:var(--char);color:var(--parch);border-radius:6px;font-weight:600;letter-spacing:.01em}.btn:hover{filter:none;background:#2f3936}
 .btn.go,.btn.pri{background:var(--brass);color:var(--char)}.btn.go:hover,.btn.pri:hover{background:#cbab6e}
 .btn.sec{background:transparent;color:var(--char);border:1px solid #b9a983}.btn.sec:hover{background:var(--paper)}.btn.warn{background:var(--rust);color:#fff}
-.note{background:#ece3d2;border-left-color:var(--brass)}.note.bad{border-left-color:var(--rust)}.note.good{border-left-color:var(--euc)}.note.blue{border-left-color:var(--slate)}
+.note{background:#ece3d2;color:var(--ink);border-left-color:var(--brass)}.note.bad{border-left-color:var(--rust)}.note.good{border-left-color:var(--euc)}.note.blue{border-left-color:var(--slate)}
 .say .bub{background:#e9e0cf}.say .bub>b:first-child{color:#7a6a48;letter-spacing:.12em}
 .chip{background:#e3d9c5;color:var(--char);border:1px solid transparent}.chip.on{background:var(--char);color:var(--parch)}
 .badge{background:#e3d9c5}.badge.good{background:#dde5d3;color:#2f4a2c}.badge.bad{background:#f0d7cc;color:#7a2a17}.badge.warn{background:#f1e2c2;color:#6e4c12}.badge.blue{background:#d6e1e6;color:#21414f}

@@ -71,6 +71,8 @@ export function stressTest(S) {
   return { tests, pass: tests.every(t => t.ok) };
 }
 // --- acts: each has measurable milestones; the act ends when its chapters and milestones are done
+// projects lodged or being built whose type passes f (metrics() only counts finished buildings)
+const underWay = (S, f) => S.projects.filter(pr => (pr.stage === 'approval' || pr.stage === 'construction') && f(pr.plan.type)).length;
 export const ACTS = [
   { n: 1, title: 'The First Million', ch: [1, 2, 3, 4, 5, 6], art: 'dawn', kicker: 'Act I',
     brief: [['harry', 'enthusiastic', "Here's the plan. One good project on Mountainside, sold well, and the banks start taking our calls. A million in profit and we're a real company."], ['leila', 'neutral', "A million in profit, made or locked in. Not a million in revenue. I'll be checking."], ['rhys', 'neutral', "Your next step is always in the panel top left. Long-term goal underneath."]],
@@ -78,15 +80,15 @@ export const ACTS = [
     reward: { text: 'The bank offers better terms: construction loans 0.25% cheaper.', apply: S => { S.policy.rateAdj = (S.policy.rateAdj || 0) - 0.0025; } } },
   { n: 2, title: 'The Alpine Boom', ch: [7, 8], art: 'dusk', kicker: 'Act II',
     brief: [['roxanne', 'thoughtful', "The ski fields are booming and the town can't house its own workers. There's money in that, and a problem."], ['harry', 'confident', 'Chalets. Lodges. A hotel with a view of everything.'], ['ralph', 'neutral', "And insurance on all of it, Harry. My board reads the fire maps too."]],
-    ms: (x) => [ge('Projects started', x.started, 3, N), ge('A tourism or worker property built or under way', x.tourism + (x.workerBeds > 0 ? 1 : 0), 1, N), ge('Every finished property you hold insured', x.insuredShare, 1, P), ge('Net assets', x.nw, x.nw0 + 2e6, M$)],
+    ms: (x, S) => [ge('Projects started', x.started, 3, N), ge('A tourism or worker property built or under way', x.tourism + (x.workerBeds > 0 ? 1 : 0) + underWay(S, t => TYPES[t]?.seg === 'T' || t === 'chalet' || t === 'worker'), 1, N), ge('Every finished property you hold insured', x.insuredShare ?? 1, 1, P), ge('Net assets', x.nw, x.nw0 + 2e6, M$)],
     reward: { text: 'Your reputation brings buyers: sales demand +10% for a year.', apply: S => { S.policy.boost = 0.1; S.policy.boostUntil = S.day + 360; } } },
   { n: 3, title: 'The Mountain Burns', ch: [9, 10], art: 'aftermath', kicker: 'Act III',
     brief: [['liam', 'concerned', "Dry winter, early heat, the grass has cured. If something starts on the western ridges, it will run."], ['alex', 'neutral', "Whatever cover you have when the warning goes up is what you'll have. Check it now."]],
-    ms: (x, S) => [ge('Come through the fire season', S.log.some(e => e.p === 'fire') ? 1 : 0, 1, v => v ? 'Yes' : 'Not yet'), ge('All your claims settled', S.claims.filter(c => c.owner === 'player' && c.status === 'open').length === 0 ? 1 : 0, 1, v => v ? 'Yes' : 'No'), ge('Cash above zero', x.cash >= 0 ? 1 : 0, 1, v => v ? 'Yes' : 'No')],
+    ms: (x, S) => [ge('Come through the fire season', S.log.some(e => e.p === 'fire') || S.campaign.flags?.fireSeason ? 1 : 0, 1, v => v ? 'Yes' : 'Not yet'), ge('All your claims settled', S.claims.filter(c => c.owner === 'player' && c.status === 'open').length === 0 ? 1 : 0, 1, v => v ? 'Yes' : 'No'), ge('Cash above zero', x.cash >= 0 ? 1 : 0, 1, v => v ? 'Yes' : 'No')],
     reward: { text: 'The council thanks you with a $500k community resilience fund for retrofits.', apply: S => { S.policy.resFund = (S.policy.resFund || 0) + 1; } } },
   { n: 4, title: 'The Protection Gap', ch: [11, 12, 13, 16], art: 'boardroom', kicker: 'Act IV',
     brief: [['kristine', 'thoughtful', "The big insurers are pulling back. Either somebody local carries this risk, properly capitalised, or a lot of people go without."], ['jon', 'neutral', "There are two ways at this. Start your own Mutual, or make the town safe enough that the market comes back. The board will decide."], ['roxanne', 'thoughtful', "The resilience route asks a different question: what can we reduce before the next loss?"], ['harry', 'thoughtful', "Then let's be honest about what we're choosing, and what we can afford to stand behind."]],
-    ms: (x, S) => S.campaign.route === 'retrofit' ? [ge('Homes retrofitted', x.retrofits, 300, N), ge('Homes in the region made safer', x.safer, 0.1, P), ge('Every finished property you hold insured', x.insuredShare, 1, P)]
+    ms: (x, S) => S.campaign.route === 'retrofit' ? [ge('Homes retrofitted', x.retrofits, 300, N), ge('Homes in the region made safer', x.safer, 0.1, P), ge('Every finished property you hold insured', x.insuredShare ?? 1, 1, P)]
       : [le('Homes with no insurance', x.gap, S.campaign.gapT ?? 0.2, P), ge('Mutual solvency', x.solv ?? 0, 1.2, P)],
     reward: { text: 'Regulators and reinsurers trust you: reinsurance 10% cheaper at renewal, and the Insurance Titan ambition is in reach.', apply: S => { S.reins.mult *= 0.9; } } },
   { n: 5, title: 'The Last Frontier', ch: [14], art: 'dusk', kicker: 'Act V',
