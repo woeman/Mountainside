@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.6.0, 29 November 2026: farmland and a live title screen
+
+The rules are unchanged. Everything here is display only.
+
+* **Farms around Jindabyne.** 22 grazing and mixed farms with 362 fenced paddocks on the open, gentle pasture
+  country where the satellite shows paddocks: the Monaro east of the lake, the Barry Way and Thredbo valley to the
+  south, and the foreshore country west of the lake, kept clear of the town, the villages and every development
+  site. Each farm's land is cut into paddocks on a slightly irregular grid lined up with its road
+  (`src/geo/farms.js`).
+* **Crops that look worked.** Wheat, barley, oats, canola, lucerne, ploughed fallow, cut hay and stubble, drawn
+  exactly on the terrain with drill rows, sprayer tramlines, headlands, raked windrows, header passes and furrows.
+  Their colours follow the season (green through winter, canola flowering yellow in spring, gold at harvest, then
+  stubble). Close up the 3D grass grows as the crop: tall cereal, canola with yellow heads, short lucerne, straw.
+  Trees, rocks and wild herds keep out of the crops and yards.
+* **Farm buildings and life.** Homesteads (a new Meshy weatherboard homestead with a verandah), hay sheds stacked
+  with round bales, machinery sheds, woolsheds with sheep yards, cattle yards with loading ramps, silos, tanks, farm
+  utes, gravel yards and tracks, and pine windbreaks. Out in the paddocks: star-picket and wire fences with timber
+  strainers, about 70 turkey-nest dams with earth banks, 39 windmills whose fans turn in the wind, round bales in the
+  hay paddocks, big old shade gums and bleached dead gums (from Will's Kurrajong Downs models), mobs of cattle and
+  merino sheep that graze inside their fences, a few emus, and tractors working the fallow in long passes with dust
+  behind them (`src/render/farms.js`). Fences, bales, yards and moving stock are only drawn for farms near the camera.
+* **A live title screen.** The title now glides low over Lake Jindabyne on a loop around the lake, past boats and
+  their wakes, with flocks of birds crossing ahead, looking along the shore at the town, the Snowy Mountains and up
+  the lake, from a misty golden morning to dusk. Building work is under way on three lots in the distance: an
+  apartment block going up in concrete at East Jindabyne Point with a tower crane slewing loads, houses at every
+  stage on the Mountainside estate with a truck crane and an excavator digging, and two chalets in timber frame
+  with a second crane on Tyrolean Ridge. Trucks run between the sites and the road, and the cranes' warning lights
+  blink at dusk. The sites are only shown on the title screen (`src/render/construction.js`, `World.menuFlyFrame`).
+
 ## 2.5.0, 29 November 2026: sharp ground, Mountainside and a main street
 
 The rules are unchanged apart from where Mountainside sits (below). All 17 tests pass, including the V1 baseline

@@ -3,6 +3,7 @@
 // Placement uses the DEM (slope and height relative to the neighbourhood, so tors sit on knolls and ridges),
 // WorldCover land cover and the lake level. Display only.
 import * as THREE from 'three';
+import { farmAt } from '../geo/farms.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from '../geo/terrain.js';
 import { clamp, makeRng } from '../core/util.js';
@@ -34,7 +35,7 @@ export function buildRocks(world) {
     levels: [{ geo: meshyScatterGeometry('boulder', 0) || boulder(2, 1.3), near: 0, far: D[0], shadow: q !== 'low', dynamic: 9000, pad: 40 }, { geo: boulder(1, 1.3), near: D[0], far: D[1], shadow: q === 'high', dynamic: 50000, pad: 150 }, { geo: boulder(0, 1.3), near: D[1], far: 1e9 }] });
   const mask = groundMask(), r = makeRng(99).next, CH = 64, nx = Math.ceil(W / CH), ny = Math.ceil(H / CH), buf = new Float32Array(CH * CH * 16 * 11);
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) { let n = 0;
-    const put = (gx, gy, size, keepAlways, tone) => { if (mask.at(gx, gy) || !T.inb(gx, gy)) return; const i = T.idx(gx, gy); if (T.water[i]) return; const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.15) return;
+    const put = (gx, gy, size, keepAlways, tone) => { if (mask.at(gx, gy) || !T.inb(gx, gy) || farmAt(gx, gy) > 1) return; /* crops and farm yards are cleared of stone */ const i = T.idx(gx, gy); if (T.water[i]) return; const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.15) return;
       const o = n * 11; if (o + 11 > buf.length) return; const sl = T.slope[i];
       buf[o] = T.gx2wx(gx); buf[o + 1] = wy(h0) - size * (0.12 + sl / 140); buf[o + 2] = T.gy2wz(gy); buf[o + 3] = size; buf[o + 4] = r() * 6.283; buf[o + 5] = r(); buf[o + 6] = keepAlways ? r() * 0.3 : r(); buf[o + 7] = ((r() * 10) | 0) + r() * 0.98;
       const t = (0.85 + r() * 0.3) * tone; buf[o + 8] = 0.2 * t; buf[o + 9] = 0.195 * t; buf[o + 10] = 0.18 * t; n++; };

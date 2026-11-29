@@ -11,7 +11,9 @@ style) and then cut down to game size. They are display only: the simulation nev
 | aluminium tinny, sailing dinghy | boats on the lake (`world.js`) | about 1,700 / 450 |
 | mountain gum, snow gum | the trees nearest the camera (`trees.js`), handing over to the procedural trees further out | about 1,500 / 570 |
 | granite boulder | rocks nearest the camera (`rocks.js`) | about 700 |
-| eastern grey kangaroo, Angus cow, merino sheep | mobs and herds in the paddocks (`animals.js`) | about 1,000–1,400 / 300–400 |
+| eastern grey kangaroo, Angus cow, merino sheep | mobs and herds in the paddocks (`animals.js`, and the farms' fenced paddocks in `farms.js`) | about 1,000–1,400 / 300–400 |
+| green farm tractor, weatherboard homestead with verandah (made 29 Nov 2026 for the farms) | parked and working tractors, farm homesteads (`farms.js`) | about 3,600 / 1,500; 2,650 / 1,200 |
+| emu, old paddock red gum, bare dead red gum (from Will's Kurrajong Downs models: the Meshy account, and `222.zip`) | emus in the paddocks, big shade gums and bleached dead gums standing in the grazing paddocks (`farms.js`) | about 2,300 / 400; 5,200 / 1,450; 2,600 / 700 |
 
 Each vehicle and animal is drawn with its detailed model within a few hundred metres of the camera and its
 simplified model beyond (`ModelSet` in `cars.js`). Car paint is white in the texture so each car can be tinted
@@ -21,7 +23,9 @@ the satellite image like the procedural trees.
 
 Generated but not used: a chalet, a house and a shop (the player's buildings stay procedural, because they show
 fire-resistant cladding, hail roofs and other mitigation, fit the real footprints, and light up at night), a ski
-lift tower and chair (there is no lift in Jindabyne), and a jetty (the result was poor).
+lift tower and chair (there is no lift in Jindabyne), a jetty (the result was poor), and a farm hay shed
+(29 Nov 2026: the preview came out as a thin broken dome, so the hay sheds are procedural). From the Kurrajong Downs
+pack, the saltbush (outback country, not the Snowy) and the red kangaroo (Jindabyne has eastern greys) are not used.
 
 ## Rebuilding
 
