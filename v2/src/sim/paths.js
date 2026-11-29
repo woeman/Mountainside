@@ -73,7 +73,7 @@ export function stressTest(S) {
 // --- acts: each has measurable milestones; the act ends when its chapters and milestones are done
 export const ACTS = [
   { n: 1, title: 'The First Million', ch: [1, 2, 3, 4, 5, 6], art: 'dawn', kicker: 'Act I',
-    brief: [['harry', 'enthusiastic', "Here's the plan. One good project on Harry's Hill, sold well, and the banks start taking our calls. A million in profit and we're a real company."], ['leila', 'neutral', "A million in profit, made or locked in. Not a million in revenue. I'll be checking."], ['rhys', 'neutral', "Your next step is always in the panel top left. Long-term goal underneath."]],
+    brief: [['harry', 'enthusiastic', "Here's the plan. One good project on Mountainside, sold well, and the banks start taking our calls. A million in profit and we're a real company."], ['leila', 'neutral', "A million in profit, made or locked in. Not a million in revenue. I'll be checking."], ['rhys', 'neutral', "Your next step is always in the panel top left. Long-term goal underneath."]],
     ms: (x, S) => [ge('Finish and sell or let your first project', x.completed, 1, N), ge('Profit made, plus profit expected on projects under way', x.pipeline, 1e6, M$), ge('Loans in good standing and cash above zero', (x.cash >= 0 && !S.loans.some(l => l.status === 'breach')) ? 1 : 0, 1, v => v ? 'Yes' : 'No')],
     reward: { text: 'The bank offers better terms: construction loans 0.25% cheaper.', apply: S => { S.policy.rateAdj = (S.policy.rateAdj || 0) - 0.0025; } } },
   { n: 2, title: 'The Alpine Boom', ch: [7, 8], art: 'dusk', kicker: 'Act II',

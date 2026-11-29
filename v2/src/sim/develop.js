@@ -3,6 +3,7 @@
 import { clamp, gauss, money } from '../core/util.js';
 import { TYPES, STANDARDS, MITIGATION } from './catalog.js';
 import { marketValue } from './economy.js';
+import { estateLots } from '../geo/estate.js';
 
 export const STAMP = 0.055, FEES = 0.09, CONTING = 0.06, SELL_COST = 0.026, EST_FEE = 0.012, MARGIN = 0.032;
 export const devRate = S => S.econ.cash + MARGIN + (S.policy?.rateAdj || 0) + (S.policy && S.day < (S.policy.rateUntil || 0) ? S.policy.rateTmp || 0 : 0);           // construction loan rate
@@ -18,7 +19,12 @@ export function capacity(a, type, mit, cap) {
   return clamp(Math.floor(usable / T.lot), 0, Math.max(1, Math.round(cap * (T.dwellings > 1 ? 0.25 : T.lot > 1000 ? 0.55 : 1))));
 }
 // place units on the best cells of the site (gentle, with views), spread out
-export function layoutUnits(T, site, a, type, n) {
+// On the Mountainside estate the units go on its surveyed lots (geo/estate.js), the free ones nearest the entrance
+// first; `taken` lists grid positions already built on.
+export function layoutUnits(T, site, a, type, n, taken = []) {
+  if (site.estate) { const free = estateLots(site.id).filter(l => !taken.some(t => Math.hypot(t.gx - l.gx, t.gy - l.gy) < 0.3));
+    if (free.length) { const out = []; for (let k = 0; k < n; k++) { const l = free[k % free.length], j = Math.floor(k / free.length), i = T.idx(l.gx, l.gy);
+        out.push({ gx: l.gx + j * 0.18, gy: l.gy + j * 0.12, slope: T.slope[i], i, rot: l.rot, lot: l.no }); } return out; } }
   const ty = TYPES[type]; const cells = a.cells.filter(i => !T.water[i]).map(i => ({ i, x: i % T.W + .5, y: (i / T.W | 0) + .5, s: T.slope[i] * 1.0 - T.view[i] * 8 + (T.bcount[i] ? 50 : 0) }));
   for (const c of cells) if (T.hand[c.i] < 2.5) c.s += 25 - T.hand[c.i] * 4; cells.sort((p, q) => p.s - q.s);
   const minD = Math.max(0.55, Math.sqrt(ty.lot) / T.CELL * 0.9), out = [];

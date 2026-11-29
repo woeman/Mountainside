@@ -33,6 +33,23 @@ Characters: Harry, Ollie, Rhys, Liam, Chris, Jon, Roxanne, Leila, Ralph, Tim, Al
 "It is not a picture of this event or where it struck." The report figures come from the simulation, never the
 picture.
 
+## Ground textures, 29 November 2026 (in use)
+
+Six square, top-down, seamless ground textures made by Will for the close-up terrain. Sources are in
+`assets/ground/` (quality-95 JPEG converted from the supplied PNGs); `python3 tools/prep_ground.py` packs them into
+`src/data/ground.js` (a 768 px, 7-layer texture array with height maps derived from their fine detail).
+
+| File | Used for |
+|---|---|
+| `ground_01_summer_alpine_grass.jpg` | Snow-grass tussock on the open hills |
+| `ground_02_irrigated_pasture_lawn.jpg` | Lawns in town, and (desaturated, blended with straw) the paddocks |
+| `ground_03_eucalyptus_forest_floor.jpg` | Leaf litter under trees and around single paddock trees |
+| `ground_04_weathered_granite_scree.jpg` | Steep and rocky ground |
+| `ground_05_granite_lakeshore.jpg` | The draw-down beach around the lake |
+| `ground_06_cleared_earth_gravel.jpg` | Bare ground, tracks and earthworks |
+
+The shop names on the main street (`src/render/mainstreet.js`) are made up; they are not Jindabyne businesses.
+
 ## Generated in the game (no files)
 
 | What | How |
