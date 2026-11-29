@@ -93,7 +93,7 @@ const COLOUR = `vColor.rgb *= mix(vec3(1.0), iC, tp.x);`;
 // leaf cut-out texture and wind sway, and hand over to the procedural near model at MESHY_R metres.
 const MESHY_MORPH = `float sp = floor(iQ.w + 0.001), vr = fract(iQ.w); p.xz *= (sp > 0.5 ? 1.25 : 0.95) + 0.35 * vr; if (sp > 0.5) p.x += p.y * 0.12 * (vr - 0.5);
   if (tp.x < 0.5 && sp < 0.5) p.xz *= mix(0.6, 1.0, smoothstep(0.3, 0.55, p.y)); // slimmer lower trunk on the tall gums`;
-function treeScatter(world, caps = [14000, 90000]) {
+function treeScatter(world, caps = [18000, 120000]) {
   const q = world.q;
   const D = { low: [250, 1700, 5500, 7500], mid: [350, 2300, 7500, 10000], medium: [350, 2300, 7500, 10000], high: [450, 2800, 9500, 12500] }[q] || [350, 2300, 7500, 10000];
   const G = TG || (TG = treeGeometries()), [gNear, gMid, gFar] = G, k = q === 'low' ? 0.3 : q === 'high' ? 1 : 0.6;
@@ -121,8 +121,10 @@ export function buildForest(world, garden = []) {
     for (let y = cy * CH; y < Math.min(H, cy * CH + CH); y++) for (let x = cx * CH; x < Math.min(W, cx * CH + CH); x++) { const i = y * W + x; if (T.water[i]) continue;
       const l = T.lc[i], tf = T.treef[i] / 9, e = T.elev[i];
       // expected trees and shrubs in this 30 m cell
-      let nT = l === 10 ? 1.1 + 3.4 * tf : l === 20 ? 0.18 + tf * 1.5 : (l === 30 || l === 40) ? tf * 1.8 + 0.035 : l === 90 ? 0.1 : l === 60 ? 0.03 + tf : l === 50 ? tf * 1.2 : l === 100 ? 0.05 : 0;
-      let nS = l === 20 ? 1.6 : l === 100 ? 0.6 : l === 90 ? 0.4 : l === 10 ? 0.25 : (l === 30 && T.slope[i] > 14) ? 0.12 : 0;
+      // (open country carries more scattered gums than WorldCover's tree share shows: snow gum woodland in the
+      // tussock, lone trees in the paddocks, more on the slopes the plough never reached)
+      let nT = l === 10 ? 1.3 + 3.6 * tf : l === 20 ? 0.32 + tf * 2 : l === 30 ? tf * 2.6 + 0.1 + clamp((T.slope[i] - 6) / 20, 0, 1) * 0.12 : l === 40 ? tf * 1.8 + 0.035 : l === 90 ? 0.16 : l === 60 ? 0.05 + tf : l === 50 ? tf * 1.4 : l === 100 ? 0.09 : 0;
+      let nS = l === 20 ? 2.2 : l === 100 ? 0.9 : l === 90 ? 0.6 : l === 10 ? 0.4 : l === 30 ? (T.slope[i] > 14 ? 0.3 : 0.12) : 0;
       nT *= Q; nS *= Q;
       for (const [cnt, kind] of [[nT, 0], [nS, 2]]) { let c = cnt; while (c > 0) { if (r() >= Math.min(1, c)) { c -= 1; continue; } c -= 1;
         const gx = x + r(), gy = y + r(); if (mask.at(gx, gy) || farmAt(gx, gy) > 1) continue; /* not in crops or farm yards */ const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.9) continue;
