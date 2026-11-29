@@ -41,13 +41,18 @@ export const TENURE = {
 // Opportunity sites at genuine locations (grid coordinates from the 30 m DEM grid).
 // Names are fictional development names; the land is not identified with any real owner.
 export const SITES = [
-  { id: 'harrys-hill', name: "Harry's Hill", x: 281.5, y: 448.5, r: 3.2, cap: 8, ch: 1, who: 'Harry', pitch: 'Gentle grassy slope above the dam end of the lake, right beside the road into town.', types: ['house', 'townhouse'] },
+  // Mountainside: at the real Mountainside estate (50 Barry Way, on the western side of town next to Snowy
+  // Mountains Grammar School, about 750 m from the lake), a roughly 75-lot extension of Jindabyne. Stage 1 is the
+  // campaign's first site and keeps the old Harry's Hill cap of 8 dwellings so Act I plays as before; the later
+  // stages (67 lots) open with the bigger subdivisions. The game's development and its numbers are fictional.
+  { id: 'harrys-hill', name: 'Mountainside, Stage 1', x: 222, y: 418, r: 3.2, cap: 8, ch: 1, who: 'Harry', estate: 'mountainside', pitch: "Harry's Mountainside: a gentle north-facing slope off Barry Way, beside the grammar school, with the lake and the Main Range in view. Stage 1 of a 75-lot extension of the town.", types: ['house', 'townhouse'] },
   { id: 'cobbin-flats', name: 'Cobbin Creek Flats', x: 211.5, y: 567.5, r: 4, cap: 30, ch: 3, who: 'Liam', pitch: 'Flat, boring and cheap. No view, 3.7 km from the lake. Liam likes it.', types: ['house', 'townhouse', 'worker', 'apartments'] },
   { id: 'tyrolean-ridge', name: 'Tyrolean Ridge', x: 304.5, y: 363.5, r: 3, cap: 8, ch: 3, who: 'Harry', pitch: 'A spur above Tyrolean Village looking straight down the lake. Harry likes it.', types: ['house', 'chalet', 'townhouse'] },
   { id: 'kalkite-slopes', name: 'Kalkite Slopes', x: 299.5, y: 111.5, r: 5, cap: 28, ch: 5, who: 'Chris', pitch: 'Open slopes above Kalkite with long views south down the lake. Far from town.', types: ['house', 'townhouse', 'chalet'] },
   { id: 'creel-bay-bush', name: 'Creel Bay Bushland', x: 199.5, y: 167.5, r: 4, cap: 14, ch: 5, who: 'Chris', pitch: 'Steep eucalypt bush above Creel Bay. Cheap land, gorgeous, and it has burnt before somewhere like it.', types: ['house', 'chalet'] },
   { id: 'lakeside', name: 'Lakeside Foreshore', x: 276.5, y: 402.5, r: 2.6, cap: 4, ch: 7, who: 'Harry', pitch: 'One of the last pieces of foreshore land near the town centre. Hotel territory.', types: ['hotel', 'apartments', 'shops', 'lodge'] },
   { id: 'east-point', name: 'East Jindabyne Point', x: 332.5, y: 332.5, r: 3, cap: 6, ch: 6, who: 'Roxanne', pitch: 'Near the East Jindabyne shops and the boat ramp. Good for apartments.', types: ['apartments', 'townhouse', 'shops', 'lodge'] },
+  { id: 'mountainside-2', name: 'Mountainside, Stages 2 to 4', x: 213, y: 420.5, r: 5, cap: 67, ch: 6, who: 'Harry', estate: 'mountainside', pitch: 'The rest of the Mountainside estate, up the slope and onto the flat top west of Stage 1: 67 more lots and the streets to serve them. Harry has been waiting for this since chapter one.', types: ['house', 'townhouse', 'worker'] },
   { id: 'mowenbah-paddocks', name: 'Mowenbah Paddocks', x: 302.5, y: 595.5, r: 5, cap: 40, ch: 6, who: 'Roxanne', pitch: 'Pasture south of town on the way to Dalgety. Room for a proper subdivision.', types: ['house', 'townhouse', 'worker'] },
   { id: 'barry-way-gully', name: 'Barry Way Gully', x: 196.5, y: 560.5, r: 3, cap: 16, ch: 8, who: 'Harry', pitch: 'Cheap flat land right on a creek line. Very cheap. Suspiciously cheap.', types: ['house', 'townhouse', 'worker'] },
   { id: 'gaden-ridge', name: 'Gaden Ridge', x: 133.5, y: 181.5, r: 3.5, cap: 10, ch: 8, who: 'Chris', pitch: 'High forested ridge toward the national park, 1,280 m up. Snow some winters.', types: ['chalet', 'lodge', 'house'] },

@@ -9,6 +9,7 @@ import * as T from '../geo/terrain.js';
 import { clamp, makeRng } from '../core/util.js';
 import { Scatter, lump } from './scatter.js';
 import { groundMask } from './groundmask.js';
+import { hasMeshy, meshyScatterGeometry } from './meshy.js';
 
 const { W, H, CELL } = T;
 
@@ -86,13 +87,24 @@ const MORPH = `
 `;
 const COLOUR = `vColor.rgb *= mix(vec3(1.0), iC, tp.x);`;
 
+// Meshy AI trees for the trees nearest the camera: a mountain gum for the tall eucalypts and a snow gum for the
+// crooked high-country trees, with real twisted trunks and limbs. They keep the scatter's per-tree colour,
+// leaf cut-out texture and wind sway, and hand over to the procedural near model at MESHY_R metres.
+const MESHY_MORPH = `float sp = floor(iQ.w + 0.001), vr = fract(iQ.w); p.xz *= (sp > 0.5 ? 1.25 : 0.95) + 0.35 * vr; if (sp > 0.5) p.x += p.y * 0.12 * (vr - 0.5);
+  if (tp.x < 0.5 && sp < 0.5) p.xz *= mix(0.6, 1.0, smoothstep(0.3, 0.55, p.y)); // slimmer lower trunk on the tall gums`;
 function treeScatter(world, caps = [14000, 90000]) {
   const q = world.q;
   const D = { low: [250, 1700, 5500, 7500], mid: [350, 2300, 7500, 10000], medium: [350, 2300, 7500, 10000], high: [450, 2800, 9500, 12500] }[q] || [350, 2300, 7500, 10000];
   const G = TG || (TG = treeGeometries()), [gNear, gMid, gFar] = G, k = q === 'low' ? 0.3 : q === 'high' ? 1 : 0.6;
+  const R = hasMeshy('mountaingum') && hasMeshy('snowgum') ? { low: 0, mid: 150, medium: 150, high: 210 }[q] ?? 150 : 0;
+  const leafMat = { map: leafTexture(), alphaTest: 0.42, side: THREE.DoubleSide };
+  const meshyLevels = R ? [['mountaingum', 0], ['snowgum', 1]].map(([name, sp]) => ({ geo: meshyScatterGeometry(name, 0), near: 0, far: R, shadow: true, dynamic: Math.round(caps[0] * k * 0.35), pad: 30, only: [sp],
+    // a lighter leaf cut-out: the Meshy crowns are already broken into clumps
+    material: { ...leafMat, alphaTest: 0.2 }, glsl: { morph: MESHY_MORPH } })) : [];
   return new Scatter(world.scene, { key: 'tree', chunk: 960, jitter: 150, wind: !world.reduced, morph: MORPH, colour: COLOUR,
     material: { roughness: 0.88, metalness: 0 }, thin: [D[1] * 0.8, D[2], D[3], 0.42],
-    levels: [{ geo: gNear, near: 0, far: D[0], shadow: q !== 'low', dynamic: Math.round(caps[0] * k), pad: 50, material: { map: leafTexture(), alphaTest: 0.42, side: THREE.DoubleSide } },
+    levels: [...meshyLevels, { geo: gNear, near: 0, far: D[0], shadow: q !== 'low', dynamic: Math.round(caps[0] * k), pad: 50, material: leafMat,
+      glsl: R ? { bandStart: `(floor(iQ.w + 0.001) < 1.5 ? ${R.toFixed(1)} : uBand.x)` } : undefined },
       { geo: gMid, near: D[0], far: D[1], shadow: q === 'high', dynamic: Math.round(caps[1] * k), pad: 250 }, { geo: gFar, near: D[1], far: 1e9 }] });
 }
 let TG = null;
@@ -148,5 +160,22 @@ export function buildBandForest(world, px, cw, chh) {
           buf[o] = wx; buf[o + 1] = wy(e) - 1.6; buf[o + 2] = wz; buf[o + 3] = hgt; buf[o + 4] = r() * 6.283; buf[o + 5] = r(); buf[o + 6] = r(); buf[o + 7] = sp + r() * 0.98; const t = 0.8 + r() * 0.4; buf[o + 8] = 0.05 * t; buf[o + 9] = 0.075 * t; buf[o + 10] = 0.035 * t; n++; }
         c -= 1; } }
     sc.addChunk(bx + ',' + by, buf, n); }
+  return sc;
+}
+
+// lone paddock trees and shrub clumps: the dark spots in the satellite image over open grassland that WorldCover
+// (30 m) misses. Without them the ground showed a dark smudge with nothing standing on it. One tree or a small
+// clump per dark 10 m pixel (from the ground material map, ground.js), on grass, scrub and pasture only.
+export function buildPaddockTrees(world, mat, w, h) {
+  const q = world.q, Q = { low: 0.3, mid: 0.6, medium: 0.6, high: 1 }[q] ?? 0.6, wy = world.wy, r = makeRng(8642).next, mask = groundMask();
+  const sc = treeScatter(world), CHP = 192, sx = w / W, sy = h / H, buf = new Float32Array(CHP * CHP * 11);
+  for (let by = 0; by < h; by += CHP) for (let bx = 0; bx < w; bx += CHP) { let n = 0;
+    for (let y = by; y < Math.min(h, by + CHP); y++) for (let x = bx; x < Math.min(w, bx + CHP); x++) { const lit = mat[(y * w + x) * 4 + 3] / 255; if (lit < 0.5) continue;
+      const gx = (x + r()) / sx, gy = (y + r()) / sy, i = T.idx(gx, gy), l = T.lc[i]; if (T.water[i] || !(l === 30 || l === 40 || l === 20 || l === 100) || T.treef[i] > 4) continue;
+      if (r() > (lit - 0.4) * 1.3 * Q || mask.at(gx, gy)) continue; const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.9) continue;
+      const o = n * 11; if (o + 11 > buf.length) break; const shrub = r() < 0.45, e = T.elev[i], sg = clamp((e - 1300) / 220, 0, 1), sp = shrub ? 2 : r() < sg ? 1 : 0;
+      buf[o] = T.gx2wx(gx); buf[o + 1] = wy(h0) - 0.4; buf[o + 2] = T.gy2wz(gy); buf[o + 3] = shrub ? 1.6 + r() * 2.6 : sp === 1 ? 5 + r() * 5 : 8 + r() * 12; buf[o + 4] = r() * 6.283; buf[o + 5] = r(); buf[o + 6] = r(); buf[o + 7] = sp + r() * 0.98;
+      const t = 0.8 + r() * 0.4; buf[o + 8] = 0.05 * t; buf[o + 9] = 0.075 * t; buf[o + 10] = 0.035 * t; n++; }
+    sc.addChunk('p' + bx + ',' + by, buf, n); }
   return sc;
 }

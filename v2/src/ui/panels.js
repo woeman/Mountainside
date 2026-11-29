@@ -68,7 +68,7 @@ export function sitePanel(A, id) {
 function planDefaults(S, s, a) { const types = s.types.filter(t => typeOk(S, t)); const type = types[0] || 'house'; const n = Math.max(1, Math.min(D.capacity(a, type, {}, s.cap), type === 'house' ? 4 : 2));
   return { siteId: s.id, type, units: n, std: 'std', mit: {}, tenure: 'sell', X: 2000, equityShare: 0.4 }; }
 function tempUnits(A, s, a, plan, est) {
-  const L = D.layoutUnits(T, s, a, plan.type, plan.units);
+  const L = D.layoutUnits(T, s, a, plan.type, plan.units, A.S.props.filter(p => Math.hypot(p.gx - s.x, p.gy - s.y) < s.r + 2));
   return L.map((u, i) => ({ id: -(i + 1) - s.x * 1000, gx: u.gx, gy: u.gy, devSlope: u.slope, V: Math.round(est.unitBuild), std: plan.std, mit: plan.mit, dTown: a.dTown, kind: 'home', type: plan.type }));
 }
 export function coverQuotes(A, s, a, plan, est, uw) {

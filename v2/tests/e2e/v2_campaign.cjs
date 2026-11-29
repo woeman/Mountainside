@@ -28,7 +28,7 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
   await click('[data-m="new"]'); await click('[data-gm="hand"]'); await p.waitForSelector('[data-amb="magnate"]');
   log('ambition', await click('[data-amb="magnate"]')); await p.waitForSelector('[data-sclose2]'); await p.waitForTimeout(400); log('brief', await click('[data-sclose2]')); await p.waitForTimeout(1600); await skip();
   // chapter 1
-  await click('#objNext'); await ev(() => [...document.querySelectorAll('.pin')].find(d => d.textContent.includes("Harry's Hill")).click()); await p.waitForTimeout(300); await click('#objNext'); log('buy', await click('#btnBuy')); await p.waitForTimeout(300);
+  await click('#objNext'); await ev(() => [...document.querySelectorAll('.pin')].find(d => d.textContent.includes('Mountainside')).click()); await p.waitForTimeout(300); await click('#objNext'); log('buy', await click('#btnBuy')); await p.waitForTimeout(300);
   await adv(2); log('ch2', await st());
   await click('#btnPlan'); await p.waitForTimeout(200); await shot('c01_catalogue'); await adv(3); log('ch3', await st());
   for (const id of ['harrys-hill', 'tyrolean-ridge', 'cobbin-flats']) { await ev(id => HSJ.openSite(id), id); log(id, await click('#btnLiam')); await skip(); await p.waitForTimeout(300); }

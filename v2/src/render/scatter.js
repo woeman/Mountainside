@@ -29,7 +29,7 @@ function inject(sh, o, depth) {
       float sRot = sin(iQ.x), cRot = cos(iQ.x); vPart = tp.x;
       float dCam = distance(iP.xyz, uCam);
       float dj = dCam + (iQ.y - 0.5) * uBand.z;
-      float keep = step(uBand.x, dj) * (1.0 - step(uBand.y, dj));
+      float keep = step(${o.bandStart || 'uBand.x'}, dj) * (1.0 - step(uBand.y, dj));
       // thinning with distance: the fraction kept falls from 1 to uThin.w, then to 0 across the fade-out
       float frac = mix(1.0, uThin.w, smoothstep(uThin.x, uThin.y, dCam)) * (1.0 - smoothstep(uThin.y, uThin.z, dCam));
       keep *= step(iQ.z, frac);
@@ -49,13 +49,13 @@ function inject(sh, o, depth) {
 }
 
 export class Scatter {
-  // opts: chunk (world metres), levels: [{ geo, near, far, shadow }], material: {...MeshStandardMaterial options},
+  // opts: chunk (world metres), levels: [{ geo, near, far, shadow, dynamic, only: [shapes], glsl: { morph, colour, bandStart } }], material: {...MeshStandardMaterial options},
   // thin: [start, fadeStart, fadeEnd, keepFrac], jitter (m), wind (bool), morph/colour/vertexHead (GLSL), key
   constructor(scene, opts) {
     this.scene = scene; this.o = opts; this.chunks = new Map(); this.uCam = { value: new THREE.Vector3() }; this.uWind = { value: new THREE.Vector2(0, opts.wind ? 1 : 0) };
     this.uThin = { value: new THREE.Vector4(...opts.thin) };
     this.levels = opts.levels.map((L, li) => {
-      const uBand = { value: new THREE.Vector3(L.near, L.far, opts.jitter || 0) }, u = { uBand, uThin: this.uThin, uCam: this.uCam, uWind: this.uWind, ...opts };
+      const uBand = { value: new THREE.Vector3(L.near, L.far, opts.jitter || 0) }, u = { uBand, uThin: this.uThin, uCam: this.uCam, uWind: this.uWind, ...opts, ...(L.glsl || {}) };
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...opts.material, ...(L.material || {}) });
       m.onBeforeCompile = sh => inject(sh, u, false); m.customProgramCacheKey = () => `scatter-${opts.key}-${li}`;
       let dm = null; if (L.shadow) { dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: L.material?.map || null, alphaTest: L.material?.alphaTest || 0 }); dm.onBeforeCompile = sh => inject(sh, u, true); dm.customProgramCacheKey = () => `scatter-d-${opts.key}-${li}`; }
@@ -85,6 +85,7 @@ export class Scatter {
     let n = 0; const x = cam.x, y = cam.y, z = cam.z;
     for (const c of this.chunks.values()) { const d = c.centre.distanceTo(cam); if (d - c.radius > hi || d + c.radius < lo) continue; const cP = c.aP.array, cQ = c.aQ.array, cC = c.aC.array;
       for (let i = 0; i < c.n && n < L.cap; i++) { const o = i * 4, dx = cP[o] - x, dy = cP[o + 1] - y, dz = cP[o + 2] - z, dd = dx * dx + dy * dy + dz * dz; if (dd < lo2 || dd > hi2 || !cP[o + 3]) continue;
+        if (L.only && !L.only.includes(Math.floor(cQ[o + 3] + 0.001))) continue; // a level that draws only some shapes (e.g. one tree species)
         const k = n * 4; P[k] = cP[o]; P[k + 1] = cP[o + 1]; P[k + 2] = cP[o + 2]; P[k + 3] = cP[o + 3]; Q[k] = cQ[o]; Q[k + 1] = cQ[o + 1]; Q[k + 2] = cQ[o + 2]; Q[k + 3] = cQ[o + 3]; C[n * 3] = cC[i * 3]; C[n * 3 + 1] = cC[i * 3 + 1]; C[n * 3 + 2] = cC[i * 3 + 2]; n++; } }
     g.instanceCount = n; for (const k of ['iP', 'iQ', 'iC']) { const a = g.attributes[k]; a.clearUpdateRanges?.(); a.addUpdateRange?.(0, n * a.itemSize); a.needsUpdate = true; }
     L.at = cam.clone(); L.mesh.visible = !this.hidden && n > 0; L.dirty = false; this.stats = { ...(this.stats || {}), ['dyn' + L.near]: n };
