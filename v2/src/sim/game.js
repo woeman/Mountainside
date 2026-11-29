@@ -274,7 +274,8 @@ export function strike(S, G, lib, ev) {
     if (dr > 0) { const rr = ((p.id * 9301 + ev.id * 49297) % 233280) / 233280; dr = ev.p === 'fire' ? (rr < dr ? Math.min(1, dr * (1.6 + rr)) : dr * 0.25 * rr) : dr * (0.6 + 0.8 * rr); }
     if (p.status === 'construction') dr *= 0.4 + 0.6 * (p.progress || 0);
     if (dr < 0.004) continue;
-    const loss = Math.min(1, dr) * p.V; acc.n++; acc.gross += loss; acc.byCause[cause] = (acc.byCause[cause] || 0) + loss; // byCause is for the report's illustration only if (p.kind === 'home') acc.homes++;
+    const loss = Math.min(1, dr) * p.V; acc.n++; acc.gross += loss; acc.byCause[cause] = (acc.byCause[cause] || 0) + loss; // byCause is for the report's illustration only
+    if (p.kind === 'home') acc.homes++;
     const destroyed = dr >= 0.6;
     p.dmg = Math.min(1, (p.dmg || 0) + dr); if (destroyed) { acc.dest++; p.status = p.status === 'construction' ? 'construction' : 'damaged'; acc.displaced += 2.4; }
     else if (p.status !== 'construction') p.status = 'damaged';
@@ -389,7 +390,8 @@ function mutualMonth(S, r) {
 export function bindReinsurance(S, cost, stats) {
   const m = S.mutual; post(S, 'mutual', -cost, 'reinsurance', 'Reinsurance programme premium'); post(S, 'external', cost, 'reins', ''); m.ytd.reins += cost; m.reinsPaid = cost; m.uses = m.tower.layers.map(l => 1 + (l.reinst ?? 1)); m.bondPaid = 0; m.rnPending = 0; m.bound = S.day;
   const ratio = capOf(S) / Math.max(1, stats.scr); m.solv = ratio;
-  mutualBook(S); if (m.book > 2e5) { m.scrRatio = Math.max(stats.net995 ?? stats.scr, 0.12 * m.book) / m.book; m.reinsRatio = cost / m.book; m.reinsMultAtBind = S.reins.mult; } // capacity estimates if (ratio < 1) { m.strikes++; note(S, `Solvency is ${Math.round(ratio * 100)}% of the requirement. The regulator has written to us. Fix it by next July.`, 'alarm', 'Kristine'); } else m.strikes = 0;
+  mutualBook(S); if (m.book > 2e5) { m.scrRatio = Math.max(stats.net995 ?? stats.scr, 0.12 * m.book) / m.book; m.reinsRatio = cost / m.book; m.reinsMultAtBind = S.reins.mult; } // capacity estimates
+  if (ratio < 1) { m.strikes++; note(S, `Solvency is ${Math.round(ratio * 100)}% of the requirement. The regulator has written to us. Fix it by next July.`, 'alarm', 'Kristine'); } else m.strikes = 0;
   if (m.strikes >= 2) S.decisions.push({ k: 'mutual-regulator', d: S.day });
 }
 
