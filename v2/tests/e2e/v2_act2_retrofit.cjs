@@ -32,7 +32,8 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
   await p.goto('file://' + path.resolve(__dirname, '../../dist/index.html'));
   await p.waitForFunction(() => window.HSJ && window.HSJ.ready, null, { timeout: 240000 }); log('ready');
 
-  // ---------------- Part 1: Act II from a chapter 7 start
+  // ---------------- Part 1: Act II from a chapter 7 start (PART=2 skips it)
+  if (process.env.PART !== '2') {
   await ev(() => HSJ.newGame({ mode: 'campaign', guide: 'nudge', chapter: 7, seed: 5 })); await p.waitForSelector('[data-amb="community"]'); await click('[data-amb="community"]');
   await p.waitForSelector('[data-sclose2]'); await p.waitForTimeout(400); log('briefing', await ev(() => document.querySelector('#scene h1')?.innerText)); await click('[data-sclose2]'); await p.waitForTimeout(1500); await skip();
   log('start', await st()); log('tracker', await tracker()); await shot('a201_act2_tracker');
@@ -56,6 +57,7 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
   }
   log('act II done?', await ev(() => HSJ.S.campaign.acts[2]), await st(), await tracker());
   log('scenes', scenes); scenes.length = 0;
+  }
 
   // ---------------- Part 2: the retrofit route from chapter 10
   route = 'retrofit';

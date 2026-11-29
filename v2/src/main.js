@@ -512,7 +512,7 @@ function newGame(o) {
   GM.migrateV2(S);
   if (o.chapter && o.chapter > 1) { // jump-start: land and money you'd have by then
     const eq = Math.min(o.chapter, 13); S.unlocked.ch = eq; S.campaign.ch = o.chapter; if (o.chapter === 16) S.campaign.route = 'retrofit'; GM.post(S, 'dev', 2e6 + eq * 6e5, 'capital', 'Earlier profits (chapter start)'); GM.post(S, 'external', -(2e6 + eq * 6e5), '', '');
-    if (o.chapter >= 9) S.campaign.flags.noCat = 0; if (o.chapter >= 6) S.campaign.flags.workerGrant = 1; }
+    if (o.chapter >= 9) S.campaign.flags.noCat = 0; if (o.chapter >= 10) S.campaign.flags.fireSeason = 1; /* a later start has already been through chapter 9's fire */ if (o.chapter >= 6) S.campaign.flags.workerGrant = 1; }
   if (o.mode !== 'campaign') S.campaign.flags.workerGrant = 1;
   GM.initMarket(S, A.ctx.G, A.ctx.lib);
   if (o.mutual) { GM.foundMutual(S, 6e6); }
