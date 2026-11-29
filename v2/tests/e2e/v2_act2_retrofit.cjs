@@ -29,6 +29,7 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
     return ev(() => { const r = [...document.querySelectorAll('[data-cov]')].find(x => !x.disabled); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); } return !!HSJ.ui.planCover; }); };
   const plan = (site, o) => ev(([site, o]) => { HSJ.ui.plan = null; HSJ.ui.planTab = 'design'; HSJ.openSite(site, 'plan'); Object.assign(HSJ.ui.plan, o); HSJ.ui.planTab = 'finance'; HSJ.render(); const e = HSJ.ui.est; return { site, ...o, equity: Math.round(e.equity), margin: +e.margin.toFixed(3) }; }, [site, o]);
   const lodge = async (site, o) => { await ev(s => HSJ.openSite(s), site); if (await ev(s => !HSJ.S.sites[s].owned, site)) log('buy', site, await click('#btnBuy')); log('plan', await plan(site, o)); log('cover', await cover()); log('lodge', await click('#btnLodge')); await p.waitForTimeout(300); await skip(); log('toasts', await toasts()); };
+  const insure = () => ev(() => { const S = HSJ.S; HSJ.autoInsure(S.props.filter(p => p.owner === 'player' && p.status !== 'sold' && p.status !== 'construction' && !p.pol)); HSJ.after(); return [S.stats.myInsured, S.stats.myHeld]; });
   await p.goto('file://' + path.resolve(__dirname, '../../dist/index.html'));
   await p.waitForFunction(() => window.HSJ && window.HSJ.ready, null, { timeout: 240000 }); log('ready');
 
@@ -44,7 +45,6 @@ const log = (...a) => { const t = a.map(x => typeof x === 'string' ? x : JSON.st
   log('ch8?', await run(420, () => HSJ.S.campaign.ch >= 8), await st(), await tracker());
   await skip(); log('ins panel', await click('#tIns')); await p.waitForTimeout(400); await shot('a202_ins_panel'); await click('[data-mclose]');
   // insure everything held, as the chapter asks
-  const insure = () => ev(() => { const S = HSJ.S; HSJ.autoInsure(S.props.filter(p => p.owner === 'player' && p.status !== 'sold' && p.status !== 'construction' && !p.pol)); HSJ.after(); return [S.stats.myInsured, S.stats.myHeld]; });
   log('insure', await insure());
   // Act II wants three projects started and a tourism or worker property
   await lodge('cobbin-flats', { type: 'worker', units: 1, tenure: 'rent', equityShare: 0.4 });

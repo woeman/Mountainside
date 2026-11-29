@@ -24,3 +24,8 @@ test("starting from chapter 10 or later counts as having come through Act III's 
   assert.equal(fire().ok, S.log.some(e => e.p === 'fire'));
   S.campaign.flags.fireSeason = 1; assert.equal(fire().ok, true);
 });
+
+test('holding no finished property does not block the "every finished property insured" milestone', () => {
+  const { S } = game(5); assert.equal(S.props.filter(p => p.owner === 'player').length, 0);
+  for (const n of [2, 4]) { S.campaign.route = 'retrofit'; const m = ACTS.find(a => a.n === n).ms(metrics(S), S).find(x => /insured/.test(x.label ?? x.t ?? x.name ?? JSON.stringify(x))); assert.ok(m, 'milestone found'); assert.equal(m.ok, true); }
+});
