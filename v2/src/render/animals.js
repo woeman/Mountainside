@@ -8,6 +8,7 @@ import { clamp, makeRng } from '../core/util.js';
 import { hasMeshy, meshyGeometry, meshyTexture } from './meshy.js';
 import { ModelSet } from './cars.js';
 import { groundMask } from './groundmask.js';
+import { farmAt } from '../geo/farms.js';
 
 const { W, H } = T;
 const SPECIES = ['kangaroo', 'cow', 'sheep'];
@@ -19,12 +20,13 @@ export function buildAnimals(world) {
   const edge = (x, y) => { let t = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (T.lc[T.idx(x + dx, y + dy)] === 10) t++; return t; };
   // candidate grassland cells
   const grass = [], bush = [];
-  for (let y = 6; y < H - 6; y += 2) for (let x = 6; x < W - 6; x += 2) { const i = T.idx(x, y); if (T.lc[i] !== 30 || T.slope[i] > 13 || T.elev[i] < T.LAKE + 2) continue; if (!quiet(x, y)) continue; const e = edge(x, y); if (e >= 3 && e <= 16) bush.push([x, y]); else if (!e && T.slope[i] < 9) grass.push([x, y]); }
+  for (let y = 6; y < H - 6; y += 2) for (let x = 6; x < W - 6; x += 2) { const i = T.idx(x, y); if (T.lc[i] !== 30 || T.slope[i] > 13 || T.elev[i] < T.LAKE + 2) continue; if (farmAt(x, y) > 1) continue; /* not in crops or farm yards; farm stock lives in its paddocks (farms.js) */ if (!quiet(x, y)) continue; const e = edge(x, y); if (e >= 3 && e <= 16) bush.push([x, y]); else if (!e && T.slope[i] < 9) grass.push([x, y]); }
   const herds = [];
   const addHerds = (cells, sp, n, size, spread) => { for (let h = 0; h < n && cells.length; h++) { const [x, y] = cells[(r() * cells.length) | 0]; if (herds.some(o => Math.hypot(o.gx - x, o.gy - y) < 12)) continue; herds.push({ sp, gx: x + 0.5, gy: y + 0.5, n: size[0] + ((r() * (size[1] - size[0] + 1)) | 0), spread }); } };
   addHerds(bush, 0, Math.round(42 * K), [4, 9], 22);
-  addHerds(grass, 1, Math.round(26 * K), [8, 18], 45);
-  addHerds(grass, 2, Math.round(20 * K), [14, 30], 38);
+  const open = grass.filter(([x, y]) => !farmAt(x, y));
+  addHerds(open, 1, Math.round(26 * K), [8, 18], 45);
+  addHerds(open, 2, Math.round(20 * K), [14, 30], 38);
   const animals = [];
   for (const hd of herds) { const cx = T.gx2wx(hd.gx), cz = T.gy2wz(hd.gy); hd.x = cx; hd.z = cz;
     for (let k = 0; k < hd.n; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * hd.spread; animals.push({ hd, sp: hd.sp, x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, h: r() * 6.283, s: 1.45 * (0.9 + r() * 0.2), t: r() * 20, v: 0, hop: 0, gx: 0, gy: 0 }); } }

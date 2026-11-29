@@ -30,6 +30,14 @@ export const MODELS = {
   snowgum: ['snowgum', 0, ['h', 1], [1500, 600], 0, 'tree'],
   mountaingum: ['mountaingum', 0, ['h', 1], [1500, 600], 0, 'tree'],
   boulder: ['boulder', 0, ['l', 1], [700, 200], 0, 'bake'],
+  // farms (29 Nov 2026): a tractor and a weatherboard homestead made for Mountainside; the emu and the old
+  // paddock gum are reused from Will's Kurrajong Downs models on the same Meshy account
+  tractor: ['tractor', 90, ['l', 4.4], [2200, 600], 512, null, null, 0.012],
+  homestead: ['homestead', 0, ['l', 19], [2600, 700], 512, null, [1, 0.66, 1], 0.012],
+  emu: ['emu', 0, ['h', 1.75], [1200, 350], 256],
+  paddockgum: ['paddockgum', 0, ['h', 1], [1800, 500], 256],
+  // the bare river red gum from Will's Kurrajong Downs model pack (222.zip): old dead paddock trees
+  deadgum: ['deadgum', 0, ['h', 1], [2600, 700], 256],
 };
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);

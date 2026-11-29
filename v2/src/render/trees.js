@@ -4,6 +4,7 @@
 // multi-stemmed snow gums above about 1,300 m, low shrubs in shrubland and alpine heath, and scattered paddock
 // trees in grassland. Colour comes from the Sentinel-2 image under each tree. Display only.
 import * as THREE from 'three';
+import { farmAt } from '../geo/farms.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from '../geo/terrain.js';
 import { clamp, makeRng } from '../core/util.js';
@@ -124,7 +125,7 @@ export function buildForest(world, garden = []) {
       let nS = l === 20 ? 1.6 : l === 100 ? 0.6 : l === 90 ? 0.4 : l === 10 ? 0.25 : (l === 30 && T.slope[i] > 14) ? 0.12 : 0;
       nT *= Q; nS *= Q;
       for (const [cnt, kind] of [[nT, 0], [nS, 2]]) { let c = cnt; while (c > 0) { if (r() >= Math.min(1, c)) { c -= 1; continue; } c -= 1;
-        const gx = x + r(), gy = y + r(); if (mask.at(gx, gy)) continue; const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.9) continue;
+        const gx = x + r(), gy = y + r(); if (mask.at(gx, gy) || farmAt(gx, gy) > 1) continue; /* not in crops or farm yards */ const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.9) continue;
         let sp = kind, hgt;
         if (kind === 0) { const sg = clamp((e - 1300) / 220, 0, 1); if (r() < sg) sp = 1;
           hgt = sp === 1 ? 5 + r() * 6 : (13 + r() * 15) * (0.72 + 0.4 * tf) * (e > 1000 && e < 1380 ? 1.2 : 1) * (l === 10 ? 1 : 0.8); }
@@ -171,7 +172,7 @@ export function buildPaddockTrees(world, mat, w, h) {
   const sc = treeScatter(world), CHP = 192, sx = w / W, sy = h / H, buf = new Float32Array(CHP * CHP * 11);
   for (let by = 0; by < h; by += CHP) for (let bx = 0; bx < w; bx += CHP) { let n = 0;
     for (let y = by; y < Math.min(h, by + CHP); y++) for (let x = bx; x < Math.min(w, bx + CHP); x++) { const lit = mat[(y * w + x) * 4 + 3] / 255; if (lit < 0.5) continue;
-      const gx = (x + r()) / sx, gy = (y + r()) / sy, i = T.idx(gx, gy), l = T.lc[i]; if (T.water[i] || !(l === 30 || l === 40 || l === 20 || l === 100) || T.treef[i] > 4) continue;
+      const gx = (x + r()) / sx, gy = (y + r()) / sy, i = T.idx(gx, gy), l = T.lc[i]; if (T.water[i] || !(l === 30 || l === 40 || l === 20 || l === 100) || T.treef[i] > 4 || farmAt(gx, gy) > 1) continue;
       if (r() > (lit - 0.4) * 1.3 * Q || mask.at(gx, gy)) continue; const h0 = T.elevAt(gx, gy); if (h0 < T.LAKE + 0.9) continue;
       const o = n * 11; if (o + 11 > buf.length) break; const shrub = r() < 0.45, e = T.elev[i], sg = clamp((e - 1300) / 220, 0, 1), sp = shrub ? 2 : r() < sg ? 1 : 0;
       buf[o] = T.gx2wx(gx); buf[o + 1] = wy(h0) - 0.4; buf[o + 2] = T.gy2wz(gy); buf[o + 3] = shrub ? 1.6 + r() * 2.6 : sp === 1 ? 5 + r() * 5 : 8 + r() * 12; buf[o + 4] = r() * 6.283; buf[o + 5] = r(); buf[o + 6] = r(); buf[o + 7] = sp + r() * 0.98;

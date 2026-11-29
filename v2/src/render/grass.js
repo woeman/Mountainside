@@ -42,7 +42,9 @@ export class Grass {
     const gm = groundMask(), md = new Uint8Array(gm.w * gm.h); for (let i = 0; i < md.length; i++) md[i] = gm.m[i] ? 255 : 0;
     const mt = new THREE.DataTexture(md, gm.w, gm.h, THREE.RedFormat); mt.magFilter = THREE.LinearFilter; mt.minFilter = THREE.LinearFilter; mt.needsUpdate = true; this.md = md; this.mt = mt; this.msub = gm.sub; this.mw = gm.w; this.mh = gm.h;
     this.u = { uHgt: { value: ht }, uMask: { value: mt }, uMat: world.ground.u.uGMat, uImg: { value: world.tMat.map }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uFade: { value: 1 },
-      uGrid: { value: new THREE.Vector4(W, H, CELL, 0) } };
+      uGrid: { value: new THREE.Vector4(W, H, CELL, 0) },
+      // the farms' crop paddocks (farms.js fills these in): a 10 m map of what is sown where, and the crops' colours
+      uFarm: { value: null }, uCropC: { value: Array.from({ length: 9 }, () => new THREE.Color(0.2, 0.2, 0.1)) } };
     const hi = q === 'high';
     // [instances, repeat size m, blades per tuft, tuft scale, visible radius share]
     this.layers = [[hi ? 80000 : 40000, hi ? 160 : 120, 11, 1.0], [hi ? 50000 : 22000, hi ? 600 : 480, 9, 1.7]].map(([n, S, nb, sc], li) => this.layer(n, S, nb, sc, li));
@@ -59,6 +61,7 @@ export class Grass {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
         attribute vec3 blade; attribute vec4 inst; uniform sampler2D uHgt; uniform sampler2D uMask; uniform sampler2D uMat; uniform sampler2D uImg;
         uniform vec3 uCam; uniform float uTime; uniform float uFade; uniform vec4 uGrid; uniform float uS; uniform float uSc; uniform float uLayer; varying vec3 vGCol;
+        uniform sampler2D uFarm; uniform vec3 uCropC[9];
         float hAt(ivec2 c) { return texelFetch(uHgt, clamp(c, ivec2(0), ivec2(int(uGrid.x) - 1, int(uGrid.y) - 1)), 0).r; }
         // height exactly on the terrain mesh: the same two triangles per 30 m cell
         float groundY(vec2 wp) { vec2 g = wp / uGrid.z + uGrid.xy * 0.5 - 0.5; vec2 c = floor(g), f = g - c; ivec2 i = ivec2(c);
@@ -74,13 +77,19 @@ export class Grass {
         float want = mw.r * 0.95 + mw.g * 1.2 - mw.b * 0.6 - mw.a * 0.5 - blocked * 3.0;
         float tusK = smoothstep(0.25, 0.65, mw.g / max(mw.r + mw.g, 0.01));
         float edge = 1.0 - smoothstep(R * 0.55, R * 0.97, dC);
+        // in a crop paddock the tufts become the crop: standing cereals tall and gold or green, canola taller with
+        // yellow heads, lucerne short and dense, hay and stubble short straw; ploughed fallow and farm yards bare
+        int fid = int(texture2D(uFarm, mapUv).r * 255.0 / 20.0 + 0.5); int ci = fid - 1;
+        float cropK = 0.0, cropH = 1.0; vec3 cropC = vec3(0.0);
+        if (fid >= 12 || ci == 6) want = -1.0;
+        else if (ci >= 1) { cropK = 1.0; cropC = uCropC[ci]; want = ci == 7 || ci == 8 ? 0.85 : 1.3; cropH = ci == 4 ? 2.3 : ci == 5 ? 0.9 : ci >= 7 ? 0.42 : 1.9; }
         float alive = step(inst.z, clamp(want, 0.0, 1.0) * edge) * uFade;
-        float sc = uSc * (0.6 + 0.8 * inst.w) * mix(0.5, 1.15, tusK) * alive * mix(0.4, 1.0, edge);
+        float sc = uSc * (0.6 + 0.8 * inst.w) * mix(mix(0.5, 1.15, tusK), cropH, cropK) * alive * mix(0.4, 1.0, edge);
         objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * vec3(position.x, 0.0, position.z) / max(length(position.xz), 0.05));`)
         .replace('#include <begin_vertex>', `
         float ang = inst.z * 40.0 + inst.w * 13.0; float ca = cos(ang), sa = sin(ang);
         vec3 p = position; p.xz = mat2(ca, -sa, sa, ca) * p.xz;
-        float t = blade.x; p.y *= mix(0.6, 1.3, tusK);
+        float t = blade.x; p.y *= mix(mix(0.6, 1.3, tusK), 1.0, cropK); p.xz *= mix(1.0, 0.6, cropK * step(cropH, 1.5) * (1.0 - step(cropH, 0.5)));
         // curve the blade over (more at the tip), sway in the wind with a gust wave across the field
         float sway = sin(uTime * 1.7 + base.x * 0.07 + base.y * 0.05 + blade.z * 3.0) * 0.08 + sin(uTime * 0.6 + base.x * 0.013) * 0.06;
         p.xz += normalize(p.xz + 1e-4) * t * t * 0.08 + vec2(sway, sway * 0.6) * t * t * 0.6;
@@ -91,11 +100,12 @@ export class Grass {
         vec3 sat = texture2D(uImg, vec2(mapUv.x, 1.0 - mapUv.y)).rgb;
         vec3 past = vec3(0.12, 0.17, 0.05), straw = vec3(0.36, 0.29, 0.13), tone = mix(past, straw, tusK);
         vec3 c = mix(sat * vec3(1.15, 1.25, 0.85), tone, 0.3) * (0.85 + 0.35 * blade.z);
-        vGCol = c * mix(0.88, 1.35, t) * mix(vec3(1.0), vec3(1.12, 1.06, 0.82), t * tusK);`)
+        vGCol = c * mix(0.88, 1.35, t) * mix(vec3(1.0), vec3(1.12, 1.06, 0.82), t * tusK);
+        if (cropK > 0.5) { vec3 cc = cropC * (0.8 + 0.4 * blade.z) * mix(0.75, 1.3, t); if (cropH > 2.0) cc = mix(cc, vec3(0.42, 0.34, 0.02), smoothstep(0.75, 1.0, t)); vGCol = cc; }`)
         .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;')
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed, 1.0);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vGCol;'); };
-    m.customProgramCacheKey = () => 'grass-v1-' + li;
+    m.customProgramCacheKey = () => 'grass-v2-' + li;
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = 1;
     this.world.scene.add(mesh); return mesh;
   }

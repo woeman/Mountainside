@@ -20,6 +20,8 @@ import { buildRocks } from './rocks.js';
 import { buildTown } from './town.js';
 import { buildTraffic } from './traffic.js';
 import { buildAnimals } from './animals.js';
+import { buildFarms } from './farms.js';
+import { buildConstruction } from './construction.js';
 import { hasMeshy, meshyGeometry, meshyTexture } from './meshy.js';
 import { uNight as archNight } from './materials.js';
 
@@ -42,7 +44,7 @@ export class World {
     const c = this.controls = new MapControls(this.camera, r.domElement);
     c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = 1.45; c.minDistance = 35; c.maxDistance = 32000; c.screenSpacePanning = false; c.zoomSpeed = 1.1;
     c.target.set(1200, 30, 900);
-    this.buildSky(); this.buildLights(); this.buildTerrain(); this.buildWater(); this.buildRoads(); this.buildExisting(); this.mainStreet = buildMainStreet(this); this.buildTrees(); this.buildLabels(); this.buildDynamic(); this.buildLife(); this.estate = new Estate(this); this.mainStreet.settle();
+    this.buildSky(); this.buildLights(); this.buildTerrain(); this.buildWater(); this.buildRoads(); this.buildExisting(); this.mainStreet = buildMainStreet(this); this.buildTrees(); this.buildLabels(); this.buildDynamic(); this.buildLife(); this.estate = new Estate(this); this.mainStreet.settle(); this.construction = buildConstruction(this);
     this.overlay = null;
     window.addEventListener('resize', () => this.resize());
     this.hover = { gx: -1, gy: -1 };
@@ -292,7 +294,7 @@ export class World {
     const L = v => { v /= 9 * 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; out = out || [0, 0, 0]; out[0] = L(r); out[1] = L(g); out[2] = L(b); return out; }
   recolourTrees() { if (this.forest && this.imgPx) tintForest(this.forest, this); if (this.paddockTrees && this.imgPx) tintForest(this.paddockTrees, this); }
   colourTerrain(day, snowQ, scorched) {
-    const m = monthOf(day), col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
+    const m = monthOf(day); this.farms?.setMonth(m); const col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
     const green = [0, 0, 0, .05, .2, .35, .45, .55, .65, .6, .35, .1][m];
     const dry = [.85, .85, .7, .5, .3, .18, .12, .12, .18, .3, .55, .75][m];   // summer curing of grass
     const winter = [0, 0, 0, 0, .1, .55, .95, 1, .7, .25, 0, 0][m];
@@ -443,6 +445,8 @@ export class World {
     this.traffic = buildTraffic(this);
     // kangaroos, cattle and sheep in the paddocks (animals.js)
     this.animals = buildAnimals(this); if (this.animals) this.stats = { ...(this.stats || {}), animals: this.animals.count, herds: this.animals.herds };
+    // the farms: crop paddocks, fences, homestead yards, stock, windmills and working tractors (farms.js)
+    { const t0 = performance.now(); this.farms = buildFarms(this); this.stats = { ...(this.stats || {}), farm: { ...this.farms.stats, ms: Math.round(performance.now() - t0) } }; }
     this.lifeT = 0;
   }
   lifeFrame(dt) {
@@ -472,6 +476,7 @@ export class World {
       this.boatMeshes.forEach(m => { m.instanceMatrix.needsUpdate = true; m.visible = dist < 9000; }); this.wakeMesh.instanceMatrix.needsUpdate = true; this.wakeMesh.visible = dist < 9000; }
     this.traffic?.update(dt, this.camera.position, this.controls.target, this.night || 0, this.timeScale || 1);
     this.animals?.update(dt, this.camera.position, this.controls.target, this.timeScale || 1);
+    this.farms?.update(dt, this.camera.position, this.controls.target, this.t || 0, this.timeScale || 1, this.weather === 'rain' || this.weather === 'hail' ? 2 : 1);
   }
   hideTreesNear(gx, gy, rCells) { this.forest?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 6); this.paddockTrees?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 6); this.rocks?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 4); }
   buildLabels() {
@@ -567,24 +572,57 @@ export class World {
     const ground = gx >= 0 && gy >= 0 && gx < W && gy < H ? wy(Math.max(T.elevAt(gx, gy), T.LAKE)) : wy(T.LAKE);
     const n = clamp((p.y - ground) * 0.2, 4, 150); if (Math.abs(n - this.camera.near) > 0.5) { this.camera.near = n; this.camera.updateProjectionMatrix(); } }
   setTimeOfDay(f) { this.tod = f; }
-  // Title-screen flyover: a slow, wide orbit of the lake at a few hundred metres to a few kilometres up, with the
-  // light running from a misty dawn through the day to dusk and the first lit windows. Leaving it puts the camera,
-  // light and mist back exactly as they were.
+  // Title screen: a live, low glide over Lake Jindabyne. The camera follows a closed loop a few tens of metres
+  // above the water (boats and their wakes pass below), turning to look along the shore at the town, the
+  // Snowy Mountains to the west and up the lake, and at building work under way on three lots in the distance
+  // (construction.js: tower cranes slewing loads, house frames, an excavator, trucks). The light runs from a
+  // misty golden morning through the day to dusk with the first lit windows and the cranes' warning lights.
+  // Leaving it puts the camera, light and mist back exactly as they were.
   setMenuFly(on, keepCam) {
     if (this.labelLayer) this.labelLayer.style.visibility = on ? 'hidden' : '';
+    this.construction?.setVisible(!!on); if (this.birds) this.birds.m.visible = !!on;
     if (on && !this.menuFly) { this.menuSave = { p: this.camera.position.clone(), t: this.controls.target.clone(), tod: this.tod, todAuto: this.todAuto, mist: this.mist || 0, weather: this.weather };
       this.menuFly = { t: 0 }; this.anim = null; this.pathAnim = null; this.controls.enabled = false; if (this.weather && this.weather !== 'clear') this.setWeather('clear'); }
     if (!on && this.menuFly) { const m = this.menuSave; this.menuFly = null; this.controls.enabled = true; if (!keepCam) { this.camera.position.copy(m.p); this.controls.target.copy(m.t); } this.tod = m.tod; this.todAuto = m.todAuto; this.mist = m.mist; if (m.weather) this.setWeather(m.weather); this.controls.update(); }
   }
+  menuPath() {
+    if (this.menuCurves) return this.menuCurves;
+    const L = wy(T.LAKE);
+    // [camera gx, gy, metres above the lake, look-at gx, gy, metres above the ground there]. The loop keeps to the
+    // southern basin, so it passes within a kilometre or so of the three building sites, the town and the estate.
+    const K = [[300, 300, 75, 333, 331, 12], [316, 318, 60, 334, 332, 14], [301, 344, 55, 305, 364, 10], [286, 371, 65, 262, 404, 6],
+      [256, 378, 80, 218, 419, 8], [226, 384, 120, 217, 421, 10], [244, 332, 130, 150, 330, 140], [266, 296, 150, 292, 160, 40]];
+    const pos = K.map(k => new THREE.Vector3(T.gx2wx(k[0]), L + k[2], T.gy2wz(k[1]))), look = K.map(k => new THREE.Vector3(T.gx2wx(k[3]), wy(Math.max(T.LAKE, T.elevAt(k[3], k[4]))) + k[5], T.gy2wz(k[4])));
+    this.menuCurves = { pos: new THREE.CatmullRomCurve3(pos, true, 'centripetal'), look: new THREE.CatmullRomCurve3(look, true, 'centripetal'), L };
+    return this.menuCurves;
+  }
+  // two loose flocks of birds (cockatoos and ravens, as dark and pale silhouettes) crossing ahead of the camera;
+  // each bird is a shallow V whose wings beat by flexing the instance's vertical scale
+  menuBirds(t, u, P, still) {
+    if (!this.birds) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.35, -0.95, 0.25, -0.2, 0, 0, -0.25, 0, 0, 0.35, 0, 0, -0.25, 0.95, 0.25, -0.2, 0, 0.02, 0.4, 0, 0.02, -0.55, 0.05, 0.02, 0], 3)); g.computeVertexNormals();
+      const n = 26, m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x1d1f22, side: THREE.DoubleSide }), n); m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      const r = makeRng(99).next; this.birds = { m, b: Array.from({ length: n }, (_, i) => ({ f: i < 14 ? 0 : 1, ox: (r() - 0.5) * 40, oy: (r() - 0.5) * 10, oz: (r() - 0.5) * 40, ph: r() * 6.28, sp: 6 + r() * 2, s: 0.8 + r() * 0.4 })) };
+      this.birds.b.forEach((b, i) => m.setColorAt(i, new THREE.Color(b.f ? 0xe8e6e0 : 0x1d1f22))); this.scene.add(m); }
+    const B = this.birds, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
+    B.m.visible = !!this.menuFly;
+    B.b.forEach((b, i) => { const fu = (u + (b.f ? 0.035 : 0.06) + 0.004 * Math.sin(t * 0.05 + b.f)) % 1, c = P.pos.getPointAt(fu), c2 = P.pos.getPointAt((fu + 0.003) % 1), dir = c2.clone().sub(c).setY(0).normalize();
+      const side = b.f ? 70 : -55, x = c.x + dir.z * side + b.ox + Math.sin(t * 0.3 + b.ph) * 3, z = c.z - dir.x * side + b.oz + Math.cos(t * 0.27 + b.ph) * 3, y = c.y + (b.f ? 12 : 28) + b.oy + Math.sin(t * 0.5 + b.ph) * 1.5;
+      const flap = still ? 0.6 : Math.sin(t * b.sp + b.ph); E.set(0, Math.atan2(dir.x, dir.z) + Math.sin(t * 0.2 + b.ph) * 0.2, 0); Q.setFromEuler(E); V.set(x, y, z); S.set(b.s * 0.9, b.s * flap * 1.6, b.s * 0.9); M.compose(V, Q, S); B.m.setMatrixAt(i, M); });
+    B.m.instanceMatrix.needsUpdate = true; B.m.instanceColor.needsUpdate = true;
+  }
   menuFlyFrame(dt) {
-    const a = this.menuFly, still = this.reduced; a.t += still ? 0 : dt; const t = a.t + 24;
-    const c = this.menuCentre || (this.menuCentre = worldPos(262, 400)), th = 2.35 + t * 6.2832 / 520, r = 7600 + 2200 * Math.sin(t * 0.0137), h = 1500 + 1000 * (0.5 + 0.5 * Math.sin(t * 0.0211 + 1.3));
-    this.camera.position.set(c.x + Math.sin(th) * r, c.y + h, c.z + Math.cos(th) * r);
-    this.controls.target.set(c.x + Math.sin(t * 0.017) * 1800 - Math.sin(th) * 1500, c.y, c.z + Math.cos(t * 0.011) * 1800 - Math.cos(th) * 1500);
-    this.camera.lookAt(this.controls.target);
-    // golden morning → midday → dusk with the first lit windows → back, every three minutes; mist in the valleys at either end
-    const k = 0.5 - 0.5 * Math.cos(a.t * 6.2832 / 180 + 0.675); this.tod = still ? 0.2 : 0.05 + 0.91 * k;
-    const edge = Math.min(this.tod, 1.0 - this.tod); this.mist = 0.75 * (1 - clamp((edge - 0.02) / 0.16, 0, 1));
+    const a = this.menuFly, still = this.reduced; a.t += still ? 0 : dt; const P = this.menuPath(), LOOP = 150;
+    const u = still ? 0.12 : ((a.t + 6) / LOOP) % 1, tk = P.pos.getUtoTmapping(u), p = P.pos.getPoint(tk), l = P.look.getPoint(tk); // the same keyframe parameter for both, so the camera faces each site as it passes
+    // a gentle drift and bank, as if flown
+    p.y += Math.sin(a.t * 0.23) * 4 + Math.sin(a.t * 0.071) * 6;
+    const ground = wy(Math.max(T.LAKE, T.elevAt(T.wx2gx(p.x), T.wz2gy(p.z)))); p.y = Math.max(p.y, ground + 25);
+    this.camera.position.copy(p); this.controls.target.copy(l); this.camera.up.set(Math.sin(a.t * 0.11) * 0.03, 1, 0).normalize(); this.camera.lookAt(l);
+    // the title and menu cover the left of the screen, so frame what the camera is looking at a little right of centre
+    if (this.camera.aspect > 1.2) this.camera.rotateY(Math.atan(0.34 * Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect));
+    // golden morning → midday → dusk with lit windows and crane lights → back, every four minutes; mist at either end
+    this.menuBirds(a.t, u, P, still);
+    const k = 0.5 - 0.5 * Math.cos(a.t * 6.2832 / 240 + 0.5); this.tod = still ? 0.22 : 0.07 + 0.86 * k;
+    const edge = Math.min(this.tod, 1.0 - this.tod); this.mist = 0.6 * (1 - clamp((edge - 0.02) / 0.16, 0, 1));
   }
   frame(dt, S) {
     this.t += dt; const c = this.controls;
@@ -594,7 +632,7 @@ export class World {
         const back = p.clone().sub(ahead).setY(0).normalize().multiplyScalar(this.cockpit ? -2 : 140); this.camera.position.copy(p).add(back).add(new THREE.Vector3(0, this.cockpit ? 1 : 45, 0)); c.target.copy(this.cockpit ? ahead.clone().add(new THREE.Vector3(0, -30, 0)) : ahead); }
       else { this.camera.position.copy(p); c.target.copy(ahead.clone().lerp(curve.getPointAt(Math.min(1, e + .12)), .5)); c.target.y -= 400; }
       if (k >= 1) { this.pathAnim = null; this.heliFollow = false; this.heli.visible = this.heliIdle || false; a.done && a.done(); } }
-    if (this.menuFly) this.menuFlyFrame(dt); else if (!this.pathAnim) c.update();
+    if (this.menuFly) this.menuFlyFrame(dt); else { this.camera.up.set(0, 1, 0); if (!this.pathAnim) c.update(); }
     this.lifeFrame(dt);
     // keyboard camera
     if (this.keys) { const k = this.keys, sp = (this.camSpeed || 1) * dt * this.camera.position.distanceTo(c.target) * 0.9; const fwd = c.target.clone().sub(this.camera.position).setY(0).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
@@ -627,6 +665,7 @@ export class World {
     archNight.value = night; setNight(night); this.town?.update(this.camera.position, night, { low: 1000, high: 2300 }[this.q] || 1700); this.mainStreet?.update(this.camera.position, night);
     if (this.uWaterT) this.uWaterT.value = this.t; this.waterNormal.offset.x = this.t * 0.01; this.waterNormal.offset.y = this.t * 0.006;
     if (this.heli.visible) this.rotor.rotation.y += dt * 40;
+    this.construction?.update(dt, night);
     this.weatherFrame(dt); this.fireFrame(dt);
     this.syncNear();
     const windK = this.weather === 'rain' || this.weather === 'hail' ? 2.2 : this.fireActive ? 1.8 : 1; this.forest?.update(this.camera.position, this.t, windK); this.bandTrees?.update(this.camera.position, this.t, windK); this.paddockTrees?.update(this.camera.position, this.t, windK); this.rocks?.update(this.camera.position, this.t, 0);
