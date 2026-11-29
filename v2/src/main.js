@@ -26,6 +26,7 @@ import { publish } from './story/chronicle.js';
 import { ART } from './assets.js';
 import { AUDIO } from './audio.js';
 import { renderPreviews } from './render/preview.js';
+import { estatePlan } from './geo/estate.js';
 
 const LIB_SEED = 20270101, VERSION = '2.0.0', SAVE_NS = 'msv2-save-', V1_NS = 'hsj-save-';
 const SPEEDS = [0, 1.5, 6, 24]; // game days per real second
@@ -44,6 +45,12 @@ Object.defineProperty(A, 'SET', { get: () => SET });
 A.goal = () => goalModal(A); A.reportCard = f => reportCard(A, f); A.tour = () => tour(A); A.glossary = () => glossaryModal(A);
 const newUI = () => ({ selSite: null, panel: null, tab: null, overlay: null, flags: {}, uw: null, planCover: null, tpl: {}, plan: null });
 A.ui = newUI();
+// screenshot helper (tests/e2e/ground_shots.cjs): own both Mountainside stages and put display-only houses on the
+// first n lots, the last few still under construction. Not used by the game; it changes the save it runs on.
+A.debugOwnMountainside = (n = 40) => { const S = A.S; if (!S) return; for (const id of ['harrys-hill', 'mountainside-2']) S.sites[id].owned = 1;
+  estatePlan().lots.slice(0, n).forEach((l, k) => { if (S.props.some(p => Math.abs(p.gx - l.gx) < 0.3 && Math.abs(p.gy - l.gy) < 0.3)) return;
+    S.props.push({ id: S.nextId++, owner: 'player', type: k % 9 === 4 ? 'townhouse' : 'house', kind: 'home', gx: l.gx, gy: l.gy, rot: l.rot, devSlope: T.slope[T.idx(l.gx, l.gy)], std: 'std', mit: {}, status: k >= n - 5 ? 'construction' : 'done', progress: 0.3 + 0.12 * (k % 5), dmg: 0, debug: true }); });
+  A.world.syncProps(S); };
 
 function skeleton() {
   document.body.innerHTML = `<div id="app"><div id="view"></div><div class="labels" id="labels"></div>

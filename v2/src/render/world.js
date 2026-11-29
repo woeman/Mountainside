@@ -7,10 +7,15 @@ import * as T from '../geo/terrain.js';
 import { clamp, lerp, monthOf, makeRng } from '../core/util.js';
 import { buildingMesh, stageOf, setNight } from './buildings.js';
 import { IMAGERY } from '../data/imagery.js';
+import { Ground, GROUND_PARS } from './ground.js';
+import { Grass } from './grass.js';
+import { Estate } from './estate.js';
+import { buildMainStreet } from './mainstreet.js';
+import { CENTRE } from '../geo/towncentre.js';
 import { REGION } from '../data/region.js';
 import { BAND } from '../data/band.js';
 import { b64ToBytes } from '../core/util.js';
-import { buildForest, tintForest, buildBandForest } from './trees.js';
+import { buildForest, tintForest, buildBandForest, buildPaddockTrees } from './trees.js';
 import { buildRocks } from './rocks.js';
 import { buildTown } from './town.js';
 import { buildTraffic } from './traffic.js';
@@ -37,7 +42,7 @@ export class World {
     const c = this.controls = new MapControls(this.camera, r.domElement);
     c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = 1.45; c.minDistance = 35; c.maxDistance = 32000; c.screenSpacePanning = false; c.zoomSpeed = 1.1;
     c.target.set(1200, 30, 900);
-    this.buildSky(); this.buildLights(); this.buildTerrain(); this.buildWater(); this.buildRoads(); this.buildExisting(); this.buildTrees(); this.buildLabels(); this.buildDynamic(); this.buildLife();
+    this.buildSky(); this.buildLights(); this.buildTerrain(); this.buildWater(); this.buildRoads(); this.buildExisting(); this.mainStreet = buildMainStreet(this); this.buildTrees(); this.buildLabels(); this.buildDynamic(); this.buildLife(); this.estate = new Estate(this); this.mainStreet.settle();
     this.overlay = null;
     window.addEventListener('resize', () => this.resize());
     this.hover = { gx: -1, gy: -1 };
@@ -93,12 +98,13 @@ export class World {
         v += a * lerp(lerp(at(x0, y0), at(x0 + 1, y0), fx), lerp(at(x0, y0 + 1), at(x0 + 1, y0 + 1), fx), fy); tot += a; a *= .55; }
       const o = (y * N + x) * 4; nd[o] = nd[o + 1] = nd[o + 2] = clamp((v / tot - .5) * 2.2 * 255 + 128, 0, 255); nd[o + 3] = 255; }
     const det = this.detailTex = new THREE.DataTexture(nd, N, N); det.wrapS = det.wrapT = THREE.RepeatWrapping; det.magFilter = THREE.LinearFilter; det.minFilter = THREE.LinearMipmapLinearFilter; det.generateMipmaps = true; det.needsUpdate = true;
+    const G = this.ground = new Ground(this), gq = this.q === 'low' ? 0 : 1;
     const m = this.tMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, flatShading: false });
     const lakeY = wy(T.LAKE + 0.6);
-    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det }; sh.uniforms.uLakeY = { value: lakeY }; Object.assign(sh.uniforms, { uBand: { value: this.bandTex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half } });
+    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det }; sh.uniforms.uLakeY = { value: lakeY }; Object.assign(sh.uniforms, G.u); Object.assign(sh.uniforms, { uBand: { value: this.bandTex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; attribute vec2 aux; attribute float shoreD; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vAux = aux; vShore = shoreD; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;\n' + GROUND_PARS + 'float gNearW = 0.0, gHgt = 0.0;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           // fine ground relief close to the camera: a bump from two octaves of the detail noise, stronger on open,
           // steeper ground (rock and tussock) and fading out with distance, so slopes read as rough ground, not a sheet
@@ -106,7 +112,11 @@ export class World {
             if (kB > 0.01) { vec2 p = vWp.xz; float e = 0.9;
               float hx = texture2D(uDetail, (p + vec2(e, 0.0)) / 7.0).r - texture2D(uDetail, (p - vec2(e, 0.0)) / 7.0).r + 0.5 * (texture2D(uDetail, (p + vec2(e, 0.0)) / 2.3).r - texture2D(uDetail, (p - vec2(e, 0.0)) / 2.3).r);
               float hz = texture2D(uDetail, (p + vec2(0.0, e)) / 7.0).r - texture2D(uDetail, (p - vec2(0.0, e)) / 7.0).r + 0.5 * (texture2D(uDetail, (p + vec2(0.0, e)) / 2.3).r - texture2D(uDetail, (p - vec2(0.0, e)) / 2.3).r);
-              vec3 nW = normalize(vWn - vec3(hx, 0.0, hz) * 0.55 * kB); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); } }`)
+              vec3 nW = normalize(vWn - vec3(hx, 0.0, hz) * 0.55 * kB * (1.0 - 0.7 * gNearW)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); } }
+          // fine relief of the close-up ground (grass blades, tussocks, stones, leaves) from the blended height map
+          if (gNearW > 0.003) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec2 dh = vec2(dFdx(gHgt), dFdy(gHgt)) * 0.06 * gNearW;
+            vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection;
+            normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           // Close-up texture by land cover. Low-frequency noise is kept very weak: it used to add blotches on top of the
           // satellite image's own patchwork. Detail fades in near the camera, where the 10 m image is too soft.
@@ -120,12 +130,59 @@ export class World {
           // so the edge of the playable area is not a visible seam
           float dIn = min(uHalf.x - abs(vWp.x), uHalf.y - abs(vWp.z)), eb = 1.0 - smoothstep(60.0, 900.0, dIn);
           if (eb > 0.0) c0 = mix(c0, texture2D(uBand, vec2((vWp.x + uBOff.x) / uBSize.x, 1.0 - (vWp.z + uBOff.y) / uBSize.y)).rgb, eb * 0.9);
+          // sharpen the satellite colour (unsharp mask against a softer mip) so field edges, tracks and tree lines
+          // stay defined at medium zoom instead of running into each other
+          { float kSh = 0.85 * (1.0 - smoothstep(2500.0, 16000.0, camD)) * (1.0 - eb); vec2 tsz = vec2(textureSize(map, 0)); float lod0 = max(0.0, 0.5 * log2(max(dot(dFdx(vMapUv * tsz), dFdx(vMapUv * tsz)), dot(dFdy(vMapUv * tsz), dFdy(vMapUv * tsz))))); vec3 cBl = textureLod(map, vMapUv, lod0 + 1.8).rgb;
+            c0 = clamp(c0 + (c0 - cBl) * kSh, c0 * 0.45, c0 * 1.9 + 0.01); }
+          // close-up ground materials, height-blended (see ground.js)
+          gNearW = uGOn * (1.0 - smoothstep(${gq ? '600.0, 5200.0' : '300.0, 1600.0'}, camD));
+          if (gNearW > 0.003) {
+            vec4 mw = texture2D(uGMat, vec2(vMapUv.x, 1.0 - vMapUv.y));
+            float lawnK = step(vOvl.b * 1.25, vOvl.g) * step(vOvl.r * 1.05, vOvl.g) * vOvl.a;
+            float steepG = 1.0 - smoothstep(0.45, 0.92, vWn.y); // wide range: the 30 m mesh's normals step from triangle to triangle
+            // projected from above everywhere: switching to a side projection on steep faces flips per triangle on
+            // slopes that face diagonally, which painted bands down the hills
+            vec2 p = vWp.xz, ddx = dFdx(p), ddy = dFdy(p);
+            // tile sizes: big enough that clumps, tussocks and leaf drifts (0.3-2 m) read at the usual 100-1500 m
+            // camera distance, where single blades are smaller than a pixel
+            vec4 tP = gLayer(p / 4.2, mix(0.0, 5.0, step(0.5, lawnK)), ddx / 4.2, ddy / 4.2), tT = gLayer(p / 5.5, 1.0, ddx / 5.5, ddy / 5.5), tS = gLayer(p / 3.6, 2.0, ddx / 3.6, ddy / 3.6);
+            vec4 tR = gLayer(p / 9.0, 3.0, ddx / 9.0, ddy / 9.0), tL = gLayer(p / 4.8, 4.0, ddx / 4.8, ddy / 4.8);
+            // large-scale ragged boundaries between materials: the 10 m weights perturbed by 3-12 m noise
+            float nb = texture2D(uDetail, p / 41.0).r - 0.5 + 0.5 * (texture2D(uDetail, p / 13.0).r - 0.5) + 0.3 * (texture2D(uDetail, p / 3.7).r - 0.5);
+            // rock on steep faces, except under forest (steep wooded slopes stay leaf litter, not bare granite)
+            float rk = steepG * (1.0 - 0.85 * mw.a), wR = rk * 0.75 + mw.b * rk + nb * 0.6 * rk;
+            vec4 w4 = clamp(mw * (1.0 - 0.8 * rk) + vec4(nb, -nb, nb * 0.6, -nb * 0.8) * 0.7, 0.0, 1.0);
+            float bP = w4.r + tP.a * 0.14, bT = w4.g + tT.a * 0.14, bS = w4.b + tS.a * 0.14, bL = w4.a + tL.a * 0.14, bR = wR + tR.a * 0.14;
+            float mx = max(max(max(bP, bT), max(bS, bL)), bR) - 0.05;
+            float fP = max(bP - mx, 0.0), fT = max(bT - mx, 0.0), fS = max(bS - mx, 0.0), fL = max(bL - mx, 0.0), fR = max(bR - mx, 0.0), fs = fP + fT + fS + fL + fR + 1e-4;
+            // each material's own albedo, tinted so that the materials' average over ~80 m matches the satellite's
+            // ~80 m average: the image sets the colour of the land, the materials set where each colour is, with
+            // crisp edges, instead of the 10 m pixels smearing into each other
+            vec3 aP = pow(tP.rgb, vec3(2.2)), aT = pow(tT.rgb, vec3(2.2)), aS = pow(tS.rgb, vec3(2.2)), aR = pow(tR.rgb, vec3(2.2)), aL = pow(tL.rgb, vec3(2.2));
+            vec3 albedo = (aP * fP + aT * fT + aS * fS + aR * fR + aL * fL) / fs;
+            // more contrast in the textures' own variation as they shrink with distance (mip averaging flattens them)
+            float kC = 1.3 + 1.2 * smoothstep(80.0, 900.0, camD); vec3 aM = (meanW4(fP, fT, fS, fR, fL, fs, lawnK)); albedo = max(aM + (albedo - aM) * kC, albedo * 0.3);
+            // projected from above, the textures stretch into streaks down steep faces: calm them there towards the mix's mean
+            albedo = mix(albedo, aM, smoothstep(0.86, 0.6, vWn.y) * 0.85);
+            // absolute mip levels: a bias is relative to the (negative) close-up level and does nothing near the camera
+            vec4 mwL = textureLod(uGMat, vec2(vMapUv.x, 1.0 - vMapUv.y), 4.6); float stL = steepG * (1.0 - 0.85 * mwL.a);
+            vec3 meanL = ((lawnK > 0.5 ? uGMean[5] : uGMean[0]) * mwL.r + uGMean[1] * mwL.g + uGMean[2] * mwL.b + uGMean[4] * mwL.a) * (1.0 - 0.8 * stL) + uGMean[3] * 0.8 * stL;
+            vec3 cLow = textureLod(map, vMapUv, 4.6).rgb;   // ~250 m: hue and overall brightness of the land only
+            // brightness from the image fully, hue only partly (a per-channel ratio turns grey grit blue on brown land)
+            float lC = dot(cLow, vec3(0.2126, 0.7152, 0.0722)), lM = dot(meanL, vec3(0.2126, 0.7152, 0.0722));
+            vec3 tint = clamp(lC / max(lM, 0.004) * mix(vec3(1.0), (cLow / max(lC, 0.003)) / (meanL / max(lM, 0.003)), 0.55), vec3(0.05), vec3(4.0));
+            vec3 matCol = albedo * tint;
+            // a little of the (sharpened) 10 m image survives so tracks, sheds and real patches still show
+            vec3 rat = c0 / max(cLow, vec3(0.003)); float ratL = clamp(dot(rat, vec3(0.2126, 0.7152, 0.0722)), 0.4, 2.2);
+            c0 = mix(c0, matCol * mix(1.0, ratL, 0.1), gNearW * 0.95);
+            gHgt = (tP.a * fP + tT.a * fT + tS.a * fS + tR.a * fR + tL.a * fL) / fs * (1.0 + 2.0 * fR / fs);
+          }
           c0 *= mix(1.0 + (d2 - 0.5) * 0.12 * mid + (d4 - 0.5) * 0.16 * near, 0.82 + 0.3 * canopy * (0.6 + 0.4 * mid), tree * mid);
           // steep faces show granite: grey, slightly lighter, streaked down the slope
           float steep = 1.0 - smoothstep(0.62, 0.86, vWn.y);
           vec3 rock = vec3(0.34, 0.33, 0.31) * (0.8 + 0.4 * texture2D(uDetail, vec2(vWp.x + vWp.z, vWp.y * 3.0) / 23.0).r);
           c0 = mix(c0, rock, steep * 0.4);
-          diffuseColor.rgb = c0 * vAux.x;
+          diffuseColor.rgb = c0 * mix(vAux.x, 1.0, 0.6 * gNearW);   // the 30 m valley shading would smear over the sharp ground
           vec3 oc = vOvl.rgb * (0.9 + 0.2 * d2);
           // lawns and paddocks are not one flat green: drier yellowed patches, darker damp hollows and mown texture
           float lawn = step(vOvl.b * 1.25, vOvl.g) * step(vOvl.r * 1.05, vOvl.g);
@@ -136,12 +193,14 @@ export class World {
           float hA = vWp.y - uLakeY, sn = texture2D(uDetail, vWp.xz / 31.0 + 0.11).r, sn2 = texture2D(uDetail, vWp.xz / 5.3).r;
           float shoreBand = (1.0 - smoothstep(35.0, 120.0, vShore + (sn - 0.5) * 60.0)) * (1.0 - smoothstep(2.2, 5.5, hA + (sn - 0.5) * 3.0));
           vec3 sand = vec3(0.3, 0.255, 0.195) * (0.82 + 0.3 * sn2 + 0.12 * d4);
+          if (gNearW > 0.003) { vec2 sp = vWp.xz / 3.4; vec4 tSh = textureGrad(uGTex, vec3(sp, 6.0), dFdx(sp), dFdy(sp));   // Will's granite lake-shore texture
+            sand = mix(sand, vec3(0.3, 0.255, 0.195) * clamp(pow(tSh.rgb, vec3(2.2)) / uGMean[6], 0.2, 2.5) * (0.9 + 0.2 * sn2), gNearW); }
           sand = mix(sand, vec3(0.2, 0.19, 0.17), smoothstep(0.62, 0.8, sn2) * 0.6 * near);          // stones
           float wet = 1.0 - smoothstep(0.15, 1.1, hA + (d2 - 0.5) * 0.4);
           sand *= 1.0 - 0.42 * wet;
           diffuseColor.rgb = mix(diffuseColor.rgb, sand * vAux.x, shoreBand * 0.92);
           float bed = smoothstep(-0.2, -1.6, hA) * smoothstep(5.0, -25.0, vShore); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.08) * (0.8 + 0.3 * sn2), 0.75 * bed);   // lake bed seen through the shallows`); };
-    m.customProgramCacheKey = () => 'terrain-imagery-v3';
+    m.customProgramCacheKey = () => 'terrain-imagery-v4-' + gq;
     const mesh = this.terrain = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = this.q === 'high'; this.scene.add(mesh);
     this.buildRegion();
     this.colourTerrain(0, 1);
@@ -223,13 +282,15 @@ export class World {
   }
   onImagery(img) {
     try { const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0); this.imgPx = cx.getImageData(0, 0, cv.width, cv.height).data; this.imgW = cv.width; this.imgH = cv.height; } catch (e) { return; }
+    this.ground?.setImagery(this.imgPx, this.imgW, this.imgH);
+    if (this.ground?.mat) { this.paddockTrees = buildPaddockTrees(this, this.ground.mat, this.imgW, this.imgH); this.stats = { ...(this.stats || {}), paddockTrees: this.paddockTrees.count }; this.estate?.reapply(); }
     this.recolourTrees(); this.scatterAt = null; this.emit('imagery');
   }
   // linear RGB of the satellite image at a grid position (3x3 average to avoid speckle)
   imgCol(gx, gy, out) { const px = this.imgPx; if (!px) return null; const sx = this.imgW / W, sy = this.imgH / H; let r = 0, g = 0, b = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = clamp((gx * sx + dx) | 0, 0, this.imgW - 1), y = clamp((gy * sy + dy) | 0, 0, this.imgH - 1), o = (y * this.imgW + x) * 4; r += px[o]; g += px[o + 1]; b += px[o + 2]; }
     const L = v => { v /= 9 * 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; out = out || [0, 0, 0]; out[0] = L(r); out[1] = L(g); out[2] = L(b); return out; }
-  recolourTrees() { if (this.forest && this.imgPx) tintForest(this.forest, this); }
+  recolourTrees() { if (this.forest && this.imgPx) tintForest(this.forest, this); if (this.paddockTrees && this.imgPx) tintForest(this.paddockTrees, this); }
   colourTerrain(day, snowQ, scorched) {
     const m = monthOf(day), col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
     const green = [0, 0, 0, .05, .2, .35, .45, .55, .65, .6, .35, .1][m];
@@ -358,6 +419,8 @@ export class World {
     const rock = new THREE.DodecahedronGeometry(0.6, 0); rock.scale(1.2, 0.55, 0.9); rock.translate(0, 0.1, 0);
     const mk = (g, n, o) => { const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, ...o }), n); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = this.q === 'high'; this.scene.add(m); return m; };
     this.scat = [mk(tus, cap[0], { side: THREE.DoubleSide }), mk(shr, cap[1], {}), mk(rock, cap[2], { color: 0xffffff })];
+    // real 3D grass (grass.js) replaces the old tussock cards where the quality setting allows it
+    this.grass = new Grass(this); if (!this.grass.off) this.scat[0].visible = false;
     // boats on deep water
     const deep = []; for (let y = 4; y < H - 4; y += 2) for (let x = 4; x < W - 4; x += 2) { let ok = 1; for (let d = -4; d <= 4 && ok; d += 2) for (let e = -4; e <= 4 && ok; e += 2) if (!T.water[T.idx(x + d, y + e)]) ok = 0; if (ok) deep.push([x, y]); }
     this.deepOk = (gx, gy) => { for (let d = -3; d <= 3; d += 3) for (let e = -3; e <= 3; e += 3) if (!T.water[T.idx(gx + d, gy + e)]) return false; return true; };
@@ -386,7 +449,8 @@ export class World {
     if (!this.scat) return; const cam = this.camera.position, tgt = this.controls.target, dist = cam.distanceTo(tgt);
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     // ground scatter, anchored to world positions so it doesn't swim as you pan
-    const showS = dist < 2600; this.scat.forEach(m => m.visible = showS);
+    const showS = dist < 2600; this.scat.forEach((m, k) => m.visible = showS && !(k === 0 && this.grass && !this.grass.off));
+    this.grass?.update(cam, tgt, this.t || 0);
     if (showS && this.imgPx !== undefined) { const gx0 = T.wx2gx(tgt.x), gy0 = T.wz2gy(tgt.z);
       if (!this.scatterAt || Math.hypot(gx0 - this.scatterAt[0], gy0 - this.scatterAt[1]) > 4) { this.scatterAt = [gx0, gy0]; const R = Math.min(18, 6 + dist / 90), sp = 0.24, o = [0, 0, 0], col = new THREE.Color(); const n = [0, 0, 0], caps = this.scat.map(m => m.instanceMatrix.count);
         for (let y = Math.floor(gy0 - R); y <= gy0 + R; y += sp) for (let x = Math.floor(gx0 - R); x <= gx0 + R; x += sp) {
@@ -409,12 +473,13 @@ export class World {
     this.traffic?.update(dt, this.camera.position, this.controls.target, this.night || 0, this.timeScale || 1);
     this.animals?.update(dt, this.camera.position, this.controls.target, this.timeScale || 1);
   }
-  hideTreesNear(gx, gy, rCells) { this.forest?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 6); this.rocks?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 4); }
+  hideTreesNear(gx, gy, rCells) { this.forest?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 6); this.paddockTrees?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 6); this.rocks?.clearAround(T.gx2wx(gx), T.gy2wz(gy), rCells * CELL + 4); }
   buildLabels() {
     const L = this.labelLayer = document.createElement('div'); L.className = 'labels'; this.el.appendChild(L);
     const add = (text, gx, gy, cls, yOff = 60) => { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.textContent = text; L.appendChild(d); const p = worldPos(gx, gy); p.y += yOff; this.labels.push({ d, p, cls }); return d; };
     for (const p of T.PLACES) add(p.n, p.x, p.y, p.c === 'town' ? 'town' : p.c === 'village' ? 'village' : 'hamlet', 80);
     add('Lake Jindabyne', 268, 240, 'water', 10);
+    add('Town centre', CENTRE.x + 0.6, CENTRE.y - 0.2, 'hamlet centre', 30); add('Snowy River Avenue', 267.6, 401.8, 'road', 12); add('Mountainside', 214, 420, 'hamlet', 30);
     const named = new Map(); for (const r of T.RIVERS) if (r.n && /River/.test(r.n)) { const L2 = r.p.length; if (!named.has(r.n) || named.get(r.n).p.length < L2) named.set(r.n, r); }
     for (const [n, r] of named) { const k = Math.floor(r.p.length / 4) * 2; add(n, r.p[k], r.p[k + 1], 'river', 20); }
     const rn = new Map(); for (const r of T.ROADS) if (r.n && r.k <= 2) { if (!rn.has(r.n) || rn.get(r.n).p.length < r.p.length) rn.set(r.n, r); }
@@ -462,7 +527,7 @@ export class World {
   }
   // ----- player buildings -----
   syncProps(S, night) {
-    const seen = new Set();
+    const seen = new Set(); this.estate?.sync(S);
     for (const p of S.props) { if (p.owner !== 'player' && !p.projId) continue; seen.add(p.id);
       const key = `${p.status}|${stageOf(p)}|${(p.dmg || 0) > 0.6 ? 'x' : (p.dmg || 0) > 0.05 ? 'd' : ''}|${p.std}|${p.owner}|${JSON.stringify(p.mit || {})}`;
       let e = this.propMeshes.get(p.id); if (e && e.key === key) continue;
@@ -559,12 +624,12 @@ export class World {
     const camH = Math.max(0, this.camera.position.y - wy(T.LAKE)), fNear = smokeK ? 3000 : (9000 - mist * 6000) + camH * 0.6, fFar = smokeK ? 26000 : (85000 - mist * 45000) + camH * 1.5;
     this.scene.fog.near = fNear; this.scene.fog.far = Math.min(fFar, 200000);
     if (!this.envT || this.t - this.envT > 6) { this.envT = this.t; if (this.envRT) this.envRT.dispose(); const sc = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000); Object.entries(this.sky.material.uniforms).forEach(([k, v]) => { if (s2.material.uniforms[k]) s2.material.uniforms[k].value = v.value?.clone ? v.value.clone() : v.value; }); sc.add(s2); this.envRT = this.pmrem.fromScene(sc); this.scene.environment = this.envRT.texture; }
-    archNight.value = night; setNight(night); this.town?.update(this.camera.position, night, { low: 1000, high: 2300 }[this.q] || 1700);
+    archNight.value = night; setNight(night); this.town?.update(this.camera.position, night, { low: 1000, high: 2300 }[this.q] || 1700); this.mainStreet?.update(this.camera.position, night);
     if (this.uWaterT) this.uWaterT.value = this.t; this.waterNormal.offset.x = this.t * 0.01; this.waterNormal.offset.y = this.t * 0.006;
     if (this.heli.visible) this.rotor.rotation.y += dt * 40;
     this.weatherFrame(dt); this.fireFrame(dt);
     this.syncNear();
-    const windK = this.weather === 'rain' || this.weather === 'hail' ? 2.2 : this.fireActive ? 1.8 : 1; this.forest?.update(this.camera.position, this.t, windK); this.bandTrees?.update(this.camera.position, this.t, windK); this.rocks?.update(this.camera.position, this.t, 0);
+    const windK = this.weather === 'rain' || this.weather === 'hail' ? 2.2 : this.fireActive ? 1.8 : 1; this.forest?.update(this.camera.position, this.t, windK); this.bandTrees?.update(this.camera.position, this.t, windK); this.paddockTrees?.update(this.camera.position, this.t, windK); this.rocks?.update(this.camera.position, this.t, 0);
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
   }
