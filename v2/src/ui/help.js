@@ -65,7 +65,7 @@ export function tour(A) {
   const vis = id => { const e = $(id); return e && !e.hidden && e.offsetParent !== null; };
   const tools = Object.entries(TOOL_TIPS).filter(([id]) => vis('#' + id)).map(([, t]) => `<li>${t}</li>`).join('');
   const steps = [
-    ['#view', 'The map', "This is the real land around Lake Jindabyne, built from satellite elevation data. Drag to move around, right-drag to turn, scroll to zoom, and click a glowing ring to look at a site."],
+    ['#view', 'The map', "This is the real land around Lake Jindabyne, built from satellite elevation data. Drag to move around, Shift-drag to turn, scroll or pinch to zoom (W A S D and the arrow keys work too), and click a glowing ring to look at a site."],
     ['#top .time', 'The clock', "The date and season. Time is paused until you press play. The arrows run it faster, and Next month jumps ahead a month. Space bar pauses."],
     ['#hudScore', 'The Jindabyne Score', "How you're doing overall, out of 100, with a grade. It mixes Harry's business with how safe, insured and housed the town is. Click it for the breakdown."],
     ['#top .stats', 'The numbers', "Cash in the bank, net worth (what you own minus what you owe), debt, and more as the story goes on. Hover any of them for a plain explanation."],

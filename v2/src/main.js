@@ -11,6 +11,8 @@ import { geoInput, makeCtx } from './sim/context.js';
 import * as GM from './sim/game.js';
 import { ENSO } from './sim/hazard.js';
 import { World, worldPos } from './render/world.js';
+import * as THREE from 'three';
+import { ozNav, OZ_NAV_CSS } from './render/oz-nav.js';
 import { CAST, portraitSVG } from './story/portraits.js';
 import { CHAPTERS, has, chapter, fill, gapStep, setGapTarget } from './story/campaign.js';
 import { scan, why } from './guide/rhys.js';
@@ -494,7 +496,7 @@ function howModal() { A.modal('How to Play', `${say('rhys', 'neutral', "Short ve
   <div class="card"><b>Headquarters and the board</b><br>HQ (key B) shows the portfolio, funding, insurance, risk and the board. Every January there is an annual review and one board resolution: hold cash, market, pay a dividend, fund the town's resilience fund or recapitalise the Mutual. Directors disagree, for reasons drawn from your numbers.</div>
   <div class="card"><b>The goal</b><br>Grow Harry's business (measured by net worth) <i>and</i> leave the town safer, insured and housed. The <b>Jindabyne Score</b> in the top bar combines both, out of 100 with a grade from A to E. In 2050 you get a final report card. Running short of cash is survivable; being overdrawn for six months while owing more than you own ends the company. <button class="btn sm" onclick="HSJ.goal()">Explain the score</button></div>
   <div class="card"><b>Jargon</b><br>Dotted-underlined words are jargon: hover for a plain-English meaning, click for more. Every number in the top bar works the same way. <button class="btn sm sec" onclick="HSJ.glossary()">Jargon buster</button></div>
-  <div class="grid2"><div class="card"><b>Moving around</b><br>Left-drag to slide the map, right-drag to turn, scroll to zoom. Or W A S D to move and Q E to turn. Click a glowing ring or a yellow tag to inspect a site.</div>
+  <div class="grid2"><div class="card"><b>Moving around</b><br>Drag to slide the map, scroll or pinch to zoom (on a trackpad two fingers slide it), Shift-drag (or Option, Ctrl, Cmd, or right-drag) to turn and tilt. Or W A S D to move, the left and right arrows (or Q E) to turn, up and down to tilt, + and − to zoom. The buttons bottom right do the same. These are the same controls as the map of Australia. Click a glowing ring or a yellow tag to inspect a site.</div>
   <div class="card"><b>Time</b><br>The clock is paused until you start it. Use the arrows in the top bar or keys 1, 2, 3. Space pauses. "Next month" jumps ahead. The game pauses itself for warnings and catastrophes.</div>
   <div class="card"><b>Developing</b><br>Buy land, open the planner, choose what to build, how many, how well, and whether to sell or keep it. Liam prices the engineering, Ollie the build, Leila the finance.</div>
   <div class="card"><b>Insurance</b><br>The bank won't lend without insurance. Alex underwrites your plan; mitigation (BAL-29, defensible space, drainage) changes the modelled damage, and so the price.</div>
@@ -545,7 +547,13 @@ function startGame(S, fresh) {
 
 // ------------------------------------------------------------------- input ----
 function bindInput() {
-  const keys = {}; A.world.keys = keys;
+  const keys = {};
+  /* The camera: the same controls as every other OzBot map (render/oz-nav.js). Buttons bottom right. */
+  const pad = document.createElement('div'); pad.id = 'navPad'; pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Camera controls'); document.body.appendChild(pad);
+  const st = document.createElement('style'); st.textContent = OZ_NAV_CSS + '#navPad.oz-nav{position:fixed;left:auto;right:16px;bottom:110px;z-index:20}#navPad .oz-nav-help{left:auto;right:0}body.menu-open #navPad{display:none}@media (pointer:coarse){#navPad.oz-nav{display:none}}'; document.head.appendChild(st);
+  const W = A.world, camFree = () => !!A.S && $('#menu').classList.contains('off') && !A.inScene && !A.inDlg && !A.inHeli && !$('#modal').classList.contains('on') && !W.menuFly && !W.pathAnim;
+  W.nav = ozNav({ THREE, controls: W.controls, camera: W.camera, dom: W.renderer.domElement, pad, keysOn: camFree, home: () => W.flyTo(262, 420, 9000, 0.8, 0.4, 2.5) });
+  const padShow = () => { pad.style.display = A.S && $('#menu').classList.contains('off') && !A.inScene ? '' : 'none'; }; setInterval(padShow, 500); padShow();
   addEventListener('keydown', e => {
     if (e.target.matches('input,select,textarea')) return; const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveGame('1'); return; }
@@ -554,7 +562,7 @@ function bindInput() {
     if (A.inScene) return;
     if (k === 'escape') { if (A.world.pathAnim) { A.world.pathAnim.t = A.world.pathAnim.dur; return; } if ($('#modal').classList.contains('on')) return A.closeModal(); if ($('#ovmenu').classList.contains('on')) return $('#ovmenu').classList.remove('on'); if (A.explainMode) { A.explainMode = false; document.body.style.cursor = ''; return; } return A.closePanel(); }
     if (!A.S || !$('#menu').classList.contains('off')) return;
-    if ('wasdqe'.includes(k) && k.length === 1) { keys[k] = 1; return; }
+    if ('wasdqe'.includes(k) && k.length === 1) return; /* the camera keys belong to oz-nav.js */
     if (k === ' ') { e.preventDefault(); setSpeed(A.speed ? 0 : (A.lastSpeed || 1)); }
     if (['1', '2', '3'].includes(k)) setSpeed(+k); if (k === '0') setSpeed(0);
     const tg = { m: '#tMaps', f: '#tFin', i: '#tIns', c: '#tClaims', u: '#tMutual', b: '#tHQ', n: '#tNews', v: '#tCam' }[k]; if (tg) { const b = $(tg); if (b && !b.hidden) b.click(); }
