@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.9.1, 4 December 2026: polish round 2 (speed first)
+
+The rules and saves are unchanged. Display and loading only.
+
+* **Trees cost about half as much.** The scatter (`src/render/scatter.js`, `trees.js`) now has six rings of detail
+  instead of three: the full Meshy tree only right by the camera and its lighter model out to about 200 m, a new
+  coarse near tree (a sixth of the triangles) for the next few hundred metres, the old mid tree to about a
+  kilometre, a new 26-triangle mid tree beyond, and a 4-triangle far tree (was 8). Far chunks draw only the trees
+  that survive the distance thinning. **Shadows are cast by stand-ins**: each ring casts the next ring's cheaper
+  model into the shadow map, which cannot show the difference. Rings whose shader code is the same share one
+  compiled program, so there are no more shaders to compile than before.
+* **The first picture comes sooner.** In the web build (`tools/build-web.mjs`, what the OzBot site serves) the
+  page shows the loading screen from its own markup straight away, with a bar that follows the downloads; the
+  program and the six data files download side by side instead of one after the other; and the paintings and
+  portraits are separate files fetched when first shown (and quietly once the game is up), so the program is
+  1.3 MB instead of 5.5 MB. In both builds the title screen no longer waits for the catastrophe library: it is
+  built by the worker while the landscape is built, and a game started before it is ready brings the loading
+  bar back until it is. The one-file `dist/index.html` still opens with a double-click.
+* **The Music slider works again.** Settings, *Music (the radio)*, is the radio's volume, live while dragging;
+  inside OzBot that is the hub's radio. The keyboard list in Settings now matches the keys.
+* **Rain, hail and snow you can see** (`src/render/wxoverlay.js`). One full-screen pass draws three depths of
+  streaks or flakes, big and sparse near the camera and fine far off, with a light veil in heavy weather. Looking
+  straight down, rain shortens to dashes. No textures, no work on the processor, nothing drawn in clear weather.
+* **Brick, stone and boards at real size.** Bricks are 86 mm courses (they were 70% too big) and each band of
+  courses is slid along by whole bricks so the photo does not repeat in a grid; the stone base is finer;
+  weatherboards and vertical boards line up with the photo's own boards.
+* **Building sites show.** A property under construction sits on dark, turned red-brown earth with clods, dry
+  patches and wheel ruts, clearly different from the pale scraped lots and the paddock; lots being built on in
+  the estate get the same churned ground.
+* **Camera pad in the shared look**: teal glass, gold hairline, cream ink (CSS only; `oz-nav.js` is untouched).
+
 ## 2.9.0, 4 December 2026: the OzBot polish
 
 The rules and saves are unchanged (same V1 baseline fingerprint; nothing new is written to a save). Display only.

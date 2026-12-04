@@ -22,11 +22,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   ok(!s.framed && s.stations[0] === 'Alpine Country' && s.tracks === 5 && s.widget && s.own, 'standalone: Alpine Country with five tracks, widget mounted, generated chords off ' + JSON.stringify(s));
   const head = await p.evaluate(async () => { const t = HSJ.polish.OzUI.radio.stations[0].tracks; const rs = await Promise.all(t.map(x => fetch(x.src, { method: 'HEAD' }).then(r => r.status))); return rs; });
   ok(head.every(x => x === 200), 'every track is served beside the page ' + head.join(','));
+  const vol = await p.evaluate(() => { HSJ.openSettings(); const mu = document.querySelector('#s_mu'), was = +mu.value; mu.value = 0.2; mu.dispatchEvent(new Event('input', { bubbles: true })); const v = HSJ.polish.OzUI.radio.volume; HSJ.closeModal(); return [was, v]; });
+  ok(Math.abs(vol[1] - 0.2) < 1e-6, 'Settings: the Music slider shows and sets the radio volume ' + vol.join(' -> '));
   await p.evaluate(() => HSJ.newGame({ mode: 'sandbox', guide: 'mate' })); await p.waitForTimeout(4000);
   s = await p.evaluate(() => { document.querySelector('#dskip')?.click(); HSJ.runTo(3); return { goal: document.querySelector('#ozgoal .oz-goal__title')?.textContent, label: document.querySelector('#ozgoal .oz-goal__label')?.textContent, hidden: document.querySelector('#ozgoal').hidden, chip: document.querySelector('#wxChip')?.textContent, snow: HSJ.world.uSea.uSnow.value.y }; });
   ok(s.goal && /Jindabyne Score/.test(s.label) && /Summer/.test(s.chip) && /January/.test(s.chip), 'goal banner and season chip show ' + JSON.stringify(s));
   s = await p.evaluate(() => { HSJ.S.day = 200; HSJ.runTo(1); return { chip: document.querySelector('#wxChip')?.textContent, snowK: HSJ.world.uSea.uSnow.value.y, line: HSJ.world.uSea.uSnow.value.x }; });
-  ok(/Winter/.test(s.chip) && /Ski season/i.test(s.chip) && s.snowK > 0.9 && s.line < 500, 'July: winter chip, ski season, snow line down ' + JSON.stringify(s));
+  ok(/Winter/.test(s.chip) && /Ski season/i.test(s.chip) && s.snowK > 0.9 && s.line < 650 /* 800 in summer; about 380 in a normal July, up to about 550 in a thin snow year (the sandbox's year is random) */, 'July: winter chip, ski season, snow line down ' + JSON.stringify(s));
   ok(!errs.length, 'no page errors standalone ' + errs.slice(0, 3).join(' | ')); await p.close();
   // framed by a page that owns the radio
   p = await b.newPage({ viewport: { width: 1440, height: 900 } }); const errs2 = []; p.on('pageerror', e => errs2.push(e.message)); await p.addInitScript(init);

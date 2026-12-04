@@ -21,6 +21,9 @@ supplied artworks.
 * Open `dist/index.html` in Chrome (or Edge, Firefox or Safari). It is a single self-contained file of about
   22 MB, including the artwork, portraits and satellite image, and it works offline. Fonts fall back to system fonts.
   The radio's music is read from `assets/audio/` beside it in this repository; moved on its own, the page plays without the radio.
+* For a web address, build `node tools/build-web.mjs --out <folder>` instead (this is what the OzBot site serves):
+  a small page, a 1.3 MB program, six data files fetched side by side, and the paintings as separate files fetched
+  as they are needed. It shows its loading screen at once and needs a web server.
 * On a slow machine, choose *Settings → Graphics quality → Medium* or *Low* and reload. High draws the most
   trees, rocks and town detail.
 * Saves are kept in this browser under a new name, so V1 saves are never touched. To open a V1 game, use

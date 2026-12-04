@@ -124,9 +124,11 @@ function treeScatter(world, caps = [18000, 120000]) {
   const R = hasMeshy('mountaingum') && hasMeshy('snowgum') ? { low: 0, mid: 150, medium: 150, high: 210 }[q] ?? 150 : 0;
   const leafMat = { map: leafTexture(), alphaTest: 0.42, side: THREE.DoubleSide };
   // the Meshy trees in two rings: the full model (about 1,600 triangles) for the trees right by the camera, its
-  // lighter version (about 570) out to R, and the lighter version for both rings' shadows
+  // lighter version (about 570) out to R
   const RA = Math.round(R * 0.45), mLeaf = { ...leafMat, alphaTest: 0.2 }; // a lighter leaf cut-out: the Meshy crowns are already broken into clumps
-  const meshyLevels = R ? [['mountaingum', 0], ['snowgum', 1]].flatMap(([name, sp]) => [[0, 0, RA, 0.2], [1, RA, R, 0.35]].map(([lod, near, far, cap]) => ({ geo: meshyScatterGeometry(name, lod), near, far, shadow: true, shadowGeo: meshyScatterGeometry(name, 1), shadowMaterial: mLeaf,
+  const meshyLevels = R ? [['mountaingum', 0], ['snowgum', 1]].flatMap(([name, sp]) => [[0, 0, RA, 0.2], [1, RA, R, 0.35]].map(([lod, near, far, cap]) => ({ geo: meshyScatterGeometry(name, lod), near, far, shadow: true,
+    // shadows: the first ring casts the lighter Meshy model, the second the procedural tree of the same size and species
+    ...(lod ? { shadowGeo: gNearB, shadowMaterial: leafMat, shadowGlsl: { morph: MORPH } } : { shadowGeo: meshyScatterGeometry(name, 1), shadowMaterial: mLeaf }),
     dynamic: Math.round(caps[0] * k * cap), pad: 30, only: [sp], material: mLeaf, glsl: { morph: MESHY_MORPH } }))) : [];
   return new Scatter(world.scene, { key: 'tree', chunk: 960, jitter: 150, wind: !world.reduced, morph: MORPH, colour: COLOUR,
     material: { roughness: 0.88, metalness: 0 }, thin: [D[1] * 0.8, D[2], D[3], 0.42],
