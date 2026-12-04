@@ -26,6 +26,8 @@ export function initPolish(A) {
   const radio = OzUI.radio;
   if (!OzUI.framedByHub) { radio.configure({ stations: STATIONS }); radio.setAmbienceSources?.(AMBIENCE); }
   if (/[?&]mute=1/.test(location.search)) radio.mute?.(true);
+  /* framed by the hub, the weather bed plays on the hub's radio: hand it back clean when this page goes */
+  if (OzUI.framedByHub) addEventListener('pagehide', () => { try { radio.ambience(null); } catch (e) { } });
   const rh = document.createElement('div'); rh.id = 'ozradio'; rh.hidden = true; document.body.appendChild(rh); P.radioMount = radio.mount(rh);
   // ---- the goal banner
   const gh = document.createElement('div'); gh.id = 'ozgoal'; gh.hidden = true; $('#app').appendChild(gh);
@@ -53,7 +55,8 @@ export function initPolish(A) {
     if (!P.wx || P.wx.kind !== wx.kind) { P.wx = wx; if (!W.fireActive) W.setWeather(wx.kind === 'fire' ? 'smoke' : wx.kind); try { radio.ambience(wx.amb || null, wx.level || 0); } catch (e) { } P.chip(); } };
   // the chip in the top bar: season, month, today's weather
   P.chipHTML = S => { const sea = seasonOf(S.day), wx = P.wx || { kind: 'clear', label: 'Clear', icon: '☀' };
-    return `<div class="wxchip"><span class="oz-chip" id="wxChip" data-wx="${wx.kind}" title="${sea} in the Snowy Mountains. Today: ${wx.label}. The land, the snow line and the town's trees follow the calendar.">${SEASON_ICON[sea] || ''} <b>${sea}</b> · ${MONTHS[monthOf(S.day)]} · ${wx.icon} ${wx.label}</span></div>`; };
+    const m = monthOf(S.day), q = S.econ?.snowQ?.q ?? 1, ski = m >= 5 && m <= 8 ? ` · ⛷ ${q > 1.1 ? 'Bumper ski season' : q < 0.8 ? 'Thin ski season' : 'Ski season'}` : '';
+    return `<div class="tb wxchip hide-sm"><span class="oz-chip" id="wxChip" data-wx="${wx.kind}" title="${sea} in the Snowy Mountains. Today: ${wx.label}. The land, the snow line and the town's trees follow the calendar.">${SEASON_ICON[sea] || ''} <b>${sea}</b> · ${MONTHS[monthOf(S.day)]}${ski} · ${wx.icon} ${wx.label}</span></div>`; };
   P.chip = () => { const c = $('#wxChip'), S = A.S; if (c && S) c.parentElement.outerHTML = P.chipHTML(S); };
   // on the title screen the land shows the season of the real calendar month (June to September: snow on the range)
   P.menuSeason = () => { const W = A.world; if (!W) return; const now = new Date(), day = now.getMonth() * 30 + Math.min(29, now.getDate() - 1); W.setSeason(seasonAt(day, 1)); W.setWeather(null); try { radio.ambience(null); } catch (e) { } P.wx = null; P.lastDay = -1; };

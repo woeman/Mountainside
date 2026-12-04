@@ -17,7 +17,7 @@ body,button,input,select,textarea{font-family:var(--oz-font)}
 body{font-size:15px}
 /* Cinzel is a capitals face with no italic: the italic lines use Alegreya Sans, and big titles sit a little smaller */
 .mtitle em,.tag,.lt small,.artnote{font-family:var(--oz-font);font-style:italic}
-.mtitle{font-size:clamp(40px,5.4vw,78px);letter-spacing:.1em;font-weight:700;background:linear-gradient(#fbf3dc,#e9d7a6 60%,#d6b262);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 6px 26px rgba(0,0,0,.5))}
+.mtitle{width:max-content;max-width:92vw;font-size:clamp(34px,4.5vw,66px);letter-spacing:.08em;font-weight:700;background:linear-gradient(#fbf3dc,#e9d7a6 60%,#d6b262);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 6px 26px rgba(0,0,0,.5))}
 .mtitle span,.mtitle em{-webkit-text-fill-color:initial;color:var(--oz-gold)}.mtitle em{color:#e2d5b4}
 .lt{font-family:var(--oz-font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--oz-cream)}
 .ph h2{font-size:21px;letter-spacing:.05em;font-weight:700}
@@ -64,11 +64,14 @@ h1,h2,h3{letter-spacing:.04em}
 #ozgoal .oz-goal.is-collapsed .oz-goal__title{margin:0 0 4px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ozgoal .oz-goal.is-collapsed .oz-goal__icon{width:26px;height:26px}
 body.has-ozgoal #cat{top:150px}
+/* an open panel (440 px on the right) pushes the banner left so neither covers the other */
+#panel.open~#ozgoal{left:350px;transform:none;width:min(580px,calc(100vw - 820px))}
+@media (max-width:1250px){#panel.open~#ozgoal{display:none}}
 @media (max-width:1180px){#ozgoal{left:350px;right:10px;transform:none;width:auto}}
 @media (max-width:820px){#ozgoal{left:10px;top:auto;bottom:150px}}
 /* ---------- season and weather chip, in the date block of the top bar ---------- */
-.wxchip{margin-top:3px;white-space:nowrap}
-.wxchip .oz-chip{font-size:11.5px;padding:3px 9px;background:rgba(77,152,142,.16)}
+.wxchip{white-space:nowrap;align-items:center;padding:5px 10px}
+.wxchip .oz-chip{font-size:13px;padding:6px 12px;background:rgba(77,152,142,.16)}
 .wxchip .oz-chip b{font-weight:700;color:var(--oz-gold-hi)}
 .wxchip .oz-chip[data-wx=snow]{background:rgba(215,226,232,.2)}.wxchip .oz-chip[data-wx=fire],.wxchip .oz-chip[data-wx=firedanger],.wxchip .oz-chip[data-wx=smoke]{background:rgba(192,98,58,.28);border-color:var(--oz-ochre-hi)}
 .wxchip .oz-chip[data-wx=storm],.wxchip .oz-chip[data-wx=flood],.wxchip .oz-chip[data-wx=hail],.wxchip .oz-chip[data-wx=rain]{background:rgba(82,118,138,.3)}

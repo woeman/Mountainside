@@ -13,12 +13,12 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
   await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?mute=1`, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.HSJ && window.HSJ.ready, null, { timeout: 300000 });
   const want = n => !only.length || only.includes(n);
-  const shot = async (n, wait = 14000) => { if (!want(n)) return; await p.waitForTimeout(wait); await p.screenshot({ path: path.join(out, n + '.png') }); console.log('shot', n); };
-  const quiet = () => p.evaluate(() => { document.querySelector('#dlg').classList.remove('on'); HSJ.inDlg = false; document.querySelector('#scene [data-sclose]')?.click(); document.querySelector('#modal').classList.remove('on'); });
+  const shot = async (n, wait = 14000) => { if (!want(n)) return; await p.waitForTimeout(wait); await p.screenshot({ path: path.join(out, n + '.png'), timeout: 300000 }); console.log('shot', n); };
+  const quiet = () => p.evaluate(() => { const q = s => document.querySelector(s); (q('#scene [data-amb]') || q('#scene [data-sclose2]') || q('#scene [data-sclose]') || q('#dskip') || q('#dnext'))?.click(); q('#modal').classList.remove('on'); });
   const day = (d, wx) => p.evaluate(([d, wx]) => { const S = HSJ.S; S.day = d; HSJ.world.colourTerrain(S.day, 1); HSJ.polish.lastDay = -1; HSJ.polish.wx = null; HSJ.polish.daily(); if (wx) { HSJ.world.setWeather(wx); } HSJ.after(); }, [d, wx || null]);
   await shot('01_title', 20000);
   await p.evaluate(() => HSJ.newGame({ mode: 'campaign', guide: 'nudge', chapter: 7 })); await p.waitForTimeout(3000);
-  for (let i = 0; i < 6; i++) { await quiet(); await p.waitForTimeout(700); }
+  for (let i = 0; i < 14; i++) { await quiet(); await p.waitForTimeout(900); }
   await p.evaluate(() => { HSJ.world.todAuto = false; HSJ.world.tod = 0.46; HSJ.camPreset('town'); });
   await day(15, 'clear'); await shot('02_hud_goal_summer');
   await p.evaluate(() => document.querySelector('#tFin')?.click()); await shot('03_finance_panel', 6000); await p.evaluate(() => HSJ.closePanel());

@@ -103,12 +103,16 @@ export class Ground {
 // GLSL: declarations, and the function that returns the close-up albedo ratio and a blended height
 export const GROUND_PARS = `
 uniform highp sampler2DArray uGTex; uniform sampler2D uGMat; uniform float uGOn; uniform vec3 uGMean[7];
-// sample one ground layer at two scales (breaks up tiling); gradients from the continuous coordinates so mip
-// selection stays smooth across tile repeats
+// sample one ground layer with hashed tiling: two placements of the tile (the second turned 37 degrees, a little
+// larger and offset per layer) and a noise mask, nudged by the textures' own height, that picks between them. No
+// row or grid of repeats survives, and each placement stays sharp (the old two-scale average softened both).
+// Gradients come from the continuous coordinates so mip selection stays smooth across tile repeats.
 vec4 gLayer(vec2 p, float l, vec2 dx, vec2 dy) {
   vec4 a = textureGrad(uGTex, vec3(p, l), dx, dy);
-  vec2 q = p * 0.31 + vec2(0.37, 0.61) + l * 0.13; vec4 b = textureGrad(uGTex, vec3(q, l), dx * 0.31, dy * 0.31);
-  return vec4(mix(a.rgb, b.rgb, 0.35), a.a * 0.65 + b.a * 0.35);
+  const mat2 R = mat2(0.663, 0.5, -0.5, 0.663);
+  vec2 q = R * p + vec2(0.37, 0.61) + l * 0.13; vec4 b = textureGrad(uGTex, vec3(q, l), R * dx, R * dy);
+  float k = smoothstep(0.36, 0.64, texture2D(uDetail, p * 0.137 + l * 0.21).r + (b.a - a.a) * 0.22);
+  return mix(a, b, k);
 }
 vec3 meanW4(float fP, float fT, float fS, float fR, float fL, float fs, float lawnK) { return ((lawnK > 0.5 ? uGMean[5] : uGMean[0]) * fP + uGMean[1] * fT + uGMean[2] * fS + uGMean[3] * fR + uGMean[4] * fL) / fs; }
 `;

@@ -19,7 +19,8 @@ supplied artworks.
 ## Play it
 
 * Open `dist/index.html` in Chrome (or Edge, Firefox or Safari). It is a single self-contained file of about
-  16.2 MB, including the artwork, portraits and satellite image, and it works offline. Fonts fall back to system fonts.
+  22 MB, including the artwork, portraits and satellite image, and it works offline. Fonts fall back to system fonts.
+  The radio's music is read from `assets/audio/` beside it in this repository; moved on its own, the page plays without the radio.
 * On a slow machine, choose *Settings → Graphics quality → Medium* or *Low* and reload. High draws the most
   trees, rocks and town detail.
 * Saves are kept in this browser under a new name, so V1 saves are never touched. To open a V1 game, use
@@ -66,6 +67,12 @@ for the standalone game: the link is only active when the page is opened inside 
 | `src/render/buildings.js` | **V2:** rebuilt building models: eight types, variants, landscaping, seven construction stages, lit windows |
 | `src/render/preview.js` | **V2:** catalogue pictures rendered from the in-game models |
 | `src/audio.js` | **V2:** procedural music and ambience with separate volume controls |
+| `src/oz-ui.js` | The look and kit shared by every OzBot game (copied from `woeman/ozbot` `hub/theme/oz-ui.js`; do not edit here): theme tokens, the goal banner, the radio |
+| `src/ui/polish.js`, `src/ui/theme_oz.css` | The shared look on Mountainside, the goal banner, the radio (Alpine Country standalone, the hub's radio when framed), the season and weather chip |
+| `src/story/goal.js` | What the goal banner says: the current chapter step, the act's milestones and progress through the five acts |
+| `src/render/seasons.js` | The Snowy Mountains year and daily weather (display only): snow line, spring flush, autumn colour, creek flow |
+| `src/render/archtex.js`, `assets/tex/` | Seven photo textures for buildings in one shared texture array, loaded after the first frames |
+| `assets/audio/` | The radio's music and the rain, storm and fire sound beds (files beside the page, not inside it) |
 | `src/linked/` | The link with the OzBot hub: economy adapter, monthly report, the manager, and the page's side of the conversation with the hub |
 | `tests/` | Node tests, the V1 baseline fingerprint, and browser play-throughs in `tests/e2e/` |
 | `docs/` | Brief, roadmap and audit, asset manifest, changelog, test results, data sources, models |
