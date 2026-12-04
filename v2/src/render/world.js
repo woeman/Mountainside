@@ -237,7 +237,7 @@ export class World {
           { float sn3 = texture2D(uDetail, vWp.xz / 211.0).r + 0.5 * texture2D(uDetail, vWp.xz / 37.0).r - 0.75;
             float sH = vWp.y - uSnow.x + sn3 * uSnow.z + vWn.z * 160.0;
             float sK = smoothstep(0.0, 110.0, sH) * uSnow.y; sK *= (1.0 - 0.55 * steep) * (1.0 - 0.45 * tree * (1.0 - smoothstep(150.0, 400.0, sH)));
-            sK = smoothstep(0.25, 0.75, sK + (d4 - 0.5) * 0.35 * near + (d2 - 0.5) * 0.2);
+            sK = smoothstep(0.25, 0.75, sK + ((d4 - 0.5) * 0.35 * near + (d2 - 0.5) * 0.2) * smoothstep(0.0, 0.3, sK));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.96) * (0.9 + 0.1 * d2), sK * step(0.5, hA)); }`); };
     m.customProgramCacheKey = () => 'terrain-imagery-v5-' + gq;
     const mesh = this.terrain = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = this.q === 'high'; this.scene.add(mesh);
@@ -585,7 +585,7 @@ export class World {
     heli.add(body, glass, tail, fin, skid, rotor); heli.scale.setScalar(2.2); heli.visible = false; heli.traverse(o => o.castShadow = true); this.scene.add(heli);
     // particles for smoke / rain / snow
     const pg = new THREE.BufferGeometry(); const N = 2400; pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); this.pN = N;
-    this.particles = new THREE.Points(pg, new THREE.PointsMaterial({ size: 3, transparent: true, opacity: .7, color: 0xffffff, depthWrite: false, sizeAttenuation: true })); this.particles.visible = false; this.particles.frustumCulled = false; this.scene.add(this.particles);
+    this.particles = new THREE.Points(pg, new THREE.PointsMaterial({ size: 3, transparent: true, opacity: .75, color: 0xffffff, depthWrite: false, sizeAttenuation: false /* sizes in pixels: rain and snow stay visible from any height */ })); this.particles.visible = false; this.particles.frustumCulled = false; this.scene.add(this.particles);
     const sg = new THREE.BufferGeometry(); const SN = 900; sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 3), 3)); this.smokeN = SN; this.smokeSeed = Array.from({ length: SN }, () => [Math.random(), Math.random(), Math.random()]);
     const smTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); const gr = x.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
     this.smoke = new THREE.Points(sg, new THREE.PointsMaterial({ size: 260, map: smTex, transparent: true, opacity: .32, color: 0x6c5f55, depthWrite: false })); this.smoke.visible = false; this.smoke.frustumCulled = false; this.scene.add(this.smoke);
@@ -610,7 +610,7 @@ export class World {
     if (!this.ground?.mat) return; const list = [], cells = new Map();
     for (const p of S.props) { if (p.owner !== 'player' && !p.projId) continue; const b = p.status === 'construction' ? 1 : 0; list.push([p.gx, p.gy, b, p.id]);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = Math.floor(p.gx) + dx, y = Math.floor(p.gy) + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const d = Math.hypot(x + 0.5 - p.gx, y + 0.5 - p.gy); if (d > 1.1) continue; const i = y * W + x; cells.set(i, Math.max(cells.get(i) || 0, b ? 2 : 1)); } }
-    const key = list.map(l => l[3] + ':' + l[2]).join(','); if (key === this.siteKey) return; this.siteKey = key; this.siteCells = cells;
+    const key = list.map(l => l[3] + ':' + l[2]).join(','); if (key === (this.siteKey ?? '')) return; this.siteKey = key; this.siteCells = cells;
     this.ground.paintSites(list); if (this.lastTerr) this.colourTerrain(...this.lastTerr);
   }
   syncProps(S, night) {
@@ -761,7 +761,7 @@ export class World {
   // ----- weather and fire -----
   lazyTextures() { loadArchTextures(this.renderer); }
   // kind: clear, cloud, mist, rain, storm, flood, hail, snow, smoke, firedanger, wind (render/seasons.js); null = clear
-  setWeather(kind) { const k = kind || 'clear'; this.weather = k; const P = { snow: [3, 0xffffff], hail: [4, 0xeef4ff], rain: [2, 0xaabbd0], storm: [2.3, 0x9fb0c8], flood: [2.5, 0x9fb0c8] }[k];
+  setWeather(kind) { const k = kind || 'clear'; this.weather = k; const P = { snow: [3.5, 0xffffff], hail: [4, 0xeef4ff], rain: [2, 0xb4c4d8], storm: [2.6, 0xaab9d0], flood: [3, 0xaab9d0] }[k];
     this.particles.visible = !!P; if (P) { this.particles.material.size = P[0]; this.particles.material.color.set(P[1]); }
     this.wetK = { rain: 0.6, storm: 1, flood: 1, hail: 0.9 }[k] || 0; this.cloudK = { cloud: 0.5, mist: 0.25, snow: 0.6, wind: 0.2 }[k] || 0; this.hazeK = { smoke: 0.85, firedanger: 0.4 }[k] || 0; this.stormK = k === 'storm' || k === 'flood' || k === 'hail' ? 1 : 0; this.mistWx = k === 'mist' ? 1 : k === 'snow' ? 0.7 : 0; }
   // the season on the land, from seasons.js seasonAt(day): snow line, flush, curing, autumn colour in the town's trees, creek flow

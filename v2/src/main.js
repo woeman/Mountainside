@@ -69,16 +69,16 @@ function skeleton() {
 const loadMsg = (t, f) => { $('#ldmsg').textContent = t; if (f != null) $('#ldbar').style.width = Math.round(f * 100) + '%'; };
 
 // ------------------------------------------------------------- worker / MC ----
-let worker = null, mcId = 0; const mcWait = new Map();
+let worker = null, mcId = 0; const mcWait = new Map(); let workerUp = () => { }; const workerStarted = new Promise(r => { workerUp = r; });
 function initLibrary() {
   return new Promise((res) => {
-    const fallback = () => { loadMsg('Building the catastrophe event library (this browser has no worker support, so it runs here)…', .3);
+    const fallback = () => { workerUp(); loadMsg('Building the catastrophe event library (this browser has no worker support, so it runs here)…', .3);
       setTimeout(() => { const G = makeGeo(geoInput()); const lib = genLibrary(G, LIB_SEED, p => { }); A.localLib = lib; res(lib); }, 30); };
     try {
       const src = typeof __WORKER_SRC__ !== 'undefined' ? __WORKER_SRC__ : null; if (!src) return fallback();
       worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       worker.onerror = e => { console.warn('worker failed', e); worker = null; fallback(); };
-      worker.onmessage = e => { const m = e.data;
+      worker.onmessage = e => { const m = e.data; workerUp();
         if (m.type === 'progress') loadMsg('Simulating 400 bushfires, 80 storms, 160 hailstorms and 50 windstorms across the real terrain…', 0.15 + m.p * 0.65);
         else if (m.type === 'lib') res(m.lib);
         else if (m.type === 'mc') { const w = mcWait.get(m.id); mcWait.delete(m.id); w && w.ok(m.res); }
@@ -623,13 +623,13 @@ function linkStart() {
 async function boot() {
   skeleton(); initPolish(A); loadMsg('Building the 3D landscape…', 0.05);
   /* OzBot perf: the catastrophe library is worked out in a worker, so start it now and build the landscape meanwhile (it used to start only after the landscape was up, which added about three seconds) */
-  const libP = initLibrary();
+  const libP = initLibrary(); await Promise.race([workerStarted, new Promise(r => setTimeout(r, 1500))]); /* a worker only starts once this thread yields */
   await new Promise(r => setTimeout(r, 30));
   try { A.world = new World($('#view'), { quality: SET.quality, reducedMotion: SET.reduced }); A.world.camSpeed = SET.camSpeed; A.world.labelLayer = A.world.labelLayer || $('#labels'); }
   catch (e) { loadMsg('This browser could not start 3D graphics (WebGL). Try a recent Chrome, Edge, Firefox or Safari.', 1); console.error(e); return; }
   loadMsg('Preparing the catastrophe model…', 0.12);
   const lib = await libP; A.lib = lib; A.ctx = makeCtx(lib); loadMsg('Ready.', 1);
-  buildChrome(); bindInput(); installHelp(A); applyBody(); A.world.controls.addEventListener("start", () => { A.world.anim = null; }); if (SET.light) A.setLight(SET.light); $("#loading").classList.add("off"); A.ready = true;
+  buildChrome(); bindInput(); installHelp(A); applyBody(); A.world.controls.addEventListener("start", () => { A.world.anim = null; }); if (SET.light) A.setLight(SET.light); $("#loading").classList.add("off"); A.ready = true; A.readyAt = performance.now(); /* for tests/e2e/polish_perf.cjs */
   requestAnimationFrame(loop); if (LINKED) linkStart(); else menu();
   A.world.on('thunder', () => A.sound('thunder'));
   setTimeout(() => A.world.lazyTextures(), 900); /* building photo textures arrive after the first frames */

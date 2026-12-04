@@ -7,6 +7,7 @@ self.onmessage = e => {
   const m = e.data;
   try {
     if (m.type === 'init') {
+      self.postMessage({ type: 'hello' }); /* tells the page the worker is running, so it can start the heavy landscape build */
       G = makeGeo(m.geo);
       LIB = genLibrary(G, m.seed, p => self.postMessage({ type: 'progress', p }));
       const fires = LIB.fires.map(f => ({ c: f.c, ig: f.ig, windFrom: f.windFrom, hours: f.hours, cells: f.cells, I: f.I, arr: f.arr, burnt: f.burnt, areaHa: f.areaHa }));

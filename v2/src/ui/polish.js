@@ -3,7 +3,7 @@
 // Nothing here writes to the game state.
 import { OzUI } from '../oz-ui.js';
 import { goalOf } from '../story/goal.js';
-import { seasonAt, weatherAt } from '../render/seasons.js';
+import { seasonAt, weatherAt, WX } from '../render/seasons.js';
 import { MONTHS, monthOf, seasonOf } from '../core/util.js';
 import { ASSET_BASE } from '../assetbase.js';
 import { AUDIO } from '../audio.js';
@@ -53,6 +53,8 @@ export function initPolish(A) {
     const warned = (S.events || []).find(e => e.state === 'warned');
     const wx = weatherAt(S.day, { seed: S.seed | 0, enso: S.enso === 'nino' ? 1 : S.enso === 'nina' ? -1 : 0, snowQ: S.econ?.snowQ?.q, event: W.fireActive ? 'fire' : ev, warned: warned ? warned.p : null });
     if (!P.wx || P.wx.kind !== wx.kind) { P.wx = wx; if (!W.fireActive) W.setWeather(wx.kind === 'fire' ? 'smoke' : wx.kind); try { radio.ambience(wx.amb || null, wx.level || 0); } catch (e) { } P.chip(); } };
+  // for screenshots and tests: hold a kind of weather until the next game day
+  P.debugWeather = kind => { const W = A.world; P.wx = { kind, amb: null, level: 0, ...WX[kind] }; W.setWeather(kind); try { radio.ambience(P.wx.amb, P.wx.level); } catch (e) { } P.chip(); };
   // the chip in the top bar: season, month, today's weather
   P.chipHTML = S => { const sea = seasonOf(S.day), wx = P.wx || { kind: 'clear', label: 'Clear', icon: '☀' };
     const m = monthOf(S.day), q = S.econ?.snowQ?.q ?? 1, ski = m >= 5 && m <= 8 ? ` · ⛷ ${q > 1.1 ? 'Bumper ski season' : q < 0.8 ? 'Thin ski season' : 'Ski season'}` : '';
