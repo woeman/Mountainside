@@ -63,17 +63,31 @@ export function treeGeometries(seed = 3) {
     crown.push(clump(0.085 + r() * 0.06, x, Math.min(0.93, y), z, k * 1.7 + seed, 1, 0.72)); }
   crown.push(clump(0.11, 0.01, 0.9, 0, 9.1, 1, 0.7));
   const nearG = merge([finish(merge(near), 0, bark), finish(merge(crown), 1, crownShade(cc, 0.26, 0.2), cc, 0.6)]);
+  // near, second ring (a few hundred metres off): the same tree with a plain trunk, three limbs and ten coarse
+  // clumps. The leaf cut-out texture breaks up the coarse outline, and it is a sixth of the triangles.
+  const nearB = [limb(0.02, 0.011, 0, 0, 0, 0.015, 0.62, -0.01, 5)], crownB = [];
+  for (let k = 0; k < 3; k++) nearB.push(limb(0.009, 0.004, 0.01, 0.44 + 0.05 * k, 0, tips[k * 2 % 5][0], tips[k * 2 % 5][1], tips[k * 2 % 5][2], 3));
+  const rb = makeRng(seed + 17).next; // its own sequence, so the other models stay exactly as they were
+  for (let k = 0; k < 9; k++) { const t = tips[k % tips.length], a = rb() * 6.283, d = 0.04 + rb() * 0.06;
+    crownB.push(clump(0.12 + rb() * 0.05, k < 5 ? t[0] : Math.cos(a) * d, Math.min(0.9, k < 5 ? t[1] : 0.74 + rb() * 0.1), k < 5 ? t[2] : Math.sin(a) * d, k * 1.7 + seed, 0, 0.74)); }
+  crownB.push(clump(0.125, 0.01, 0.89, 0, 9.1, 0, 0.7));
+  const nearBG = merge([finish(merge(nearB), 0, bark), finish(merge(crownB), 1, crownShade(cc, 0.26, 0.2), cc, 0.7)]);
   // mid: trunk prism and four crown clumps (kept cheap: tens of thousands are drawn, twice with shadows)
   const mid = [limb(0.022, 0.012, 0, 0, 0, 0, 0.6, 0, 4)], crownM = [];
   for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283 + r() * 0.9, d = 0.09 + r() * 0.07; crownM.push(clump(0.12 + r() * 0.06, Math.cos(a) * d, 0.66 + r() * 0.2, Math.sin(a) * d, k + 2, 0, 0.75)); }
   crownM.push(clump(0.13, 0, 0.86, 0, 7, 0, 0.75));
   const dim = f => (x, y, z) => f(x, y, z).map(v => v * 0.78);
   const midG = merge([finish(merge(mid), 0, bark), finish(merge(crownM), 1, dim(crownShade(cc, 0.25, 0.2)), cc, 0.7)]);
-  // far: one elongated octahedron crown on a stick
-  const farC = indexed(new THREE.OctahedronGeometry(0.22, 0)); farC.scale(1, 1.05, 1); farC.translate(0, 0.72, 0); farC.computeVertexNormals();
-  const farT = limb(0.018, 0.012, 0, 0, 0, 0, 0.5, 0, 3);
-  const farG = merge([finish(farT, 0, bark), finish(farC, 1, dim(crownShade(cc, 0.22, 0.23)), cc, 0.75)]);
-  return [nearG, midG, farG];
+  // mid, second ring (about one to three kilometres off, where most of the mid trees are): one lumpy crown on a
+  // three-sided trunk, 26 triangles for the 88 of the first ring. A crown is ten pixels across at most out there.
+  const midBC = clump(0.235, 0, 0.75, 0, 4.3, 0, 0.88), midBG = merge([finish(limb(0.022, 0.012, 0, 0, 0, 0, 0.6, 0, 3), 0, bark), finish(midBC, 1, dim(crownShade(cc, 0.22, 0.2)), cc, 0.7)]);
+  // far: a crown a few pixels high. It was an eight-triangle double pyramid; from the air and from across a valley
+  // only its upper faces are ever seen, so it is now the four-sided top alone with its rim lowered: 4 triangles.
+  const farC = new THREE.BufferGeometry(); farC.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0.946, 0, 0.235, 0.5, 0, 0, 0.5, 0.235, -0.235, 0.5, 0, 0, 0.5, -0.235]), 3)); farC.setIndex([0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4]); farC.computeVertexNormals();
+  const farG = finish(farC, 1, dim(crownShade(cc, 0.22, 0.23)), cc, 0.75);
+  // what the mid trees cast into the shadow map: the old closed double pyramid, 8 triangles
+  const shC = indexed(new THREE.OctahedronGeometry(0.22, 0)); shC.scale(1, 1.3, 1); shC.translate(0, 0.66, 0); shC.computeVertexNormals(); const shadG = finish(shC, 1, () => [1, 1, 1]);
+  return [nearG, midG, farG, nearBG, midBG, shadG];
 }
 
 // GLSL: per-instance species and variation reshape the one template (iQ.w = species + variation)
@@ -86,7 +100,14 @@ const MORPH = `
   else { float k = (S.y + 0.12) / 0.57; p.y *= k; p.xz *= sp > 0.5 ? 1.6 : 1.0;
     if (sp > 0.5 && sp < 1.5) p.x += sin(p.y * 14.0 + vr * 6.0) * 0.03 + p.y * 0.18 * (vr - 0.5); }
 `;
-const COLOUR = `vColor.rgb *= mix(vec3(1.0), iC, tp.x);`;
+// The town's garden trees (shape 3) are exotics: they turn red, orange and gold through autumn, each at its own
+// time, stand bare and grey in winter, and come back pale green in spring. The gums stay as they are.
+const COLOUR = `vec3 tc = iC; { float spc = floor(iQ.w + 0.001); if (spc > 2.5 && spc < 3.5) { float hA = fract(iQ.y * 7.31 + iQ.z * 3.77);
+    vec3 au = hA < 0.38 ? vec3(0.4, 0.05, 0.015) : hA < 0.72 ? vec3(0.5, 0.27, 0.02) : vec3(0.36, 0.13, 0.02);
+    tc = mix(tc, au, smoothstep(hA * 0.45, hA * 0.45 + 0.45, uSeason.x) * step(0.12, hA));
+    tc = mix(tc, vec3(0.085, 0.07, 0.058), uSeason.y * step(0.3, hA) * 0.9);
+    tc = mix(tc, hA > 0.8 ? vec3(0.5, 0.36, 0.38) : vec3(0.13, 0.24, 0.05), uSeason.z * 0.55); } }
+  vColor.rgb *= mix(vec3(1.0), tc, tp.x);`;
 
 // Meshy AI trees for the trees nearest the camera: a mountain gum for the tall eucalypts and a snow gum for the
 // crooked high-country trees, with real twisted trunks and limbs. They keep the scatter's per-tree colour,
@@ -96,17 +117,26 @@ const MESHY_MORPH = `float sp = floor(iQ.w + 0.001), vr = fract(iQ.w); p.xz *= (
 function treeScatter(world, caps = [18000, 120000]) {
   const q = world.q;
   const D = { low: [250, 1700, 5500, 7500], mid: [350, 2300, 7500, 10000], medium: [350, 2300, 7500, 10000], high: [450, 2800, 9500, 12500] }[q] || [350, 2300, 7500, 10000];
-  const G = TG || (TG = treeGeometries()), [gNear, gMid, gFar] = G, k = q === 'low' ? 0.3 : q === 'high' ? 1 : 0.6;
+  const G = TG || (TG = treeGeometries()), [gNear, gMid, gFar, gNearB, gMidB, gShad] = G, k = q === 'low' ? 0.3 : q === 'high' ? 1 : 0.6;
+  // Six rings of detail. Shadows are cast by the next ring's cheaper model: the shadow map cannot show the
+  // difference, and the shadow pass was half of all the triangles drawn.
+  const NB = Math.round(D[0] * 0.58), MB = Math.round(D[0] + (D[1] - D[0]) * 0.28);
   const R = hasMeshy('mountaingum') && hasMeshy('snowgum') ? { low: 0, mid: 150, medium: 150, high: 210 }[q] ?? 150 : 0;
   const leafMat = { map: leafTexture(), alphaTest: 0.42, side: THREE.DoubleSide };
-  const meshyLevels = R ? [['mountaingum', 0], ['snowgum', 1]].map(([name, sp]) => ({ geo: meshyScatterGeometry(name, 0), near: 0, far: R, shadow: true, dynamic: Math.round(caps[0] * k * 0.35), pad: 30, only: [sp],
-    // a lighter leaf cut-out: the Meshy crowns are already broken into clumps
-    material: { ...leafMat, alphaTest: 0.2 }, glsl: { morph: MESHY_MORPH } })) : [];
+  // the Meshy trees in two rings: the full model (about 1,600 triangles) for the trees right by the camera, its
+  // lighter version (about 570) out to R
+  const RA = Math.round(R * 0.45), mLeaf = { ...leafMat, alphaTest: 0.2 }; // a lighter leaf cut-out: the Meshy crowns are already broken into clumps
+  const meshyLevels = R ? [['mountaingum', 0], ['snowgum', 1]].flatMap(([name, sp]) => [[0, 0, RA, 0.2], [1, RA, R, 0.35]].map(([lod, near, far, cap]) => ({ geo: meshyScatterGeometry(name, lod), near, far, shadow: true,
+    // shadows: the first ring casts the lighter Meshy model, the second the procedural tree of the same size and species
+    ...(lod ? { shadowGeo: gNearB, shadowMaterial: leafMat, shadowGlsl: { morph: MORPH } } : { shadowGeo: meshyScatterGeometry(name, 1), shadowMaterial: mLeaf }),
+    dynamic: Math.round(caps[0] * k * cap), pad: 30, only: [sp], material: mLeaf, glsl: { morph: MESHY_MORPH } }))) : [];
   return new Scatter(world.scene, { key: 'tree', chunk: 960, jitter: 150, wind: !world.reduced, morph: MORPH, colour: COLOUR,
     material: { roughness: 0.88, metalness: 0 }, thin: [D[1] * 0.8, D[2], D[3], 0.42],
-    levels: [...meshyLevels, { geo: gNear, near: 0, far: D[0], shadow: q !== 'low', dynamic: Math.round(caps[0] * k), pad: 50, material: leafMat,
-      glsl: R ? { bandStart: `(floor(iQ.w + 0.001) < 1.5 ? ${R.toFixed(1)} : uBand.x)` } : undefined },
-      { geo: gMid, near: D[0], far: D[1], shadow: q === 'high', dynamic: Math.round(caps[1] * k), pad: 250 }, { geo: gFar, near: D[1], far: 1e9 }] });
+    levels: [...meshyLevels, { geo: gNear, near: 0, far: NB, shadow: q !== 'low', shadowGeo: gNearB, shadowMaterial: leafMat, dynamic: Math.round(caps[0] * k * 0.6), pad: 50, material: leafMat,
+      glsl: R ? { bandStart: `(floor(iQ.w + 0.001) < 1.5 ? ${Math.min(R, NB).toFixed(1)} : uBand.x)` } : undefined },
+      { geo: gNearB, near: NB, far: D[0], shadow: q !== 'low', shadowGeo: gMid, dynamic: Math.round(caps[0] * k), pad: 50, material: leafMat },
+      { geo: gMid, near: D[0], far: MB, shadow: q === 'high', shadowGeo: gShad, dynamic: Math.round(caps[1] * k * 0.5), pad: 250 },
+      { geo: gMidB, near: MB, far: D[1], shadow: q === 'high', shadowGeo: gShad, dynamic: Math.round(caps[1] * k), pad: 250 }, { geo: gFar, near: D[1], far: 1e9 }] });
 }
 let TG = null;
 export function buildForest(world, garden = []) {

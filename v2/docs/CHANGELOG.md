@@ -1,5 +1,72 @@
 # Changelog
 
+## 2.9.1, 4 December 2026: polish round 2 (speed first)
+
+The rules and saves are unchanged. Display and loading only.
+
+* **Trees cost about half as much.** The scatter (`src/render/scatter.js`, `trees.js`) now has six rings of detail
+  instead of three: the full Meshy tree only right by the camera and its lighter model out to about 200 m, a new
+  coarse near tree (a sixth of the triangles) for the next few hundred metres, the old mid tree to about a
+  kilometre, a new 26-triangle mid tree beyond, and a 4-triangle far tree (was 8). Far chunks draw only the trees
+  that survive the distance thinning. **Shadows are cast by stand-ins**: each ring casts the next ring's cheaper
+  model into the shadow map, which cannot show the difference. Rings whose shader code is the same share one
+  compiled program, so there are no more shaders to compile than before.
+* **The first picture comes sooner.** In the web build (`tools/build-web.mjs`, what the OzBot site serves) the
+  page shows the loading screen from its own markup straight away, with a bar that follows the downloads; the
+  program and the six data files download side by side instead of one after the other; and the paintings and
+  portraits are separate files fetched when first shown (and quietly once the game is up), so the program is
+  1.3 MB instead of 5.5 MB. In both builds the title screen no longer waits for the catastrophe library: it is
+  built by the worker while the landscape is built, and a game started before it is ready brings the loading
+  bar back until it is. The one-file `dist/index.html` still opens with a double-click.
+* **The Music slider works again.** Settings, *Music (the radio)*, is the radio's volume, live while dragging;
+  inside OzBot that is the hub's radio. The keyboard list in Settings now matches the keys.
+* **Rain, hail and snow you can see** (`src/render/wxoverlay.js`). One full-screen pass draws three depths of
+  streaks or flakes, big and sparse near the camera and fine far off, with a light veil in heavy weather. Looking
+  straight down, rain shortens to dashes. No textures, no work on the processor, nothing drawn in clear weather.
+* **Brick, stone and boards at real size.** Bricks are 86 mm courses (they were 70% too big) and each band of
+  courses is slid along by whole bricks so the photo does not repeat in a grid; the stone base is finer;
+  weatherboards and vertical boards line up with the photo's own boards.
+* **Building sites show.** A property under construction sits on dark, turned red-brown earth with clods, dry
+  patches and wheel ruts, clearly different from the pale scraped lots and the paddock; lots being built on in
+  the estate get the same churned ground.
+* **Camera pad in the shared look**: teal glass, gold hairline, cream ink (CSS only; `oz-nav.js` is untouched).
+
+## 2.9.0, 4 December 2026: the OzBot polish
+
+The rules and saves are unchanged (same V1 baseline fingerprint; nothing new is written to a save). Display only.
+
+* **One look across OzBot.** The game loads the shared kit (`src/oz-ui.js`, a copy of the hub's) and its bars,
+  dock, panels, buttons and dialogs now use the shared tokens: eucalypt teal, deco gold, ochre and parchment,
+  Cinzel for display and Alegreya Sans for text (`src/ui/theme_oz.css`).
+* **A goal you cannot miss.** A banner at the top centre always says what to do now, read from the real chapter
+  step and act milestones, with a meter for the whole story: five acts, finished with the company solvent. The bar
+  turns amber or red when the company is overdrawn. Click it to fold it away. Sandbox and hub-linked companies get
+  their ambition or the Jindabyne Score instead (`src/story/goal.js`). The objective tracker keeps the detail.
+* **A radio.** Standalone it plays Alpine Country (the five Kurrajong Downs country tracks). Framed by the hub it
+  is the hub's radio, so the music carries on between screens and this page plays none of its own. The generated
+  chords are silent either way, so there is one music source; wind, birds, building sites and effects stay.
+  Rain, storms and bushfires bring in a sound bed under the music.
+* **Seasons you can see, every game day** (`src/render/seasons.js`). The snow line is drawn per pixel and creeps
+  down the range from June, lowest in August, lower on south faces and in a big snow year, and it now whitens the
+  Main Range outside the map as well. Spring greens the open country and fills the creeks with white water (the
+  creeks and rivers are new: one ribbon mesh from the map's drainage lines). Summer cures the grass to gold and
+  brings thunderstorms with lightning, and smoke haze in dry years. In autumn the exotic trees in Jindabyne's
+  gardens turn red and gold, each at its own time; they stand bare in winter and come back pale green.
+  A chip under the date shows the season, the month and the day's weather. The simulation's own events (flood
+  rain, hail, wind, fire, fire-danger warnings) override the day's weather.
+* **Building sites clear to earth.** Where a property is under construction the ground switches to the
+  cleared-earth-and-gravel texture and reads as a brown scar from a distance; a finished one gets lawn.
+* **Ground textures with hashed tiling.** Each ground layer is sampled in two placements picked by a noise mask
+  instead of a two-scale average, so repeats are hidden and both stay sharp. Same number of texture reads.
+* **Photo textures on buildings.** Brick, sandstone, concrete, timber, painted timber, corrugated iron and
+  galvanised iron (512 px) load after the first frames into one texture array shared by every building material.
+  They are applied as grain around their own mean, so each building keeps its colour.
+* **Lighter.** Far-away trees lost a trunk that was under a pixel wide (6 of their 14 triangles): 8 to 20% fewer
+  triangles a frame. Loading is unchanged; the new textures and music load after the first frames. Numbers in
+  `docs/TEST_RESULTS.md`.
+* Builds: `build:web` copies `assets/audio` and `assets/tex` beside the page. The one-file build reads the music
+  from `../assets/audio` and carries the small building textures inside the page.
+
 ## 2.8.0, 29 November 2026: linked to the OzBot map
 
 The standalone game is unchanged: same rules, same saves, same V1 baseline fingerprint.

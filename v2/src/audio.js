@@ -39,7 +39,7 @@ export const AUDIO = {
     this.lake.g.gain.setTargetAtTime(s.lake ?? 0.025, t, 2); this.fire.g.gain.setTargetAtTime(s.fire ? 0.05 : 0, t, 0.8);
     const mood = s.mood || (s.fire ? 'tension' : s.season === 'winter' ? 'winter' : 'calm'); this.mood = mood; },
   schedule() { const c = this.c; if (!c || c.state !== 'running') return; const t = c.currentTime, s = this.state;
-    if (t > this.nextChord - 0.3) { this.chord(CHORDS[this.mood] ? CHORDS[this.mood][this.ci++ % 4] : CHORDS.calm[this.ci++ % 4], this.nextChord, this.mood === 'tension' ? 6 : 8); this.nextChord += this.mood === 'tension' ? 6 : 8; }
+    if (t > this.nextChord - 0.3) { /* with the radio (oz-ui.js) there is one music source: the generated chords stay silent */ if (!this.radioOwnsMusic) this.chord(CHORDS[this.mood] ? CHORDS[this.mood][this.ci++ % 4] : CHORDS.calm[this.ci++ % 4], this.nextChord, this.mood === 'tension' ? 6 : 8); this.nextChord += this.mood === 'tension' ? 6 : 8; }
     if (s.day && s.season !== 'winter' && !s.fire && t > this.nextBird) { this.bird(t + Math.random()); this.nextBird = t + 2.5 + Math.random() * 7; }
     if (s.building && s.running && t > this.nextHit) { this.hammer(t + 0.05); if (Math.random() < 0.15) this.saw(t + 0.4); this.nextHit = t + 0.35 + Math.random() * 1.6; }
   },
@@ -58,6 +58,7 @@ export const AUDIO = {
   saw(at) { const c = this.c, s = c.createBufferSource(); s.buffer = this.white; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 6; const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(this.bus.ambience);
     for (let i = 0; i < 6; i++) { g.gain.setValueAtTime(0.0001, at + i * 0.16); g.gain.exponentialRampToValueAtTime(0.012, at + i * 0.16 + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, at + i * 0.16 + 0.15); } s.start(at); s.stop(at + 1.1); },
   sfx(kind) { const c = this.c; if (!c) return; if (c.state === 'suspended') c.resume(); const t = c.currentTime;
+    if (kind === 'thunder') return this.burst(t + 0.25, 'lowpass', 110, 0.6, 0.4, 2.6, 'ambience');
     if (kind === 'paper') return this.burst(t, 'highpass', 3000, 0.5, 0.06, 0.35);
     if (kind === 'chime') return this.motif('chime');
     if (kind === 'milestone') return this.motif('triumph');

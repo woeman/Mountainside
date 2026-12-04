@@ -1,0 +1,89 @@
+/* ============================================================================================
+   OzBot shared look on Mountainside. Loaded after theme_v2.css. The tokens (--oz-*) come from
+   oz-ui.js (OzUI.theme()): art deco eucalypt teal, gold, ochre and parchment, Cinzel for display
+   and Alegreya Sans for text. The V2 variables are pointed at those tokens, so every bar, panel,
+   button and dialog follows; the rest of this file is the alpine deco detail on top.
+   ============================================================================================ */
+:root{
+  --brass:var(--oz-gold);--amber:var(--oz-gold);--amber2:var(--oz-gold-hi);--char:var(--oz-ink);--parch:var(--oz-cream);
+  --teal:var(--oz-teal-hi);--euc:var(--oz-teal);--forest:#12211f;--rust:var(--oz-ochre);--red:#b9492f;--green:#3f7a63;--blue:#4f7f8f;
+  --glass:var(--oz-panel);--glass2:rgba(20,33,31,.94);--gline:var(--oz-line);--gtext:var(--oz-cream);--gtext2:#b9af98;
+  --ink:#16201f;--ink2:#4f5a55;--paper:#ece1c6;--paper2:#dfd2b3;--card:#f6eedb;--line:#cdbb8f;
+  --serif:var(--oz-font-display);--font:var(--oz-font);--r:var(--oz-r);
+  --shadow:var(--oz-shadow);
+}
+html,body{background:#0d1716;font-family:var(--oz-font)}
+body,button,input,select,textarea{font-family:var(--oz-font)}
+body{font-size:15px}
+/* Cinzel is a capitals face with no italic: the italic lines use Alegreya Sans, and big titles sit a little smaller */
+.mtitle em,.tag,.lt small,.artnote{font-family:var(--oz-font);font-style:italic}
+.mtitle{width:max-content;max-width:92vw;font-size:clamp(34px,4.5vw,66px);letter-spacing:.08em;font-weight:700;background:linear-gradient(#fbf3dc,#e9d7a6 60%,#d6b262);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 6px 26px rgba(0,0,0,.5))}
+.mtitle span,.mtitle em{-webkit-text-fill-color:initial;color:var(--oz-gold)}.mtitle em{color:#e2d5b4}
+.lt{font-family:var(--oz-font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--oz-cream)}
+.ph h2{font-size:21px;letter-spacing:.05em;font-weight:700}
+#objt .actt{font-size:16px;letter-spacing:.05em;font-weight:700}
+h1,h2,h3{letter-spacing:.04em}
+/* chrome: deco gold hairline under the glass bars, teal wash in the glass */
+.tb,#tools,#objt,.rcard,#legend,#ovmenu,.toast{background:linear-gradient(180deg,rgba(26,44,42,.92),rgba(16,27,26,.9));border-color:var(--oz-line)}
+.tb{box-shadow:var(--oz-shadow),inset 0 -1px 0 rgba(214,178,98,.28)}
+.brand{font-family:var(--oz-font-display);letter-spacing:.2em;color:var(--oz-gold-hi);font-size:15px}.brand small{color:var(--oz-cream-2)}
+.stat small{font-family:var(--oz-font);letter-spacing:.12em;text-transform:uppercase;color:var(--oz-gold);font-size:9.5px;font-weight:700}
+.stat b{font-size:15px}
+.time button.on{background:linear-gradient(var(--oz-gold-hi),var(--oz-gold));color:#1b160a}
+#tools{border-radius:12px;padding:6px}
+#tools button{font-family:var(--oz-font);font-weight:600;font-size:11.5px}
+#tools button.on{background:rgba(214,178,98,.2);box-shadow:inset 0 -2px 0 var(--oz-gold)}
+#tools button.hq{color:var(--oz-gold-hi)}
+/* buttons on the shared tokens */
+.btn{font-family:var(--oz-font);font-weight:700;border-radius:var(--oz-r-sm);background:linear-gradient(#2a3a37,#1d2a28);color:var(--oz-cream);border:1px solid var(--oz-line);transition:background .15s,border-color .15s,transform .08s}
+.btn:hover{background:linear-gradient(#33463f,#22322f);border-color:var(--oz-gold)}
+.btn:active{transform:translateY(1px)}
+.btn.go,.btn.pri{background:linear-gradient(var(--oz-gold-hi),var(--oz-gold));color:#1b160a;border-color:var(--oz-gold-hi)}
+.btn.go:hover,.btn.pri:hover{background:linear-gradient(#f7e2a8,var(--oz-gold-hi))}
+.btn.warn{background:linear-gradient(#d0694a,#a8452c);border-color:#e08a6e;color:#fff}
+.mlist button{font-family:var(--oz-font);border-radius:var(--oz-r-sm);border-color:var(--oz-line);background:rgba(16,28,27,.55)}
+.mlist button:hover{background:rgba(47,111,104,.5);border-color:var(--oz-gold)}
+.mlist button.main{background:linear-gradient(var(--oz-gold-hi),var(--oz-gold));color:#1b160a;border-color:var(--oz-gold-hi)}
+/* documents (panels, modals) stay parchment, with a deco gold rule and corner marks */
+#panel,.mbox{border:1px solid rgba(156,122,53,.55);box-shadow:0 18px 50px rgba(5,10,9,.55),inset 0 0 0 3px rgba(246,238,219,.9),inset 0 0 0 4px rgba(156,122,53,.35)}
+.ph{background:linear-gradient(#f8f0dc,#eee2c4);border-bottom:2px solid var(--oz-gold);position:relative}
+.ph::after{content:"";position:absolute;left:14px;right:14px;bottom:-5px;height:1px;background:rgba(156,122,53,.5)}
+.ph h2{color:#1f3d39}
+.tabs button.on{border-bottom-color:var(--oz-teal);color:#1f3d39;font-weight:700}
+#dlg .dline,.dline{font-family:var(--oz-font)}
+.pin{font-family:var(--oz-font);font-weight:700;border-radius:3px}
+.toast{border-left-color:var(--oz-gold)}
+/* ---------- the goal banner (OzUI.goal), top centre, always there while a game is open ---------- */
+#ozgoal{position:absolute;left:50%;top:60px;transform:translateX(-50%);z-index:6;width:min(580px,calc(100vw - 20px));pointer-events:none}
+#ozgoal[hidden]{display:none}
+#ozgoal .oz-goal{pointer-events:auto;max-width:none;background:linear-gradient(180deg,rgba(28,52,49,.95),rgba(15,27,26,.94));border-color:var(--oz-line-strong);padding:9px 16px 10px 13px}
+#ozgoal .oz-goal__icon{font:700 14px/1 var(--oz-font-display)}
+#ozgoal .oz-goal__title{font-size:15px}
+#ozgoal .oz-goal.is-collapsed{padding-top:6px;padding-bottom:7px}
+#ozgoal .oz-goal.is-collapsed .oz-kicker{display:none}
+#ozgoal .oz-goal.is-collapsed .oz-goal__title{margin:0 0 4px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ozgoal .oz-goal.is-collapsed .oz-goal__icon{width:26px;height:26px}
+body.has-ozgoal #cat{top:150px}
+/* an open panel (440 px on the right) pushes the banner left so neither covers the other */
+#panel.open~#ozgoal{left:350px;transform:none;width:min(580px,calc(100vw - 820px))}
+@media (max-width:1250px){#panel.open~#ozgoal{display:none}}
+@media (max-width:1180px){#ozgoal{left:350px;right:10px;transform:none;width:auto}}
+@media (max-width:820px){#ozgoal{left:10px;top:auto;bottom:150px}}
+/* ---------- season and weather chip, in the date block of the top bar ---------- */
+.wxchip{white-space:nowrap;align-items:center;padding:5px 10px}
+.wxchip .oz-chip{font-size:13px;padding:6px 12px;background:rgba(77,152,142,.16)}
+.wxchip .oz-chip b{font-weight:700;color:var(--oz-gold-hi)}
+.wxchip .oz-chip[data-wx=snow]{background:rgba(215,226,232,.2)}.wxchip .oz-chip[data-wx=fire],.wxchip .oz-chip[data-wx=firedanger],.wxchip .oz-chip[data-wx=smoke]{background:rgba(192,98,58,.28);border-color:var(--oz-ochre-hi)}
+.wxchip .oz-chip[data-wx=storm],.wxchip .oz-chip[data-wx=flood],.wxchip .oz-chip[data-wx=hail],.wxchip .oz-chip[data-wx=rain]{background:rgba(82,118,138,.3)}
+/* ---------- the radio, bottom right above the camera pad ---------- */
+#ozradio{position:fixed;right:14px;bottom:14px;z-index:21}
+#ozradio[hidden]{display:none}
+#ozradio .oz-radio{background:linear-gradient(180deg,rgba(26,44,42,.94),rgba(16,27,26,.94))}
+@media (max-width:1100px){#ozradio .oz-radio input[type=range]{display:none}}
+/* ---------- the camera pad (render/oz-nav.js) on the shared tokens: teal glass, gold hairline, cream ink ---------- */
+#navPad.oz-nav{--oz-nav-panel:linear-gradient(180deg,rgba(26,44,42,.94),rgba(16,27,26,.92));--oz-nav-edge:var(--oz-line);--oz-nav-ink:var(--oz-cream);--oz-nav-accent:var(--oz-gold);
+  border-radius:12px;box-shadow:var(--oz-shadow),inset 0 -1px 0 rgba(214,178,98,.28)}
+#navPad.oz-nav button{font-family:var(--oz-font);font-weight:700;background:rgba(246,238,219,.06);border-color:rgba(214,178,98,.34);border-radius:var(--oz-r-sm,7px);transition:background .12s,border-color .12s}
+#navPad.oz-nav button:hover{background:rgba(47,111,104,.5);border-color:var(--oz-gold)}
+#navPad.oz-nav button:active{background:linear-gradient(var(--oz-gold-hi),var(--oz-gold));color:#1b160a}
+#navPad .oz-nav-help{background:linear-gradient(180deg,rgba(26,44,42,.97),rgba(16,27,26,.96));border-color:var(--oz-line);box-shadow:var(--oz-shadow)}

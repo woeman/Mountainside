@@ -25,6 +25,9 @@ import { buildFarms } from './farms.js';
 import { buildConstruction } from './construction.js';
 import { hasMeshy, meshyGeometry, meshyTexture } from './meshy.js';
 import { uNight as archNight } from './materials.js';
+import { SEASON_U } from './scatter.js';
+import { loadArchTextures } from './archtex.js';
+import { WxOverlay } from './wxoverlay.js';
 
 const { W, H, CELL } = T;
 export const VX = { ex: 1.0 }; // vertical exaggeration (display only)
@@ -59,7 +62,9 @@ export class World {
     const c = this.controls = new MapControls(this.camera, r.domElement);
     c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = 1.45; c.minDistance = 35; c.maxDistance = 32000; c.screenSpacePanning = false; c.zoomSpeed = 1.1;
     c.target.set(1200, 30, 900);
-    this.buildSky(); this.buildLights(); this.buildTerrain(); this.buildWater(); this.buildRoads(); this.buildExisting(); this.mainStreet = buildMainStreet(this); this.buildTrees(); this.buildLabels(); this.buildDynamic(); this.buildLife(); this.estate = new Estate(this); this.mainStreet.settle(); this.construction = buildConstruction(this);
+    /* the year on the land (seasons.js): uSnow = snow line (world Y), cover 0..1, raggedness (m); uSeaT = spring flush, summer curing, creek flow, time */
+    this.uSea = { uSnow: { value: new THREE.Vector4(2000, 0, 130, 0) }, uSeaT: { value: new THREE.Vector4(0, 0, 0.2, 0) } }; this.wetK = 0; this.cloudK = 0; this.hazeK = 0; this.stormK = 0; this.flash = 0;
+    this.buildSky(); this.buildLights(); this.buildTerrain(); this.buildWater(); this.buildRoads(); this.buildCreeks(); this.buildExisting(); this.mainStreet = buildMainStreet(this); this.buildTrees(); this.buildLabels(); this.buildDynamic(); this.buildLife(); this.estate = new Estate(this); this.mainStreet.settle(); this.construction = buildConstruction(this);
     this.overlay = null;
     window.addEventListener('resize', () => this.resize());
     this.hover = { gx: -1, gy: -1 };
@@ -118,10 +123,10 @@ export class World {
     const G = this.ground = new Ground(this), gq = this.q === 'low' ? 0 : 1;
     const m = this.tMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, flatShading: false });
     const lakeY = wy(T.LAKE + 0.6);
-    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det }; sh.uniforms.uLakeY = { value: lakeY }; Object.assign(sh.uniforms, G.u); Object.assign(sh.uniforms, { uBand: { value: this.bandTex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half } });
+    m.onBeforeCompile = sh => { sh.uniforms.uDetail = { value: det }; sh.uniforms.uLakeY = { value: lakeY }; Object.assign(sh.uniforms, G.u); Object.assign(sh.uniforms, this.uSea); Object.assign(sh.uniforms, { uBand: { value: this.bandTex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ovl; attribute vec2 aux; attribute float shoreD; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOvl = ovl; vAux = aux; vShore = shoreD; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;\n' + GROUND_PARS + 'float gNearW = 0.0, gHgt = 0.0;' + SCRUB_GLSL)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform float uLakeY; uniform vec4 uSnow; uniform vec4 uSeaT; uniform sampler2D uBand; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; varying vec4 vOvl; varying vec2 vAux; varying vec3 vWp; varying vec3 vWn; varying float vShore;\n' + GROUND_PARS + 'float gNearW = 0.0, gHgt = 0.0;' + SCRUB_GLSL)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           // fine ground relief close to the camera: a bump from two octaves of the detail noise, stronger on open,
           // steeper ground (rock and tussock) and fading out with distance, so slopes read as rough ground, not a sheet
@@ -208,11 +213,17 @@ export class World {
               float dens = 0.34 + 0.45 * mwS.g + 0.2 * mwS.a;
               float sA = scrubL(vWp.xz, cs, dens, fp), sB = scrubL(vWp.xz + 17.3, cs * 2.0, dens, fp), sk = mix(sA, sB, bl);
               c0 *= 1.0 - kS * sk * 0.55; } }
+          // the season on open ground: the spring flush greens it, summer cures the grass to gold (the image is from March)
+          { float openS = (1.0 - tree) * (1.0 - steep); c0 *= mix(vec3(1.0), vec3(0.8, 1.1, 0.62), uSeaT.x * 0.6 * openS) * mix(vec3(1.0), vec3(1.2, 1.05, 0.68), uSeaT.y * 0.5 * openS); }
           diffuseColor.rgb = c0 * mix(vAux.x, 1.0, 0.6 * gNearW);   // the 30 m valley shading would smear over the sharp ground
           vec3 oc = vOvl.rgb * (0.9 + 0.2 * d2);
           // lawns and paddocks are not one flat green: drier yellowed patches, darker damp hollows and mown texture
           float lawn = step(vOvl.b * 1.25, vOvl.g) * step(vOvl.r * 1.05, vOvl.g);
           oc *= mix(vec3(1.0), mix(vec3(0.8, 0.88, 0.78), vec3(1.22, 1.08, 0.78), smoothstep(0.3, 0.75, d5)) * (0.9 + 0.2 * d4), lawn * near);
+          // turned earth on a building site (the red-brown overlay): clods, lighter dry patches and wheel ruts, not a flat wash
+          { float earthK = step(vOvl.g * 1.5, vOvl.r) * step(vOvl.b * 1.5, vOvl.g) * near;
+            if (earthK > 0.0) { float rut = smoothstep(0.36, 0.5, abs(fract((vWp.x * 0.8 + vWp.z * 0.6) / 2.6 + (d5 - 0.5) * 1.4) - 0.5)) * step(0.45, d2);
+              oc *= mix(1.0, (0.62 + 0.8 * d4) * (0.85 + 0.4 * d5) * (1.0 - 0.3 * rut), earthK); } }
           diffuseColor.rgb = mix(diffuseColor.rgb, oc, vOvl.a);
           // the lake's draw-down shore: pale granite sand and gravel from the water up to a few metres above it, a
           // darker wet band right at the waterline, pebbly texture close up, and a ragged edge into the grass above
@@ -225,8 +236,15 @@ export class World {
           float wet = 1.0 - smoothstep(0.15, 1.1, hA + (d2 - 0.5) * 0.4);
           sand *= 1.0 - 0.42 * wet;
           diffuseColor.rgb = mix(diffuseColor.rgb, sand * vAux.x, shoreBand * 0.92);
-          float bed = smoothstep(-0.2, -1.6, hA) * smoothstep(5.0, -25.0, vShore); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.08) * (0.8 + 0.3 * sn2), 0.75 * bed);   // lake bed seen through the shallows`); };
-    m.customProgramCacheKey = () => 'terrain-imagery-v4-' + gq;
+          float bed = smoothstep(-0.2, -1.6, hA) * smoothstep(5.0, -25.0, vShore); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.08) * (0.8 + 0.3 * sn2), 0.75 * bed);   // lake bed seen through the shallows
+          // seasonal snow, per pixel: above the snow line, lower on south faces, ragged at the edge, thin on rock and
+          // under the canopy just above the line (the trees stand dark out of it)
+          { float sn3 = texture2D(uDetail, vWp.xz / 211.0).r + 0.5 * texture2D(uDetail, vWp.xz / 37.0).r - 0.75;
+            float sH = vWp.y - uSnow.x + sn3 * uSnow.z + vWn.z * 160.0;
+            float sK = smoothstep(0.0, 110.0, sH) * uSnow.y; sK *= (1.0 - 0.55 * steep) * (1.0 - 0.45 * tree * (1.0 - smoothstep(150.0, 400.0, sH)));
+            sK = smoothstep(0.25, 0.75, sK + ((d4 - 0.5) * 0.35 * near + (d2 - 0.5) * 0.2) * smoothstep(0.0, 0.3, sK));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.96) * (0.9 + 0.1 * d2), sK * step(0.5, hA)); }`); };
+    m.customProgramCacheKey = () => 'terrain-imagery-v5-' + gq;
     const mesh = this.terrain = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = this.q === 'high'; this.scene.add(mesh);
     this.buildRegion();
     this.colourTerrain(0, 1);
@@ -276,9 +294,9 @@ export class World {
     // band texture coordinates from world x/z: u east, v north (image rows run south)
     this.bandU = { off: new THREE.Vector2(W * CELL / 2 + (M.E0 - B.E0), H * CELL / 2 + (B.N1 - M.N1)), size: new THREE.Vector2(B.w, B.h), half: new THREE.Vector2(halfW, halfH), pad: B.pad };
     const m = this.regionMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
-    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uDetail: { value: this.detailTex }, uBand: { value: btex }, uCover: { value: ctex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half }, uPad: { value: B.pad } });
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, this.uSea); Object.assign(sh.uniforms, { uDetail: { value: this.detailTex }, uBand: { value: btex }, uCover: { value: ctex }, uBOff: { value: this.bandU.off }, uBSize: { value: this.bandU.size }, uHalf: { value: this.bandU.half }, uPad: { value: B.pad } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; uniform sampler2D uBand; uniform sampler2D uCover; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; uniform float uPad; varying float vFade; varying vec3 vWp; varying vec3 vWn;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uSnow; uniform vec4 uSeaT; uniform sampler2D uDetail; uniform sampler2D uBand; uniform sampler2D uCover; uniform vec2 uBOff; uniform vec2 uBSize; uniform vec2 uHalf; uniform float uPad; varying float vFade; varying vec3 vWp; varying vec3 vWn;')
         .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 bUv = vec2((vWp.x + uBOff.x) / uBSize.x, 1.0 - (vWp.z + uBOff.y) / uBSize.y);
         float dEdge = max(abs(vWp.x) - uHalf.x, abs(vWp.z) - uHalf.y), bw = 1.0 - smoothstep(uPad * 0.62, uPad * 0.92, dEdge);
@@ -295,9 +313,13 @@ export class World {
         float lumR = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float water = max(smoothstep(0.35, 0.65, cov.g) * bw, (1.0 - bw) * (1.0 - smoothstep(0.004, 0.009, lumR)) * smoothstep(0.985, 0.998, vWn.y));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.075, 0.11), water);
+        // the season, as on the map: flush and curing on open country, snow on the ranges (the Main Range to the west whitens first)
+        { float openS = (1.0 - tree) * (1.0 - steep) * (1.0 - water); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 1.1, 0.62), uSeaT.x * 0.6 * openS) * mix(vec3(1.0), vec3(1.2, 1.05, 0.68), uSeaT.y * 0.5 * openS);
+          float sH = vWp.y - uSnow.x + (rd + 0.5 * rd2 - 0.75) * uSnow.z + vWn.z * 160.0, sK = smoothstep(0.0, 110.0, sH) * uSnow.y * (1.0 - 0.55 * steep) * (1.0 - water);
+          sK = smoothstep(0.25, 0.75, sK + (d2 - 0.5) * 0.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.96), sK); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.14, 0.1), vFade);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, water);'); };
-    m.customProgramCacheKey = () => 'region-terrain-v2';
+    m.customProgramCacheKey = () => 'region-terrain-v3';
     const mesh = this.region = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; this.scene.add(mesh);
   }
   // trees in the near band, from its cover image: thinner than on the map, and fewer further out
@@ -310,14 +332,14 @@ export class World {
     try { const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0); this.imgPx = cx.getImageData(0, 0, cv.width, cv.height).data; this.imgW = cv.width; this.imgH = cv.height; } catch (e) { return; }
     this.ground?.setImagery(this.imgPx, this.imgW, this.imgH);
     if (this.ground?.mat) { this.paddockTrees = buildPaddockTrees(this, this.ground.mat, this.imgW, this.imgH); this.stats = { ...(this.stats || {}), paddockTrees: this.paddockTrees.count }; this.estate?.reapply(); }
-    this.recolourTrees(); this.scatterAt = null; this.emit('imagery');
+    this.siteKey = null; this.recolourTrees(); this.scatterAt = null; this.emit('imagery');
   }
   // linear RGB of the satellite image at a grid position (3x3 average to avoid speckle)
   imgCol(gx, gy, out) { const px = this.imgPx; if (!px) return null; const sx = this.imgW / W, sy = this.imgH / H; let r = 0, g = 0, b = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = clamp((gx * sx + dx) | 0, 0, this.imgW - 1), y = clamp((gy * sy + dy) | 0, 0, this.imgH - 1), o = (y * this.imgW + x) * 4; r += px[o]; g += px[o + 1]; b += px[o + 2]; }
     const L = v => { v /= 9 * 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; out = out || [0, 0, 0]; out[0] = L(r); out[1] = L(g); out[2] = L(b); return out; }
   recolourTrees() { if (this.forest && this.imgPx) tintForest(this.forest, this); if (this.paddockTrees && this.imgPx) tintForest(this.paddockTrees, this); }
-  colourTerrain(day, snowQ, scorched) {
+  colourTerrain(day, snowQ, scorched) { this.lastTerr = [day, snowQ, scorched]; const sites = this.siteCells, earth = [0.2, 0.112, 0.058]; /* freshly turned clay: a deeper red-brown than the pale scraped lots and the paddock, so a site under construction shows from the air */
     const m = monthOf(day); this.farms?.setMonth(m); this.shrubs?.setMonth(m); const col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
     const green = [0, 0, 0, .05, .2, .35, .45, .55, .65, .6, .35, .1][m];
     const dry = [.85, .85, .7, .5, .3, .18, .12, .12, .18, .3, .55, .75][m];   // summer curing of grass
@@ -346,7 +368,8 @@ export class World {
       let oa = 0, oc = grassG; if ((l === 30 || l === 40) && green > 0) { oa = green * 0.32; oc = grassG; }
       if (T.water[i]) { oa = .85; oc = shore; }
       if (T.bcount[i] || l === 50 || this.nearB[i]) { oa = Math.max(oa, T.bcount[i] ? .85 : this.nearB[i] === 2 ? .75 : this.nearB[i] === 1 ? .55 : .5); oc = garden; }
-      if (e > snowLine) { const t = clamp(clamp((e - snowLine) / 140, 0, 1) * (s > 35 ? .4 : 1) * (0.75 + n), 0, 1); if (t > oa) { oa = t * .95; oc = snow; } }
+      /* snow is drawn per pixel by the terrain shader now (setSeason), so the snow line moves a little every day */
+      if (sites && sites.has(i)) { if (sites.get(i) === 2) { oa = 0.8; oc = earth; } else if (oa < 0.5) { oa = 0.5; oc = garden; } }   /* a site being built reads as cleared earth from far off too */
       if (scorched && scorched[i]) { const t = scorched[i] / 255 * .85; if (t > oa) { oa = t; oc = burnt; } }
       ov[v * 4] = oc[0]; ov[v * 4 + 1] = oc[1]; ov[v * 4 + 2] = oc[2]; ov[v * 4 + 3] = oa;
     }
@@ -431,6 +454,34 @@ export class World {
     this.roads = new THREE.Mesh(g, m); this.roads.receiveShadow = true; this.scene.add(this.roads);
     // route list for traffic: major roads only
     this.routes = T.ROADS.filter(r => r.k <= 3 && r.p.length >= 6).map(r => { const pts = []; for (let k = 0; k < r.p.length; k += 2) pts.push(new THREE.Vector3(T.gx2wx(r.p[k]), wy(T.elevAt(r.p[k], r.p[k + 1])) + 3, T.gy2wz(r.p[k + 1]))); return pts; });
+  }
+  // Creeks and rivers from the map's drainage lines, as one ribbon mesh: thin trickles in late summer, swollen and
+  // white with snow melt in spring (uSeaT.z, set by setSeason). The width is applied in the vertex shader.
+  buildCreeks() {
+    const pos = [], dir = [], cr = [], ind = []; let vi = 0;
+    for (const r of T.RIVERS) { const p = r.p, big = r.c === 'river' ? 1 : 0, hw = big ? 5 : 1.6; let run = [];
+      const flush = () => { if (run.length > 1) { let along = 0; for (let k = 0; k < run.length; k++) { const a = run[Math.max(0, k - 1)], b = run[Math.min(run.length - 1, k + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+            if (k) along += Math.hypot(run[k][0] - run[k - 1][0], run[k][1] - run[k - 1][1]) * CELL; const [x, y] = run[k], h = wy(T.elevAt(x, y)) + 0.5, end = k === 0 || k === run.length - 1 ? 0 : 1;
+            for (const sd of [-1, 1]) { pos.push(T.gx2wx(x), h, T.gy2wz(y)); dir.push(-dy * sd * hw * end, 0, dx * sd * hw * end); cr.push(sd, along, big); }
+            if (k > 0) { const o = vi + (k - 1) * 2; ind.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } } vi += run.length * 2; } run = []; };
+      for (let k = 0; k + 3 < p.length; k += 2) { const x0 = p[k], y0 = p[k + 1], x1 = p[k + 2], y1 = p[k + 3], L = Math.hypot(x1 - x0, y1 - y0) * CELL, n = Math.max(1, Math.ceil(L / 18));
+        for (let j = 0; j < n; j++) { const x = x0 + (x1 - x0) * j / n, y = y0 + (y1 - y0) * j / n; if (x < 1 || y < 1 || x > W - 2 || y > H - 2 || T.water[T.idx(x, y)] || T.dlake[T.idx(x, y)] < 20) { flush(); continue; } run.push([x, y]); } }
+      flush(); }
+    if (!ind.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('cdir', new THREE.Float32BufferAttribute(dir, 3)); g.setAttribute('cr', new THREE.Float32BufferAttribute(cr, 3)); g.setIndex(ind);
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v, i) => i % 3 === 1 ? 1 : 0), 3));
+    const m = new THREE.MeshStandardMaterial({ color: 0x1f4a52, roughness: 0.18, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, this.uSea);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 cdir; attribute vec3 cr; uniform vec4 uSeaT; varying vec3 vCr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCr = cr; transformed += cdir * (0.4 + 1.5 * uSeaT.z);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uSeaT; varying vec3 vCr;').replace('#include <map_fragment>', `#include <map_fragment>
+        float a = abs(vCr.x), flow = uSeaT.z, fw = fwidth(vCr.y) + 0.001;
+        // white water: streaks running downstream, more of them the fuller the creek; faded out where they would alias
+        float st = sin(vCr.y * 0.9 - uSeaT.w * (1.5 + 2.5 * flow) + sin(vCr.x * 4.0 + vCr.y * 0.13) * 2.0) * 0.5 + 0.5;
+        float white = smoothstep(0.72, 0.95, st) * smoothstep(0.25, 0.9, flow) * (1.0 - smoothstep(0.5, 2.5, fw)) * (1.0 - a * 0.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.8, 1.25, flow), vec3(0.72, 0.8, 0.82), white * 0.7);
+        diffuseColor.a = (1.0 - smoothstep(0.55, 1.0, a)) * mix(0.55, 0.9, clamp(flow, 0.0, 1.0));`); };
+    m.customProgramCacheKey = () => 'creeks-v1';
+    this.creeks = new THREE.Mesh(g, m); this.creeks.renderOrder = 1; this.creeks.frustumCulled = false; this.scene.add(this.creeks); this.stats = { ...(this.stats || {}), creekTris: ind.length / 3 };
   }
   // the real town from OSM footprints, in detail (town.js); exList is kept for anything that lists them
   buildExisting() { this.wy = wy; const t0 = performance.now(); this.exList = T.BUILDINGS.filter(b => b[2] * b[3] >= 25); this.town = buildTown(this);
@@ -539,7 +590,8 @@ export class World {
     heli.add(body, glass, tail, fin, skid, rotor); heli.scale.setScalar(2.2); heli.visible = false; heli.traverse(o => o.castShadow = true); this.scene.add(heli);
     // particles for smoke / rain / snow
     const pg = new THREE.BufferGeometry(); const N = 2400; pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); this.pN = N;
-    this.particles = new THREE.Points(pg, new THREE.PointsMaterial({ size: 3, transparent: true, opacity: .7, color: 0xffffff, depthWrite: false, sizeAttenuation: true })); this.particles.visible = false; this.particles.frustumCulled = false; this.scene.add(this.particles);
+    this.particles = new THREE.Points(pg, new THREE.PointsMaterial({ size: 3, transparent: true, opacity: .75, color: 0xffffff, depthWrite: false, sizeAttenuation: false /* sizes in pixels: rain and snow stay visible from any height */ })); this.particles.visible = false; this.particles.frustumCulled = false; this.scene.add(this.particles);
+    this.wxOverlay = new WxOverlay(this.scene); /* rain, hail and snow across the picture (wxoverlay.js) */
     const sg = new THREE.BufferGeometry(); const SN = 900; sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 3), 3)); this.smokeN = SN; this.smokeSeed = Array.from({ length: SN }, () => [Math.random(), Math.random(), Math.random()]);
     const smTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); const gr = x.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
     this.smoke = new THREE.Points(sg, new THREE.PointsMaterial({ size: 260, map: smTex, transparent: true, opacity: .32, color: 0x6c5f55, depthWrite: false })); this.smoke.visible = false; this.smoke.frustumCulled = false; this.scene.add(this.smoke);
@@ -557,8 +609,18 @@ export class World {
     this.ovMesh.visible = true;
   }
   // ----- player buildings -----
+  // Building sites on the ground: where a player's property is under construction the land is cleared to bare earth
+  // and gravel (ground texture and the far colour); a finished one gets lawn and garden. Repainted only when the
+  // list changes.
+  markSites(S) {
+    if (!this.ground?.mat) return; const list = [], cells = new Map();
+    for (const p of S.props) { if (p.owner !== 'player' && !p.projId) continue; const b = p.status === 'construction' ? 1 : 0; list.push([p.gx, p.gy, b, p.id]);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = Math.floor(p.gx) + dx, y = Math.floor(p.gy) + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const d = Math.hypot(x + 0.5 - p.gx, y + 0.5 - p.gy); if (d > 1.1) continue; const i = y * W + x; cells.set(i, Math.max(cells.get(i) || 0, b ? 2 : 1)); } }
+    const key = list.map(l => l[3] + ':' + l[2]).join(','); if (key === (this.siteKey ?? '')) return; this.siteKey = key; this.siteCells = cells;
+    this.ground.paintSites(list); if (this.lastTerr) this.colourTerrain(...this.lastTerr);
+  }
   syncProps(S, night) {
-    const seen = new Set(); this.estate?.sync(S);
+    const seen = new Set(); this.estate?.sync(S); this.markSites(S);
     for (const p of S.props) { if (p.owner !== 'player' && !p.projId) continue; seen.add(p.id);
       const key = `${p.status}|${stageOf(p)}|${(p.dmg || 0) > 0.6 ? 'x' : (p.dmg || 0) > 0.05 ? 'd' : ''}|${p.std}|${p.owner}|${JSON.stringify(p.mit || {})}`;
       let e = this.propMeshes.get(p.id); if (e && e.key === key) continue;
@@ -668,27 +730,29 @@ export class World {
     const night = clamp((4 - elevA) / 10, 0, 1); this.night = night;
     this.sun.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevA), THREE.MathUtils.degToRad(az));
     const smokeK = this.fireActive ? 1 : 0;
-    this.sky.material.uniforms.sunPosition.value.copy(this.sun); this.sky.material.uniforms.turbidity.value = 4 + smokeK * 14 + (this.weather === 'rain' ? 8 : 0);
-    const d = this.dir; d.position.copy(c.target).addScaledVector(this.sun, 15000); d.target.position.copy(c.target); d.intensity = (2.6 * clamp(elevA / 18, 0, 1) + 0.05) * (1 - 0.45 * smokeK) * (this.weather === 'rain' ? 0.45 : 1);
-    d.color.setHSL(0.09, 0.6, clamp(0.55 + elevA / 120, 0.5, 0.95)); if (smokeK) d.color.setHex(0xffb070);
+    this.sky.material.uniforms.sunPosition.value.copy(this.sun); this.sky.material.uniforms.turbidity.value = 4 + smokeK * 14 + this.wetK * 9 + this.cloudK * 4 + this.hazeK * 11;
+    const d = this.dir; d.position.copy(c.target).addScaledVector(this.sun, 15000); d.target.position.copy(c.target); d.intensity = (2.6 * clamp(elevA / 18, 0, 1) + 0.05) * (1 - 0.45 * smokeK) * (1 - 0.6 * this.wetK) * (1 - 0.3 * this.cloudK) * (1 - 0.3 * this.hazeK);
+    d.color.setHSL(0.09, 0.6, clamp(0.55 + elevA / 120, 0.5, 0.95)); if (smokeK) d.color.setHex(0xffb070); else if (this.hazeK) d.color.lerp(this.hazeSun || (this.hazeSun = new THREE.Color(0xffa860)), this.hazeK * 0.7);
     const dist = this.camera.position.distanceTo(c.target), sh = clamp(dist * 0.9, 900, 9000); const scam = d.shadow.camera; if (Math.abs(scam.right - sh) > 50) { scam.left = -sh; scam.right = sh; scam.top = sh; scam.bottom = -sh; scam.updateProjectionMatrix(); }
     this.hemi.intensity = 0.14 + 0.86 * (1 - night); this.renderer.toneMappingExposure = 0.5 - night * 0.24;
+    /* lightning in a thunderstorm: a double flash now and then (not with reduced motion) */
+    if (this.stormK && !this.reduced) { if (this.flash > 0) this.flash -= dt * 3.2; else if (Math.random() < dt * 0.22) { this.flash = 1; this.emit('thunder'); } const fl = this.flash > 0.72 || (this.flash > 0.3 && this.flash < 0.45) ? 1 : 0; this.hemi.intensity += fl * 2.6; this.renderer.toneMappingExposure += fl * 0.12; } else this.flash = 0;
     // distance haze: blue-grey by day, warm near sunrise and sunset, deep blue at night; it also tints the lowest sky
     const low = clamp(1 - Math.abs(elevA - 4) / 16, 0, 1), fogC = this.fogC || (this.fogC = new THREE.Color()), warm = this.warmC || (this.warmC = new THREE.Color());
     fogC.setHSL(0.585, 0.36, 0.63 - night * 0.5); warm.setHSL(0.075, 0.52, 0.62 - night * 0.36); fogC.lerp(warm, low * 0.8 * (1 - night * 0.6));
-    const mist = this.mist || 0; if (mist && !smokeK) { const mc = (this.mistC || (this.mistC = new THREE.Color())).setHex(0xc9d2d6).lerp(warm, low * 0.7); fogC.lerp(mc, mist * 0.5 * (1 - night)); }
-    if (smokeK) fogC.setHex(0x8d7a68); if (this.weather === 'rain') fogC.lerp(this.rainC || (this.rainC = new THREE.Color(0x8e98a0)), 0.5);
+    const mist = Math.max(this.mist || 0, this.mistWx || 0); if (mist && !smokeK) { const mc = (this.mistC || (this.mistC = new THREE.Color())).setHex(0xc9d2d6).lerp(warm, low * 0.7); fogC.lerp(mc, mist * 0.5 * (1 - night)); }
+    if (smokeK) fogC.setHex(0x8d7a68); if (this.wetK) fogC.lerp(this.rainC || (this.rainC = new THREE.Color(0x8e98a0)), 0.6 * this.wetK * (1 - night * 0.7)); if (this.hazeK && !smokeK) fogC.lerp(this.hazeC || (this.hazeC = new THREE.Color(0xb59a78)), 0.65 * this.hazeK * (1 - night * 0.7));
     this.scene.fog.color.copy(fogC); this.sky.material.uniforms.uHaze.value.copy(fogC).convertLinearToSRGB(); // the sky's uniform is read through a colour-space step the fog skips; this cancels it (measured)
-    const camH = Math.max(0, this.camera.position.y - wy(T.LAKE)), fNear = smokeK ? 3000 : (9000 - mist * 6000) + camH * 0.6, fFar = smokeK ? 26000 : (85000 - mist * 45000) + camH * 1.5;
+    const camH = Math.max(0, this.camera.position.y - wy(T.LAKE)), wxF = 1 - 0.5 * this.wetK - 0.5 * this.hazeK, fNear = smokeK ? 3000 : ((9000 - mist * 6000) + camH * 0.6) * wxF, fFar = smokeK ? 26000 : ((85000 - mist * 45000) + camH * 1.5) * wxF;
     this.scene.fog.near = fNear; this.scene.fog.far = Math.min(fFar, 200000);
     if (!this.envT || this.t - this.envT > 6) { this.envT = this.t; if (this.envRT) this.envRT.dispose(); const sc = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000); Object.entries(this.sky.material.uniforms).forEach(([k, v]) => { if (s2.material.uniforms[k]) s2.material.uniforms[k].value = v.value?.clone ? v.value.clone() : v.value; }); sc.add(s2); this.envRT = this.pmrem.fromScene(sc); this.scene.environment = this.envRT.texture; }
     archNight.value = night; setNight(night); this.town?.update(this.camera.position, night, { low: 1000, high: 2300 }[this.q] || 1700); this.mainStreet?.update(this.camera.position, night);
-    if (this.uWaterT) this.uWaterT.value = this.t; this.waterNormal.offset.x = this.t * 0.01; this.waterNormal.offset.y = this.t * 0.006;
+    if (this.uWaterT) this.uWaterT.value = this.t; this.uSea.uSeaT.value.w = this.t; this.waterNormal.offset.x = this.t * 0.01; this.waterNormal.offset.y = this.t * 0.006;
     if (this.heli.visible) this.rotor.rotation.y += dt * 40;
     this.construction?.update(dt, night);
     this.weatherFrame(dt); this.fireFrame(dt);
     this.syncNear();
-    const windK = this.weather === 'rain' || this.weather === 'hail' ? 2.2 : this.fireActive ? 1.8 : 1; this.forest?.update(this.camera.position, this.t, windK); this.bandTrees?.update(this.camera.position, this.t, windK); this.paddockTrees?.update(this.camera.position, this.t, windK); this.rocks?.update(this.camera.position, this.t, 0);
+    const windK = this.wetK > 0.5 || this.weather === 'wind' || this.weather === 'firedanger' ? 2.2 : this.fireActive ? 1.8 : 1; this.forest?.update(this.camera.position, this.t, windK); this.bandTrees?.update(this.camera.position, this.t, windK); this.paddockTrees?.update(this.camera.position, this.t, windK); this.rocks?.update(this.camera.position, this.t, 0);
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
   }
@@ -701,10 +765,17 @@ export class World {
     if (this.extraPins) for (const m of this.extraPins) place(m.d, m.p, 0, 30000);
   }
   // ----- weather and fire -----
-  setWeather(kind) { this.weather = kind; this.particles.visible = !!kind && kind !== 'clear'; if (kind === 'snow') { this.particles.material.size = 3; this.particles.material.color.set(0xffffff); } else if (kind === 'hail') { this.particles.material.size = 4; this.particles.material.color.set(0xeef4ff); } else if (kind === 'rain') { this.particles.material.size = 2; this.particles.material.color.set(0xaabbd0); } }
+  lazyTextures() { loadArchTextures(this.renderer); }
+  // kind: clear, cloud, mist, rain, storm, flood, hail, snow, smoke, firedanger, wind (render/seasons.js); null = clear
+  setWeather(kind) { const k = kind || 'clear'; this.weather = k; const P = { snow: [3.5, 0xffffff], hail: [4, 0xeef4ff], rain: [2, 0xb4c4d8], storm: [2.6, 0xaab9d0], flood: [3, 0xaab9d0] }[k];
+    this.particles.visible = !!P; if (P) { this.particles.material.size = P[0]; this.particles.material.color.set(P[1]); } this.wxOverlay?.set(k);
+    this.wetK = { rain: 0.6, storm: 1, flood: 1, hail: 0.9 }[k] || 0; this.cloudK = { cloud: 0.5, mist: 0.25, snow: 0.6, wind: 0.2 }[k] || 0; this.hazeK = { smoke: 0.85, firedanger: 0.4 }[k] || 0; this.stormK = k === 'storm' || k === 'flood' || k === 'hail' ? 1 : 0; this.mistWx = k === 'mist' ? 1 : k === 'snow' ? 0.7 : 0; }
+  // the season on the land, from seasons.js seasonAt(day): snow line, flush, curing, autumn colour in the town's trees, creek flow
+  setSeason(s) { if (!s) return; this.uSea.uSnow.value.set(wy(s.snowLine), s.snowK, 130, 0); const t = this.uSea.uSeaT.value; t.x = s.flush; t.y = s.dry; t.z = s.melt; SEASON_U.value.set(s.autumn, s.bare, s.blossom, 0); }
   weatherFrame(dt) {
+    if (this.wxOverlay) { const cam = this.camera, e = cam.matrixWorld.elements; this.wxOverlay.frame(dt, cam, cam.aspect, clamp(e[9], 0, 1), this.night || 0, this.reduced, this.renderer.domElement.height); } /* e[9]: how far the view looks down */
     if (!this.particles.visible) return; const a = this.particles.geometry.attributes.position.array, c = this.camera.position, tg = this.controls.target, R = Math.max(300, c.distanceTo(tg) * 0.8);
-    const vy = this.weather === 'snow' ? 40 : this.weather === 'hail' ? 400 : 300;
+    const vy = this.weather === 'snow' ? 40 : this.weather === 'hail' ? 400 : this.stormK ? 360 : 300;
     for (let i = 0; i < this.pN; i++) { let y = a[i * 3 + 1] - vy * dt; if (y < tg.y - 50 || Math.abs(a[i * 3] - tg.x) > R) { a[i * 3] = tg.x + (Math.random() - .5) * 2 * R; a[i * 3 + 2] = tg.z + (Math.random() - .5) * 2 * R; y = tg.y + Math.random() * R; } a[i * 3 + 1] = y; if (this.weather === 'snow') a[i * 3] += Math.sin(this.t + i) * dt * 8; }
     this.particles.geometry.attributes.position.needsUpdate = true;
   }

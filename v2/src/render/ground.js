@@ -82,18 +82,37 @@ export class Ground {
     const mat = this.mat = materialMap(px, w, h); const t = new THREE.DataTexture(mat, w, h); t.flipY = false; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
     this.u.uGMat.value = t; this.ready();
   }
+  // Building sites: bare earth and gravel while a property is under construction (the cleared-earth texture is the
+  // map's blue channel), lawn and garden once it is finished. list: [gx, gy, 1 building | 0 finished]. The pixels
+  // a site covers are saved the first time and put back before every repaint, so a new or loaded game starts clean.
+  paintSites(list) {
+    const mat = this.mat, t = this.u.uGMat.value; if (!mat || !t) return false; const w = t.image.width, h = t.image.height, sx = w / T.W, sy = h / T.H;
+    if (this.saved) for (const [o, v] of this.saved) mat.set(v, o); this.saved = new Map();
+    const hash = (x, y) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+    for (const [gx, gy, building] of list) { const cx = gx * sx, cy = gy * sy, R = (building ? 31 : 19) / 10 * (sx / 3);
+      for (let y = Math.floor(cy - R - 1); y <= cy + R + 1; y++) for (let x = Math.floor(cx - R - 1); x <= cx + R + 1; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / R + (hash(x, y) - 0.5) * 0.35; if (d > 1) continue; const o = (y * w + x) * 4; if (mat[o + 2] === 255 && !mat[o] && !mat[o + 3]) continue; /* water */
+        if (!this.saved.has(o)) this.saved.set(o, mat.slice(o, o + 4));
+        const k = Math.min(1, (1 - d) * (building ? 4.5 : 3)); if (building) { mat[o] *= 1 - k; mat[o + 1] *= 1 - k; mat[o + 3] *= 1 - k; mat[o + 2] = Math.max(mat[o + 2], 255 * k); }
+        else { mat[o + 1] *= 1 - k; mat[o + 3] *= 1 - 0.8 * k; mat[o + 2] *= 1 - 0.7 * k; mat[o] = Math.max(mat[o], 235 * k); } } }
+    t.needsUpdate = true; return true;
+  }
   ready() { this.u.uGOn.value = this.u.uGTex.value && this.u.uGMat.value ? 1 : 0; }
 }
 
 // GLSL: declarations, and the function that returns the close-up albedo ratio and a blended height
 export const GROUND_PARS = `
 uniform highp sampler2DArray uGTex; uniform sampler2D uGMat; uniform float uGOn; uniform vec3 uGMean[7];
-// sample one ground layer at two scales (breaks up tiling); gradients from the continuous coordinates so mip
-// selection stays smooth across tile repeats
+// sample one ground layer with hashed tiling: two placements of the tile (the second turned 37 degrees, a little
+// larger and offset per layer) and a noise mask, nudged by the textures' own height, that picks between them. No
+// row or grid of repeats survives, and each placement stays sharp (the old two-scale average softened both).
+// Gradients come from the continuous coordinates so mip selection stays smooth across tile repeats.
 vec4 gLayer(vec2 p, float l, vec2 dx, vec2 dy) {
   vec4 a = textureGrad(uGTex, vec3(p, l), dx, dy);
-  vec2 q = p * 0.31 + vec2(0.37, 0.61) + l * 0.13; vec4 b = textureGrad(uGTex, vec3(q, l), dx * 0.31, dy * 0.31);
-  return vec4(mix(a.rgb, b.rgb, 0.35), a.a * 0.65 + b.a * 0.35);
+  const mat2 R = mat2(0.663, 0.5, -0.5, 0.663);
+  vec2 q = R * p + vec2(0.37, 0.61) + l * 0.13; vec4 b = textureGrad(uGTex, vec3(q, l), R * dx, R * dy);
+  float k = smoothstep(0.36, 0.64, texture2D(uDetail, p * 0.137 + l * 0.21).r + (b.a - a.a) * 0.22);
+  return mix(a, b, k);
 }
 vec3 meanW4(float fP, float fT, float fS, float fR, float fL, float fs, float lawnK) { return ((lawnK > 0.5 ? uGMean[5] : uGMean[0]) * fP + uGMean[1] * fT + uGMean[2] * fS + uGMean[3] * fR + uGMean[4] * fL) / fs; }
 `;
