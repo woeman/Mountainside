@@ -77,17 +77,17 @@ const CSS = `
 .oz-radio__station{font:700 11px/1.1 var(--oz-font);letter-spacing:.14em;text-transform:uppercase;color:var(--oz-gold)}
 .oz-radio__track{font:500 12.5px/1.25 var(--oz-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--oz-cream)}
 .oz-radio__eq{display:flex;gap:2px;align-items:flex-end;height:14px;width:16px}
-.oz-radio__eq i{flex:1;background:var(--oz-gold);height:30%;border-radius:1px}
+.oz-radio__eq i{flex:1;background:var(--oz-gold);height:100%;border-radius:1px;transform:scaleY(.3);transform-origin:50% 100%}
 .oz-radio.is-on .oz-radio__eq i{animation:oz-eq 1s ease-in-out infinite}
 .oz-radio.is-on .oz-radio__eq i:nth-child(2){animation-delay:-.35s}.oz-radio.is-on .oz-radio__eq i:nth-child(3){animation-delay:-.7s}
-@keyframes oz-eq{0%,100%{height:25%}50%{height:100%}}
+@keyframes oz-eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 .oz-radio input[type=range]{width:64px;accent-color:var(--oz-gold)}
 .oz-radio .oz-btn--icon{padding:4px 7px;min-width:28px;font-size:13px}
 .oz-radio__menu{position:absolute;bottom:calc(100% + 6px);right:0;min-width:230px;padding:6px}
 .oz-radio__menu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--oz-cream);padding:7px 10px;border-radius:6px;cursor:pointer;font:500 13px/1.25 var(--oz-font)}
 .oz-radio__menu button:hover,.oz-radio__menu button[aria-current=true]{background:rgba(214,178,98,.15)}
 .oz-radio__menu small{display:block;color:var(--oz-muted);font-size:11.5px}
-@media (prefers-reduced-motion:reduce){.oz-radio.is-on .oz-radio__eq i{animation:none;height:70%}.oz-meter>i{transition:none}}
+@media (prefers-reduced-motion:reduce){.oz-radio.is-on .oz-radio__eq i{animation:none;transform:scaleY(.7)}.oz-meter>i{transition:none}}
 `;
 
 function theme() {

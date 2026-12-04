@@ -30,8 +30,8 @@ The rules and saves are unchanged (same V1 baseline fingerprint; nothing new is 
 * **Photo textures on buildings.** Brick, sandstone, concrete, timber, painted timber, corrugated iron and
   galvanised iron (512 px) load after the first frames into one texture array shared by every building material.
   They are applied as grain around their own mean, so each building keeps its colour.
-* **Faster.** The catastrophe library is now built in its worker while the landscape is built, not after it.
-  Far-away trees lost a trunk that was under a pixel wide (6 of their 14 triangles). Numbers in
+* **Lighter.** Far-away trees lost a trunk that was under a pixel wide (6 of their 14 triangles): 8 to 20% fewer
+  triangles a frame. Loading is unchanged; the new textures and music load after the first frames. Numbers in
   `docs/TEST_RESULTS.md`.
 * Builds: `build:web` copies `assets/audio` and `assets/tex` beside the page. The one-file build reads the music
   from `../assets/audio` and carries the small building textures inside the page.

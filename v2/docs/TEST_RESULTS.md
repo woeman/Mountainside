@@ -195,3 +195,32 @@ Software rendering runs at about one frame per second, so the scripts click butt
 - New help features checked in the browser (`k01`–`k07`): Rhys's goal explanation in chapter 1, the score button and goal screen, the report card, the screen tour, the Jargon buster, automatic jargon links in the site panel, and hover tooltips on the top-bar numbers. 0 console errors.
 - Graphics checked at medium quality (`x1`–`x4`): satellite imagery, town close-up, ground cover. Software-rendered frame time is unchanged at about 0.8 s per frame (the test machine has no GPU), so the extra detail has not been measured on real hardware.
 - File size rose from 7.5 MB to 8.7 MB because of the satellite image.
+
+## Update, 4 December 2026 (2.9.0, the OzBot polish)
+
+- Node tests: 35 of 35 pass (4 new in `tests/polish.test.mjs`: the goal banner's wording and meter, the snow line
+  and seasons, the daily weather). The V1 baseline fingerprint is unchanged, and `ms-linked.js` and `ms-geo.js`
+  build byte-identical to the hub's copies.
+- Browser: `tests/e2e/v2_slice.cjs` on the one-file build, 0 errors. `tests/e2e/polish_framed.cjs` on the web
+  build: standalone the radio is Alpine Country with all five tracks served beside the page; framed by a page
+  that owns the OzBot radio, the widget is that radio and the game configures no stations and creates no audio
+  elements. The goal banner, the season chip and the July snow line are checked there too.
+- Renderer cost and loading, high quality, 1440 x 900, software WebGL (`tests/e2e/polish_perf.cjs`, web build
+  served over http; use the numbers to compare, not as real speed):
+
+  | | Before (2.8) | After (2.9) |
+  |---|---|---|
+  | Title view: draw calls / triangles | 288 / 25.94 M | 289 / 23.77 M |
+  | Town view: draw calls / triangles | 249 / 11.15 M | 251 / 9.14 M |
+  | Whole-lake view: draw calls / triangles | 512 / 3.70 M | 514 / 2.96 M |
+  | Textures / shader programs (town) | 33 / 59 | 34 / 61 |
+  | Seconds per frame: title / town / lake | 6.33 / 3.36 / 2.14 | 6.31 / 3.32 / 2.24 |
+  | First frame drawn / second frame drawn | 6.2-6.6 s / 8.5-9.3 s | 6.2-6.5 s / 8.4-8.9 s |
+
+  The extra draw calls are the creeks (one mesh); nothing is added per building. The building textures are one
+  array of 7 x 512 px layers (about 9 MB on the GPU with mipmaps) shared by the three building materials. The
+  ground still uses its one texture array. Fewer triangles come from the far trees.
+- Tried and dropped: building the catastrophe library while the landscape is built. The game said "ready" 2.8 s
+  sooner, but the first complete picture came 4.4 s later in software rendering.
+- Not measured: a real GPU, and the live site's download time (the page now also fetches 0.6 MB of building
+  textures after the first frames, and music only when the radio plays).
