@@ -2,6 +2,7 @@
 // Rhys, saving, settings and audio. Simulation lives in src/sim; rendering in src/render.
 import './ui/style.css';
 import './ui/theme_v2.css';
+import './ui/theme_oz.css';
 import * as T from './geo/terrain.js';
 import { money, pct, fmt, dateStr, monthStr, monthOf, yearOf, seasonOf, esc, clamp, MONTHS } from './core/util.js';
 import { SITES, TYPES, INSURERS } from './sim/catalog.js';
@@ -31,6 +32,7 @@ import { renderPreviews } from './render/preview.js';
 import { estatePlan } from './geo/estate.js';
 import { wantsLink, createBridge } from './linked/bridge.js';
 import { rescue as linkRescue } from './linked/adapter.js';
+import { initPolish } from './ui/polish.js';
 
 const LIB_SEED = 20270101, VERSION = '2.0.0', SAVE_NS = 'msv2-save-', V1_NS = 'hsj-save-';
 const SPEEDS = [0, 1.5, 6, 24]; // game days per real second
@@ -188,7 +190,7 @@ function refreshHUD() {
   const warn = S.events.filter(e => e.state === 'warned'), sc = score(S);
   const sea = seasonOf(S.day), seaC = { Summer: '#d9a65a', Autumn: '#ae4d35', Winter: '#d7e2e8', Spring: '#8fb07f' }[sea] || '#bd9959';
   $('#top').innerHTML = `<div class="tb"><div class="brand">Mountainside<small>Jindabyne</small></div></div>
-  <div class="tb time"><div class="date">${dateStr(S.day)}<small class="season"><i style="background:${seaC}"></i>${sea} · ${ENSO[S.enso].name}</small></div>${['Pause', '▶', '▶▶', '▶▶▶'].map((l, i) => `<button id="speed${i}" class="${A.speed === i ? 'on' : ''}" data-sp="${i}" aria-label="${i ? 'Speed ' + i : 'Pause'}" title="${i ? 'Speed ' + i + ' (key ' + i + ')' : 'Pause (space)'}">${l}</button>`).join('')}<button data-act="nm" title="Run to the start of next month">Next month</button></div>
+  <div class="tb time"><div class="date">${dateStr(S.day)}<small class="season"><i style="background:${seaC}"></i>${ENSO[S.enso].name} outlook</small>${A.polish ? A.polish.chipHTML(S) : ''}</div>${['Pause', '▶', '▶▶', '▶▶▶'].map((l, i) => `<button id="speed${i}" class="${A.speed === i ? 'on' : ''}" data-sp="${i}" aria-label="${i ? 'Speed ' + i : 'Pause'}" title="${i ? 'Speed ' + i + ' (key ' + i + ')' : 'Pause (space)'}">${l}</button>`).join('')}<button data-act="nm" title="Run to the start of next month">Next month</button></div>
   <div class="tb stats"><button class="stat score" id="hudScore" data-g="score" aria-label="Jindabyne Score ${sc.total} out of 100, grade ${sc.grade[1]}. Click for what it means"><small>Score</small><b>${sc.total} ${gradeChip(sc)}</b></button><div class="stat ${d < 0 ? 'bad' : ''}" data-g="cash"><small>Cash</small><b>${money(d)}</b></div><div class="stat" data-g="netWorth"><small>Net worth</small><b>${money(st.netWorth || d)}</b></div><div class="stat hide-sm" data-g="debt"><small>Debt</small><b>${money(st.debt || 0)}</b></div>
   ${has(S, 'tourism') ? `<div class="stat hide-sm" data-g="tourists"><small>Tourists</small><b>${fmt(E.tourists)}</b></div>` : ''}${has(S, 'roxanne') ? `<div class="stat hide-sm" data-g="rent"><small>Weekly rent</small><b>${money(E.rentWk)}</b></div>` : ''}
   ${has(S, 'market') ? `<div class="stat hide-sm ${st.protectionGap > .15 ? 'bad' : ''}" data-g="gap"><small>Uninsured homes</small><b>${pct(st.protectionGap || 0, 0)}</b></div>` : ''}${S.mutual ? `<div class="stat ${GM.capOf(S) < 0 ? 'bad' : ''}" data-g="mutualCap"><small>Mutual capital</small><b>${money(GM.capOf(S))}</b></div>` : ''}</div>
@@ -198,6 +200,7 @@ function refreshHUD() {
   $$('[data-sp]').forEach(b => b.onclick = () => { audioInit(); setSpeed(+b.dataset.sp); });
   $('[data-act="nm"]').onclick = () => runTo(30 - (S.day % 30)); $('#hudScore').onclick = e => { e.stopPropagation(); A.goal(); };
   $$('#tools button').forEach(b => { const f = b.dataset.f; b.hidden = !has(S, f) && !(f === 'plan' && S.projects.length); });
+  A.polish?.refreshGoal();
 }
 function setSpeed(i) { A.speed = i; A.world && (A.world.timeScale = Math.max(1, SPEEDS[i] / 2)); $$('[data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === i)); }
 
@@ -341,7 +344,7 @@ function startChapter(n) {
 // A game linked to the hub waits for the hub at the end of each month (`held`).
 function stepOne(manual) {
   if (LINK && !LINK.mayStep(A.S, manual)) return { month: false, events: [], warnings: [], held: true };
-  const S = A.S, out = GM.stepDay(S, A.ctx);
+  const S = A.S, out = GM.stepDay(S, A.ctx); A.polish?.daily();
   for (const ev of out.warnings) { const t = ev.p === 'fire' ? `${FDR[ev.c]} fire danger forecast. Total fire ban. Insurers have stopped selling new cover until it passes.` : ev.p === 'rain' ? 'Severe weather warning: heavy rain on the way.' : ev.p === 'hail' ? 'Severe thunderstorm warning: large hail possible.' : 'Damaging wind warning for the alpine area.';
     GM.note(S, t, 'warn', ev.p === 'fire' ? 'Liam' : 'Rhys'); A.toast(t, 'warn', ev.p === 'fire' ? 'liam' : 'rhys'); A.sound('alarm'); catBanner(ev, 'warn', ev.p === 'fire' ? `${FDR[ev.c]} fire danger in two days. Cover can't be bought until it passes.` : 'Expected within two days.'); if (SET.autoPause && S.guide !== 'mate' && ev.p === 'fire') setSpeed(0); if (ev.p !== 'fire') A.world.setWeather(ev.p === 'hail' ? 'hail' : ev.p === 'rain' ? 'rain' : null); }
   for (const ev of out.events) { const acc = GM.strike(S, A.ctx.G, A.ctx.lib, ev); present(ev, acc); }
@@ -365,7 +368,7 @@ function onMonth() {
   }
   S.decisions = S.decisions.filter(d => !d.seen || (d.k === 'reinsurance' && S.mutual?.rnPending));
   A.world.colourTerrain(S.day, S.econ.snowQ?.q, A.scorch); if (A.scorch) for (let i = 0; i < A.scorch.length; i++) A.scorch[i] = A.scorch[i] * 0.93;
-  A.world.setWeather(monthOf(S.day) >= 5 && monthOf(S.day) <= 7 && Math.random() < 0.5 ? 'snow' : null);
+  /* the day's weather and the season on the land now come from ui/polish.js (render/seasons.js), every game day */
   A.world.syncProps(S); A.refreshPins();
   if (monthOf(S.day) === 0 && S.day > 0) { const sc = score(S), prev = S.history.filter(x => x.sc != null).find(x => x.d >= S.day - 372 && x.d <= S.day - 348); const dlt = prev ? sc.total - prev.sc : 0;
     A.toast(`New year, ${yearOf(S.day)}. Jindabyne Score ${sc.total} (grade ${sc.grade[1]})${prev ? `, ${dlt >= 0 ? 'up' : 'down'} ${Math.abs(dlt)} on last year` : ''}. Open Reports for your report card.`, dlt < 0 ? 'warn' : 'good', 'rhys'); }
@@ -409,8 +412,7 @@ function nextPresent() {
     let t = 0; const dur = SET.reduced ? 0.5 : 9; W.showFire(f, A.ctx.G, 0); A.toast(`${title}. It started near ${nearestPlace(ig[0], ig[1])}.`, 'alarm', 'liam'); catBanner(ev, 'strike', `Started near ${nearestPlace(ig[0], ig[1])}. Spreading with the wind.`);
     const tick = () => { if (A.S !== S || !A.scorch) { W.showFire(null); AUDIO.setState({ fire: 0 }); return; } /* a new or loaded game ends the animation */ t += 1 / 30; W.fireData.progress = Math.min(1.15, t / dur); A.world.colourTerrain(S.day, S.econ.snowQ?.q, scorchUpTo(f, t / dur)); if (t < dur) setTimeout(tick, 33); else { W.showFire(null); AUDIO.setState({ fire: 0 }); A.world.colourTerrain(S.day, S.econ.snowQ?.q, A.scorch); summary(ev, acc, title); } };
     setTimeout(tick, 600); return; }
-  if (ev.p === 'rain') W.setWeather('rain'); if (ev.p === 'hail') W.setWeather('hail');
-  setTimeout(() => W.setWeather(null), 9000);
+  if (ev.p === 'rain' || ev.p === 'hail' || ev.p === 'wind') { if (A.polish) A.polish.eventWeather(ev.p); else { W.setWeather(ev.p); setTimeout(() => W.setWeather(null), 9000); } }
   if (big && S.guide !== 'mate') { setSpeed(0); summary(ev, acc, title); } else { if (acc.n) A.toast(`${title}: ${acc.n} buildings damaged, ${money(acc.gross)} of damage.`, 'warn', 'tim'); finishEvent(ev, acc); }
 }
 function summary(ev, acc, title) {
@@ -464,6 +466,7 @@ function menu() {
     if (k === 'back') { $('#menu').classList.add('off'); A.world.setMenuFly(false); showChrome(true); AUDIO.setState({ mood: null }); } } });
   showChrome(false); $('#panel').classList.remove('open'); AUDIO.setState({ mood: 'menu' });
   // the title screen opens on the painted dawn, then dissolves into a live flyover of the real landscape
+  A.polish?.menuSeason(); A.polish?.visible();
   A.world.setMenuFly(true); if (!SET.reduced) setTimeout(() => $('#menu').classList.add('live'), 1200);
 }
 function showChrome(on) { $('#top').hidden = $('#tools').hidden = $('#rhys').hidden = !on; $('#objt').hidden = !on || !A.S; }
@@ -513,9 +516,9 @@ function creditsModal() { A.modal('Credits and Data Sources', `<h3>Real data use
   <h3>Simulated, not real</h3><p class="sub">Every insurer, premium, hazard score, catastrophe event, land price, construction cost, character and development site is fictional or a game estimate. Hazard maps are illustrative models built for the game. They are not hazard assessments, valuations or insurance advice, and nothing here describes any real property or owner. The 1 July reinsurance renewal is a game convention. Southern Alpine General, Meridian Risk, Summit Specialty and High Country Mutual are fictional companies with no connection to any real insurer.</p>
   <h3>Simplifications</h3><p class="sub">Bushfire spread runs on a 90 m grid with a simplified spread model. Flooding uses height above drainage and contributing area rather than hydraulic modelling. Landslip susceptibility uses gradient and drainage only (no geology). National park boundaries and zoning are not modelled.</p>
   <h3>Artwork</h3><p class="sub">Four atmospheric paintings supplied for Mountainside (alpine dawn, boardroom at twilight, alpine dusk, bushfire aftermath). They are illustrations, not pictures of real places or events in the game; the aftermath painting appears only with bushfire reports and never shows the modelled fire's footprint. Building pictures in the catalogue are renders of the game's own 3D models. Portraits are procedural.</p>
-  <h3>Fonts</h3><p class="sub">Cormorant Garamond and Inter (SIL Open Font Licence), loaded from Google Fonts when online, with system fonts as fallback.</p>
+  <h3>Fonts</h3><p class="sub">Cinzel and Alegreya Sans (SIL Open Font Licence), loaded from Google Fonts when online, with system fonts as fallback.</p>
   <h3>The Alpine Chronicle</h3><p class="sub">A fictional newspaper written from events in your game. It reports no real news.</p>
-  <h3>Made with</h3><p class="sub">Three.js (MIT licence). Music and sound are synthesised in the browser. Insurance, pricing and portfolio mechanics adapted from the earlier prototype Harbourline Mutual. Characters, portraits, story and code are original to this game.</p><p class="sub">Mountainside version ${VERSION}, based on High Stakes: Jindabyne 1.0.</p>`); }
+  <h3>Made with</h3><p class="sub">Three.js (MIT licence). The radio plays Alpine Country, Will Turton's Kurrajong Downs score (made with Suno); inside OzBot it is the hub's radio. Wind, birds, building sites and effects are synthesised in the browser. Insurance, pricing and portfolio mechanics adapted from the earlier prototype Harbourline Mutual. Characters, portraits, story and code are original to this game.</p><p class="sub">Mountainside version ${VERSION}, based on High Stakes: Jindabyne 1.0.</p>`); }
 function pauseMenu() { setSpeed(0); A.modal('Menu', `<div class="mlist" style="width:auto"><button class="btn" data-pm="hq">Headquarters</button><button class="btn sec" data-pm="amb">Our ambition</button><button class="btn sec" data-pm="news">The Alpine Chronicle</button><button class="btn sec" data-pm="goal">What's the point?</button><button class="btn sec" data-pm="card">Report card so far</button><button class="btn sec" data-pm="tour">Show me around the screen</button><button class="btn sec" data-pm="gloss">Jargon buster</button>${A.S?.link ? '' : '<button class="btn sec" data-pm="save">Save or load</button>'}<button class="btn sec" data-pm="set">Settings</button><button class="btn sec" data-pm="how">How to play</button><button class="btn sec" data-pm="data">Data sources</button>${A.S?.link ? '<button class="btn sec" data-pm="map">Back to the map of Australia</button>' : '<button class="btn sec" data-pm="main">Main menu</button>'}</div>`, m => $$('[data-pm]', m).forEach(b => b.onclick = () => { const k = b.dataset.pm; if (k === 'hq') { A.closeModal(); SC.hq(A); } if (k === 'amb') { A.closeModal(); SC.hq(A, 'ambition'); } if (k === 'news') { A.closeModal(); SC.chronicle(A); } if (k === 'goal') A.goal(); if (k === 'card') A.reportCard(); if (k === 'tour') { A.closeModal(); A.tour(); } if (k === 'gloss') A.glossary(); if (k === 'save') savesModal(); if (k === 'set') settingsModal(); if (k === 'how') howModal(); if (k === 'data') creditsModal(); if (k === 'main') { A.closeModal(); saveGame('auto', true); menu(); } if (k === 'map') { A.closeModal(); LINK && LINK.exit(); } })); }
 
 // ----------------------------------------------------------- starting games ----
@@ -540,6 +543,7 @@ function startGame(S, fresh) {
   if (S.mode === 'campaign' && S.campaign.ch === 14) landmarkStep(S, chapter(S));
   if (S.mode === 'campaign' && S.campaign.ch === 13) gapStep(S, chapter(S));
   AUDIO.setState({ mood: null, season: seasonOf(S.day).toLowerCase(), building: S.projects.some(p => p.stage === 'construction') ? 1 : 0 });
+  if (A.polish) { A.polish.lastDay = -1; A.polish.wx = null; A.polish.daily(); A.polish.refreshGoal(); A.polish.visible(); }
   A.world.flyTo(262, 420, 9000, 0.8, 0.4, 2.5);
   if (fresh && S.mode === 'campaign') setTimeout(() => SC.ambitionPicker(A, () => beginAct(actOf(S), S.campaign.ch > 1 ? S.campaign.ch : 0), true), 900);
   else if (fresh) setTimeout(() => A.dialogue([['rhys', 'enthusiastic', `Welcome to ${S.scenName === 'Standard' ? 'the sandbox' : S.scenName}. Everything's unlocked. ${S.mutual ? 'The Mutual is already open for business. ' : ''}Pick an ambition if you'd like targets, or just build. Start the clock when you're ready.`]], () => SC.ambitionPicker(A, () => A.after(), false)), 1200);
@@ -598,7 +602,7 @@ function loop(now) {
     while (accDays >= 1 && n < 40) { accDays -= 1; n++; const o = stepOne(); if (o.held || o.events.length) { accDays = 0; break; } }
     if (n) { if (now - hudAt > 250) { hudAt = now; refreshHUD(); } if (n && now - rhysAt > 900) { rhysAt = now; renderRhys(); } }
   } else accDays = 0;
-  if (S && now - rhysAt > 1500) { rhysAt = now; renderRhys(); campaignTick(); flushPending(); AUDIO.setState({ running: A.speed > 0 && !A.inScene ? 1 : 0, day: (A.world.night || 0) < 0.5 ? 1 : 0, lake: 0.012 + 0.03 * clamp(1 - A.world.camera.position.y / 9000, 0, 1) }); }
+  if (S && now - rhysAt > 1500) { rhysAt = now; renderRhys(); campaignTick(); flushPending(); A.polish?.daily(); A.polish?.refreshGoal(); AUDIO.setState({ running: A.speed > 0 && !A.inScene ? 1 : 0, day: (A.world.night || 0) < 0.5 ? 1 : 0, lake: 0.012 + 0.03 * clamp(1 - A.world.camera.position.y / 9000, 0, 1) }); }
   A.world.frame(dt, S); requestAnimationFrame(loop);
 }
 
@@ -617,14 +621,18 @@ function linkStart() {
 
 // -------------------------------------------------------------------- boot ----
 async function boot() {
-  skeleton(); loadMsg('Building the 3D landscape…', 0.05);
+  skeleton(); initPolish(A); loadMsg('Building the 3D landscape…', 0.05);
+  /* OzBot perf: the catastrophe library is worked out in a worker, so start it now and build the landscape meanwhile (it used to start only after the landscape was up, which added about three seconds) */
+  const libP = initLibrary();
   await new Promise(r => setTimeout(r, 30));
   try { A.world = new World($('#view'), { quality: SET.quality, reducedMotion: SET.reduced }); A.world.camSpeed = SET.camSpeed; A.world.labelLayer = A.world.labelLayer || $('#labels'); }
   catch (e) { loadMsg('This browser could not start 3D graphics (WebGL). Try a recent Chrome, Edge, Firefox or Safari.', 1); console.error(e); return; }
   loadMsg('Preparing the catastrophe model…', 0.12);
-  const lib = await initLibrary(); A.lib = lib; A.ctx = makeCtx(lib); loadMsg('Ready.', 1);
+  const lib = await libP; A.lib = lib; A.ctx = makeCtx(lib); loadMsg('Ready.', 1);
   buildChrome(); bindInput(); installHelp(A); applyBody(); A.world.controls.addEventListener("start", () => { A.world.anim = null; }); if (SET.light) A.setLight(SET.light); $("#loading").classList.add("off"); A.ready = true;
   requestAnimationFrame(loop); if (LINKED) linkStart(); else menu();
+  A.world.on('thunder', () => A.sound('thunder'));
+  setTimeout(() => A.world.lazyTextures(), 900); /* building photo textures arrive after the first frames */
   setTimeout(() => { try { A.previews = renderPreviews(Object.keys(TYPES)); if (A.ui.panel === 'plan') A.render(); } catch (e) { console.warn('Catalogue previews unavailable', e); } }, 1500);
 }
 A.runTo = runTo; A.setSpeed = setSpeed; A.startChapter = startChapter; A.newGame = newGame; A.saveGame = saveGame; A.loadText = loadText;

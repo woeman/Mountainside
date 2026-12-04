@@ -15,11 +15,13 @@ import * as THREE from 'three';
 // iP: world x, y, z, size   iQ: rotation (rad), level hash, thinning hash, shape   iC: linear colour
 // uBand: x = start distance, y = end distance, z = jitter width; uThin: x = thinning start, y = fade-out start,
 // z = fade-out end, w = fraction left at the fade-out start. uWind: x = time, y = strength. uCam: main camera.
+// the season for every scatter (set by World.setSeason): x autumn colour, y bare branches, z blossom and fresh leaf
+export const SEASON_U = { value: new THREE.Vector4(0, 0, 0, 0) };
 function inject(sh, o, depth) {
-  sh.uniforms.uBand = o.uBand; sh.uniforms.uThin = o.uThin; sh.uniforms.uCam = o.uCam; sh.uniforms.uWind = o.uWind;
+  sh.uniforms.uSeason = SEASON_U; sh.uniforms.uBand = o.uBand; sh.uniforms.uThin = o.uThin; sh.uniforms.uCam = o.uCam; sh.uniforms.uWind = o.uWind;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
     attribute vec4 iP; attribute vec4 iQ; attribute vec3 iC; attribute vec2 tp; varying float vPart;
-    uniform vec3 uBand; uniform vec4 uThin; uniform vec3 uCam; uniform vec2 uWind;
+    uniform vec3 uBand; uniform vec4 uThin; uniform vec3 uCam; uniform vec2 uWind; uniform vec4 uSeason;
     ${o.vertexHead || ''}`)
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
     { float sN = sin(iQ.x), cN = cos(iQ.x); ${o.morphNormal || ''}

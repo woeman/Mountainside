@@ -70,9 +70,10 @@ export function treeGeometries(seed = 3) {
   const dim = f => (x, y, z) => f(x, y, z).map(v => v * 0.78);
   const midG = merge([finish(merge(mid), 0, bark), finish(merge(crownM), 1, dim(crownShade(cc, 0.25, 0.2)), cc, 0.7)]);
   // far: one elongated octahedron crown on a stick
-  const farC = indexed(new THREE.OctahedronGeometry(0.22, 0)); farC.scale(1, 1.05, 1); farC.translate(0, 0.72, 0); farC.computeVertexNormals();
+  const farC = indexed(new THREE.OctahedronGeometry(0.22, 0)); farC.scale(1, 1.3, 1); farC.translate(0, 0.66, 0); farC.computeVertexNormals();
   const farT = limb(0.018, 0.012, 0, 0, 0, 0, 0.5, 0, 3);
-  const farG = merge([finish(farT, 0, bark), finish(farC, 1, dim(crownShade(cc, 0.22, 0.23)), cc, 0.75)]);
+  /* OzBot perf: the far model had a three-sided trunk (6 of its 14 triangles). Beyond the mid band it is under a pixel wide, so the far tree is the crown alone. */
+  farT.dispose(); const farG = finish(farC, 1, dim(crownShade(cc, 0.22, 0.23)), cc, 0.75);
   return [nearG, midG, farG];
 }
 
@@ -86,7 +87,14 @@ const MORPH = `
   else { float k = (S.y + 0.12) / 0.57; p.y *= k; p.xz *= sp > 0.5 ? 1.6 : 1.0;
     if (sp > 0.5 && sp < 1.5) p.x += sin(p.y * 14.0 + vr * 6.0) * 0.03 + p.y * 0.18 * (vr - 0.5); }
 `;
-const COLOUR = `vColor.rgb *= mix(vec3(1.0), iC, tp.x);`;
+// The town's garden trees (shape 3) are exotics: they turn red, orange and gold through autumn, each at its own
+// time, stand bare and grey in winter, and come back pale green in spring. The gums stay as they are.
+const COLOUR = `vec3 tc = iC; { float spc = floor(iQ.w + 0.001); if (spc > 2.5 && spc < 3.5) { float hA = fract(iQ.y * 7.31 + iQ.z * 3.77);
+    vec3 au = hA < 0.38 ? vec3(0.4, 0.05, 0.015) : hA < 0.72 ? vec3(0.5, 0.27, 0.02) : vec3(0.36, 0.13, 0.02);
+    tc = mix(tc, au, smoothstep(hA * 0.45, hA * 0.45 + 0.45, uSeason.x) * step(0.12, hA));
+    tc = mix(tc, vec3(0.085, 0.07, 0.058), uSeason.y * step(0.3, hA) * 0.9);
+    tc = mix(tc, hA > 0.8 ? vec3(0.5, 0.36, 0.38) : vec3(0.13, 0.24, 0.05), uSeason.z * 0.55); } }
+  vColor.rgb *= mix(vec3(1.0), tc, tp.x);`;
 
 // Meshy AI trees for the trees nearest the camera: a mountain gum for the tall eucalypts and a snow gum for the
 // crooked high-country trees, with real twisted trunks and limbs. They keep the scatter's per-tree colour,
