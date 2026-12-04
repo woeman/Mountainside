@@ -49,9 +49,9 @@ export class World {
   constructor(el, opts = {}) {
     this.el = el; this.q = opts.quality || 'high'; this.listeners = {}; this.labels = []; this.siteMarks = new Map(); this.propMeshes = new Map(); this.t = 0; this.tod = 0.38; this.todAuto = true; this.reduced = !!opts.reducedMotion;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: this.q !== 'low', powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio, this.q === 'high' ? 2 : 1.25)); r.setSize(el.clientWidth, el.clientHeight);
+    r.setPixelRatio(Math.min(window.devicePixelRatio, this.q === 'high' ? 1.5 : 1.25)); /* OzBot perf: 2 on a Retina screen drew four times the pixels; adapt() steps it down further if needed */ r.setSize(el.clientWidth, el.clientHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.55; r.outputColorSpace = THREE.SRGBColorSpace;
-    r.shadowMap.enabled = this.q !== 'low'; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = this.q !== 'low'; r.shadowMap.type = THREE.PCFShadowMap;
     el.appendChild(r.domElement);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(42, el.clientWidth / el.clientHeight, 4, 250000);
@@ -638,6 +638,13 @@ export class World {
     this.menuBirds(a.t, still);
     this.tod = K[6]; this.mist = 0.08;
   }
+  /* OzBot perf: if the last two seconds ran slower than about 40 frames a second, twice in a row, step the resolution down (to 1 at the least). */
+  adapt(dt) {
+    const P = this._perf ||= { t: 0, n: 0, slow: 0 }; if (document.hidden || !(dt > 0)) return;
+    P.t += dt; P.n++; if (P.t < 2) return;
+    const avg = P.t / P.n, pr = this.renderer.getPixelRatio(); P.t = 0; P.n = 0; P.slow = avg > 0.025 ? P.slow + 1 : 0;
+    if (P.slow >= 2 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); P.slow = 0; }
+  }
   frame(dt, S) {
     this.t += dt; const c = this.controls;
     if (this.anim) { const a = this.anim; a.t += dt; const k = clamp(a.t / a.dur, 0, 1), e = k * k * (3 - 2 * k); this.camera.position.lerpVectors(a.p0, a.p1, e); c.target.lerpVectors(a.q0, a.q1, e); if (k >= 1) this.anim = null; }
@@ -648,10 +655,9 @@ export class World {
       if (k >= 1) { this.pathAnim = null; this.heliFollow = false; this.heli.visible = this.heliIdle || false; a.done && a.done(); } }
     if (this.menuFly) this.menuFlyFrame(dt); else { this.camera.up.set(0, 1, 0); if (!this.pathAnim) c.update(); }
     this.lifeFrame(dt);
-    // keyboard camera
-    if (this.keys) { const k = this.keys, sp = (this.camSpeed || 1) * dt * this.camera.position.distanceTo(c.target) * 0.9; const fwd = c.target.clone().sub(this.camera.position).setY(0).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
-      const mv = new THREE.Vector3(); if (k.w) mv.add(fwd); if (k.s) mv.sub(fwd); if (k.d) mv.add(right); if (k.a) mv.sub(right); if (mv.lengthSq()) { mv.normalize().multiplyScalar(sp); this.camera.position.add(mv); c.target.add(mv); }
-      if (k.q || k.e) { const ang = (k.q ? 1 : -1) * dt * 0.9; const off = this.camera.position.clone().sub(c.target); off.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang); this.camera.position.copy(c.target).add(off); } }
+    /* the camera controls shared by every OzBot map (oz-nav.js): WASD, arrows, + and -, the buttons, trackpad scrolling */
+    if (this.nav && !this.menuFly && !this.pathAnim && this.nav.update(dt)) this.anim = null;
+    this.adapt(dt);
     // keep target on the ground
     const tg = c.target, gx = T.wx2gx(tg.x), gy = T.wz2gy(tg.z); if (gx > 0 && gy > 0 && gx < W && gy < H) tg.y += (wy(T.elevAt(gx, gy)) - tg.y) * 0.1;
     tg.x = clamp(tg.x, -W * CELL / 2, W * CELL / 2); tg.z = clamp(tg.z, -H * CELL / 2, H * CELL / 2);
