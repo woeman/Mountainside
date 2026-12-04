@@ -80,3 +80,10 @@ body.has-ozgoal #cat{top:150px}
 #ozradio[hidden]{display:none}
 #ozradio .oz-radio{background:linear-gradient(180deg,rgba(26,44,42,.94),rgba(16,27,26,.94))}
 @media (max-width:1100px){#ozradio .oz-radio input[type=range]{display:none}}
+/* ---------- the camera pad (render/oz-nav.js) on the shared tokens: teal glass, gold hairline, cream ink ---------- */
+#navPad.oz-nav{--oz-nav-panel:linear-gradient(180deg,rgba(26,44,42,.94),rgba(16,27,26,.92));--oz-nav-edge:var(--oz-line);--oz-nav-ink:var(--oz-cream);--oz-nav-accent:var(--oz-gold);
+  border-radius:12px;box-shadow:var(--oz-shadow),inset 0 -1px 0 rgba(214,178,98,.28)}
+#navPad.oz-nav button{font-family:var(--oz-font);font-weight:700;background:rgba(246,238,219,.06);border-color:rgba(214,178,98,.34);border-radius:var(--oz-r-sm,7px);transition:background .12s,border-color .12s}
+#navPad.oz-nav button:hover{background:rgba(47,111,104,.5);border-color:var(--oz-gold)}
+#navPad.oz-nav button:active{background:linear-gradient(var(--oz-gold-hi),var(--oz-gold));color:#1b160a}
+#navPad .oz-nav-help{background:linear-gradient(180deg,rgba(26,44,42,.97),rgba(16,27,26,.96));border-color:var(--oz-line);box-shadow:var(--oz-shadow)}

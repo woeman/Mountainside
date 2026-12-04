@@ -15,6 +15,14 @@ vec3 archGrain(vec2 uv, int layer, float amt, float hue) {
   if (uArchOn < 0.5) return vec3(1.0);
   vec3 t = pow(texture(uArchTex, vec3(uv, float(layer))).rgb, vec3(2.2)) / uArchMean[layer]; float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
   return mix(vec3(1.0), clamp(mix(vec3(l), t, hue), 0.25, 2.6), amt * uArchOn); }
+// the same for masonry: each band of courses (one tile high) is slid along by a whole number of bricks or stones, so
+// the photo does not repeat in a grid up a wall. units = bricks across one tile. The filter width comes from the
+// unshifted coordinates, so the jump between bands leaves no seam.
+vec3 archGrainBond(vec2 uv, int layer, float amt, float hue, float units) {
+  if (uArchOn < 0.5) return vec3(1.0);
+  vec2 u2 = uv; u2.x += floor(fract(sin(floor(uv.y) * 91.7) * 43758.5453) * units) / units;
+  vec3 t = pow(textureGrad(uArchTex, vec3(u2, float(layer)), dFdx(uv), dFdy(uv)).rgb, vec3(2.2)) / uArchMean[layer]; float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
+  return mix(vec3(1.0), clamp(mix(vec3(l), t, hue), 0.25, 2.6), amt * uArchOn); }
 `;
 let started = false;
 export function loadArchTextures(renderer) {

@@ -59,15 +59,24 @@ export class Scatter {
     this.levels = opts.levels.map((L, li) => {
       const uBand = { value: new THREE.Vector3(L.near, L.far, opts.jitter || 0) }, u = { uBand, uThin: this.uThin, uCam: this.uCam, uWind: this.uWind, ...opts, ...(L.glsl || {}) };
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...opts.material, ...(L.material || {}) });
-      m.onBeforeCompile = sh => inject(sh, u, false); m.customProgramCacheKey = () => `scatter-${opts.key}-${li}`;
-      let dm = null; if (L.shadow) { dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: L.material?.map || null, alphaTest: L.material?.alphaTest || 0 }); dm.onBeforeCompile = sh => inject(sh, u, true); dm.customProgramCacheKey = () => `scatter-d-${opts.key}-${li}`; }
+      // levels whose injected code is the same share one compiled program (three.js adds the material's own switches
+      // to this key), so more rings of detail do not mean more shaders to compile before the first picture
+      const sig = v => { const t = [v.morph, v.colour, v.bandStart, v.vertexHead, v.morphNormal, v.wind ? 1 : 0, v.fragment ? 'f' + li : ''].join('|'); let h = 0; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+      m.onBeforeCompile = sh => inject(sh, u, false); m.customProgramCacheKey = () => `scatter-${opts.key}-${sig(u)}`;
+      // a level may cast its shadow with a cheaper stand-in model (shadowGeo, see shadowProxy): the shadow map cannot
+      // show the difference, and the shadow pass then draws a fraction of the triangles
+      let dm = null; if (L.shadow) { const sm = L.shadowGeo ? L.shadowMaterial || {} : L.material || {}, ud = L.shadowGlsl ? { ...u, ...L.shadowGlsl } : u;
+        dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: sm.map || null, alphaTest: sm.alphaTest || 0 }); dm.onBeforeCompile = sh => inject(sh, ud, true); dm.customProgramCacheKey = () => `scatter-d-${opts.key}-${sig(ud)}`; }
       return { pad: 60, ...L, mat: m, depthMat: dm, uBand };
     });
   }
   // add a chunk's instances. data: Float32Array stride 11: x y z size rot hashL hashT shape r g b
   addChunk(key, data, n) {
     if (!n) return; const P = new Float32Array(n * 4), Q = new Float32Array(n * 4), C = new Float32Array(n * 3);
-    let cx = 0, cz = 0, cy = 0; for (let i = 0; i < n; i++) { const o = i * 11; P.set(data.subarray(o, o + 4), i * 4); Q.set(data.subarray(o + 4, o + 8), i * 4); C.set(data.subarray(o + 8, o + 11), i * 3); cx += data[o]; cy += data[o + 1]; cz += data[o + 2]; }
+    // instances are stored in order of their thinning hash, so a far chunk can draw only the first part of its
+    // list: exactly the instances the shader would keep at that distance (see update)
+    const ord = new Uint32Array(n); for (let i = 0; i < n; i++) ord[i] = i; ord.sort((a, b) => data[a * 11 + 6] - data[b * 11 + 6]);
+    let cx = 0, cz = 0, cy = 0; for (let i = 0; i < n; i++) { const o = ord[i] * 11; P.set(data.subarray(o, o + 4), i * 4); Q.set(data.subarray(o + 4, o + 8), i * 4); C.set(data.subarray(o + 8, o + 11), i * 3); cx += data[o]; cy += data[o + 1]; cz += data[o + 2]; }
     cx /= n; cy /= n; cz /= n; let r = 0, maxS = 0; for (let i = 0; i < n; i++) { const o = i * 11; r = Math.max(r, Math.hypot(data[o] - cx, data[o + 1] - cy, data[o + 2] - cz)); maxS = Math.max(maxS, data[o + 3]); }
     const aP = new THREE.InstancedBufferAttribute(P, 4), aQ = new THREE.InstancedBufferAttribute(Q, 4), aC = new THREE.InstancedBufferAttribute(C, 3);
     const centre = new THREE.Vector3(cx, cy, cz), radius = r + maxS * 2.5, sphere = new THREE.Sphere(centre, radius);
@@ -77,12 +86,13 @@ export class Scatter {
   }
   instGeo(base, aP, aQ, aC, n) { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const [k, a] of Object.entries(base.attributes)) g.setAttribute(k, a);
     g.setAttribute('iP', aP); g.setAttribute('iQ', aQ); g.setAttribute('iC', aC); g.instanceCount = n; return g; }
-  levelMesh(L, g) { const m = new THREE.Mesh(g, L.mat); m.castShadow = !!L.shadow; m.receiveShadow = true; if (L.depthMat) m.customDepthMaterial = L.depthMat; m.matrixAutoUpdate = false; m.visible = false; this.scene.add(m); return m; }
+  levelMesh(L, g) { const m = new THREE.Mesh(g, L.mat); m.castShadow = !!L.shadow && !L.shadowGeo; m.receiveShadow = true; if (L.depthMat) m.customDepthMaterial = L.depthMat; m.matrixAutoUpdate = false; m.visible = false; this.scene.add(m); return m; }
   // gather the instances that may fall in a dynamic level's band into its shared buffers. Only those are drawn,
   // so the detailed models never run the vertex shader for the thousands of trees further away.
   refill(L, cam) {
     if (!L.mesh) { const cap = L.dynamic, aP = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), aQ = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), aC = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-      [aP, aQ, aC].forEach(a => a.setUsage(THREE.DynamicDrawUsage)); const g = this.instGeo(L.geo, aP, aQ, aC, 0); L.mesh = this.levelMesh(L, g); L.mesh.frustumCulled = false; L.cap = cap; }
+      [aP, aQ, aC].forEach(a => a.setUsage(THREE.DynamicDrawUsage)); const g = this.instGeo(L.geo, aP, aQ, aC, 0); L.mesh = this.levelMesh(L, g); L.mesh.frustumCulled = false; L.cap = cap;
+      if (L.shadow && L.shadowGeo) this.shadowProxy(L, aP, aQ, aC); }
     const g = L.mesh.geometry, P = g.attributes.iP.array, Q = g.attributes.iQ.array, C = g.attributes.iC.array, j = (this.o.jitter || 0) * 0.5 + L.pad, lo = Math.max(0, L.near - j), hi = Math.min(L.far, this.uThin.value.z) + j, lo2 = lo * lo, hi2 = hi * hi;
     let n = 0; const x = cam.x, y = cam.y, z = cam.z;
     for (const c of this.chunks.values()) { const d = c.centre.distanceTo(cam); if (d - c.radius > hi || d + c.radius < lo) continue; const cP = c.aP.array, cQ = c.aQ.array, cC = c.aC.array;
@@ -92,13 +102,24 @@ export class Scatter {
     g.instanceCount = n; for (const k of ['iP', 'iQ', 'iC']) { const a = g.attributes[k]; a.clearUpdateRanges?.(); a.addUpdateRange?.(0, n * a.itemSize); a.needsUpdate = true; }
     L.at = cam.clone(); L.mesh.visible = !this.hidden && n > 0; L.dirty = false; this.stats = { ...(this.stats || {}), ['dyn' + L.near]: n };
   }
+  // The stand-in that casts a dynamic level's shadow: the same instances with a cheaper model. It has no instances
+  // except while the shadow map is drawn, so the picture itself never draws it (three.js skips an empty draw).
+  // (three.js copies the cut-out texture, alpha test and side for the shadow from the mesh's own material, so the
+  // stand-in's material carries those and writes nothing itself.)
+  shadowProxy(L, aP, aQ, aC) { const sm = L.shadowMaterial || {}, mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, map: sm.map || null, alphaTest: sm.alphaTest || 0, side: sm.side ?? THREE.FrontSide });
+    const sg = this.instGeo(L.shadowGeo, aP, aQ, aC, 0), pm = new THREE.Mesh(sg, mat); pm.castShadow = true; pm.customDepthMaterial = L.depthMat; pm.frustumCulled = false; pm.matrixAutoUpdate = false;
+    pm.onBeforeShadow = () => { sg.instanceCount = L.mesh.visible ? L.mesh.geometry.instanceCount : 0; }; pm.onAfterShadow = () => { sg.instanceCount = 0; }; this.scene.add(pm); L.proxy = pm; }
+  // the share of instances the shader keeps at a distance (the same sum as in inject)
+  fracAt(d) { const t = this.uThin.value, ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a || 1))); return k * k * (3 - 2 * k); }; return (1 + (t.w - 1) * ss(t.x, t.y, d)) * (1 - ss(t.y, t.z, d)); }
   // per frame: camera position for the shaders, refills for dynamic levels when the camera has moved far enough,
   // and whole-chunk switching for each static level's distance band
   update(cam, t, windK) {
     this.uCam.value.copy(cam); this.uWind.value.set(t, this.o.wind ? windK : 0); const fadeEnd = this.uThin.value.z, slack = (this.o.jitter || 0) * 0.5;
     for (const L of this.levels) if (L.dynamic) { if (L.dirty || !L.at || L.at.distanceTo(cam) > L.pad * 0.8) this.refill(L, cam); else L.mesh.visible = !this.hidden && L.mesh.geometry.instanceCount > 0; }
     for (const c of this.chunks.values()) { const d = c.centre.distanceTo(cam), dMin = Math.max(0, d - c.radius), dMax = d + c.radius;
-      this.levels.forEach((L, li) => { if (!L.dynamic) c.meshes[li].visible = !this.hidden && dMin < Math.min(L.far, fadeEnd) + slack && dMax > L.near - slack; }); }
+      this.levels.forEach((L, li) => { if (L.dynamic) return; const m = c.meshes[li], vis = m.visible = !this.hidden && dMin < Math.min(L.far, fadeEnd) + slack && dMax > L.near - slack;
+        // thinned with distance: draw only the instances that can survive at the chunk's nearest point
+        if (vis) { const f = this.fracAt(dMin) + 0.002, Q = c.aQ.array; let lo = 0, hi = c.n; while (lo < hi) { const mid = (lo + hi) >> 1; if (Q[mid * 4 + 2] <= f) lo = mid + 1; else hi = mid; } m.geometry.instanceCount = lo; } }); }
   }
   setVisible(v) { this.hidden = !v; if (!v) { for (const c of this.chunks.values()) c.meshes.forEach(m => m && (m.visible = false)); this.levels.forEach(L => L.mesh && (L.mesh.visible = false)); } }
   // hide instances within radius (world metres) of a point, e.g. where a building is placed

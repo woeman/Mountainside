@@ -26,7 +26,7 @@ import { $, $$, el, face, say, kv, nameOf, roleOf, whoFromName } from './ui/kit.
 import * as SC from './ui/scenes.js';
 import { ACTS, actOf, actStatus, metrics, pathStatus, LANDMARKS, PATHS, DYNASTY, landmarkStep } from './sim/paths.js';
 import { publish } from './story/chronicle.js';
-import { ART } from './assets.js';
+import { ART, PORTRAITS } from './assets.js';
 import { AUDIO } from './audio.js';
 import { renderPreviews } from './render/preview.js';
 import { estatePlan } from './geo/estate.js';
@@ -49,6 +49,7 @@ document.documentElement.dataset.text = SET.text; const applyBody = () => { docu
 
 // ------------------------------------------------------------------ the app ----
 const A = window.HSJ = { S: null, ctx: null, world: null, speed: 0, ui: null, cache: {}, ready: false, lib: null };
+A.modAt = performance.now(); /* the program and its data are downloaded, parsed and unpacked (for tests/e2e/polish_perf.cjs) */
 Object.defineProperty(A, 'SET', { get: () => SET });
 A.goal = () => goalModal(A); A.reportCard = f => reportCard(A, f); A.tour = () => tour(A); A.glossary = () => glossaryModal(A);
 const newUI = () => ({ selSite: null, panel: null, tab: null, overlay: null, flags: {}, uw: null, planCover: null, tpl: {}, plan: null });
@@ -66,7 +67,8 @@ function skeleton() {
   <div id="objt" hidden aria-live="polite"></div><div id="cat" role="alert"></div><div id="rhys" hidden></div><div id="dlg" role="dialog" aria-live="polite"></div><div id="modal" role="dialog" aria-modal="true"></div><div id="menu" class="off"></div>
   <div id="loading" style="background:linear-gradient(90deg,rgba(12,16,15,.9),rgba(12,16,15,.35)),url('${ART.dawn.src}') ${ART.dawn.focus}/cover,#0f1413"><div class="lt">Mountainside<small>Jindabyne</small></div><div id="ldmsg">Loading the real terrain of Jindabyne…</div><div class="bar"><i id="ldbar" style="width:3%"></i></div><small style="opacity:.6">Elevation: Copernicus GLO-30 · Land cover: ESA WorldCover · Map data: © OpenStreetMap contributors via Overture Maps</small></div></div>`;
 }
-const loadMsg = (t, f) => { $('#ldmsg').textContent = t; if (f != null) $('#ldbar').style.width = Math.round(f * 100) + '%'; };
+let LD0 = 0; /* where the bar starts: the web build's page has already filled the first 72% while the files came down */
+const loadMsg = (t, f) => { $('#ldmsg').textContent = t; if (f != null) $('#ldbar').style.width = Math.round((LD0 + (1 - LD0) * f) * 100) + '%'; };
 
 // ------------------------------------------------------------- worker / MC ----
 let worker = null, mcId = 0; const mcWait = new Map();
@@ -433,7 +435,7 @@ function scorchUpTo(f, pr) { const cw = A.ctx.G.CW, maxT = f.hours * 10, s = A.s
 // -------------------------------------------------------------- saving ----
 function saveGame(slot, quiet) { const S = A.S; if (!S) return; if (S.link) { if (!quiet) A.toast('This company is saved with the map of Australia. Go back to the map and save there.', 'info'); return; } S.uiFlags = A.ui.flags; S.savedAt = Date.now(); try { localStorage.setItem(SAVE_NS + slot, GM.serialise(S)); if (!quiet) A.toast(`Saved to ${slot === 'auto' ? 'autosave' : 'slot ' + slot}.`, 'good'); } catch (e) { A.toast('Could not save: browser storage is full or unavailable. Use Export instead.', 'alarm'); } }
 function slots(ns = SAVE_NS) { return ['auto', '1', '2', '3'].map(k => { try { const t = localStorage.getItem(ns + k); if (!t) return [k, null]; const j = JSON.parse(t); return [k, { day: j.day, mode: j.mode, ch: j.campaign?.ch, at: j.savedAt, cash: j.acc?.dev?.cash }]; } catch (e) { return [k, null]; } }); }
-function loadText(txt, fromV1) { try { const S = GM.deserialise(txt); startGame(S); A.toast(fromV1 ? 'Version 1 game opened. Save it to keep it in Mountainside.' : 'Game loaded.', 'good'); } catch (e) { A.toast('That save could not be loaded: ' + e.message, 'alarm'); } }
+function loadText(txt, fromV1) { if (!A.ctx && A.whenLib) return A.whenLib(() => loadText(txt, fromV1)); /* the catastrophe library is still being built */ try { const S = GM.deserialise(txt); startGame(S); A.toast(fromV1 ? 'Version 1 game opened. Save it to keep it in Mountainside.' : 'Game loaded.', 'good'); } catch (e) { A.toast('That save could not be loaded: ' + e.message, 'alarm'); } }
 function savesModal(fromMenu) {
   const sl = slots(); A.modal('Saved games', `<table class="t"><tr><th>Slot</th><th>Game</th><th></th></tr>${sl.map(([k, s]) => `<tr><td>${k === 'auto' ? 'Autosave' : 'Slot ' + k}</td><td>${s ? `${dateStr(s.day)} · ${s.mode === 'campaign' ? 'Campaign ch ' + s.ch : s.mode} · ${money(s.cash)}<br><small>${new Date(s.at).toLocaleString()}</small>` : '<span class="sub">Empty</span>'}</td><td>${s ? `<button class="btn sm" data-ld="${k}">Load</button>` : ''} ${A.S && k !== 'auto' && !fromMenu ? `<button class="btn sm sec" data-sv="${k}">Save here</button>` : ''}</td></tr>`).join('')}</table>
   <div class="row">${A.S && !fromMenu ? '<button class="btn sec" id="exp">Export save file</button>' : ''}<label class="btn sec">Import save file<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="sub">Saves are versioned (format ${GM.SAVE_VERSION}) and stored in this browser. Export to keep a copy or move it to another computer.</p>
@@ -482,17 +484,20 @@ function advancedModal() { A.modal('Advanced Sandbox', `<p class="sub">Set up th
   <label>Bushfire multiplier<br><input id="as_fire" type="range" min="0.3" max="3" step="0.1" value="1"></label><label>Flood and storm multiplier<br><input id="as_rain" type="range" min="0.3" max="3" step="0.1" value="1"></label>
   <label><input id="as_crisis" type="checkbox"> Start in an insurance crisis</label><label>Guidance<br><select id="as_g"><option value="hand">Hold my hand</option><option value="nudge" selected>Give me a nudge</option><option value="mate">I've got this, mate</option></select></label></div><div class="row"><button class="btn go" id="as_go">Start</button></div>`, m => {
   $('#as_go', m).onclick = () => { const v = id => $(id, m); const sc = { capital: +v('#as_cap').value, climateTrend: +v('#as_cl').value, catF: +v('#as_cat').value, fireF: +v('#as_fire').value, rainF: +v('#as_rain').value, insuranceCrisis: v('#as_crisis').checked ? 1 : 0 }; A.closeModal(); newGame({ mode: 'sandbox', guide: v('#as_g').value, seed: +v('#as_seed').value, scenario: sc, scenName: 'Custom' }); }; }); }
+A.openSettings = () => settingsModal(); /* for the Settings screenshot and the radio volume check */
 function settingsModal() { A.modal('Settings', `<div class="grid2"><label>Graphics quality<br><select id="s_q"><option value="low">Low (older laptops)</option><option value="medium">Medium</option><option value="high">High</option></select><br><small class="sub">Applies when the page is reloaded.</small></label>
   <label>Text size<br><select id="s_t"><option value="normal">Normal</option><option value="large">Large</option><option value="xl">Extra large</option></select></label>
   <label>Camera speed<br><input id="s_c" type="range" min="0.3" max="2.5" step="0.1" value="${SET.camSpeed}"></label><label>Master volume<br><input id="s_v" type="range" min="0" max="1" step="0.05" value="${SET.volume}"></label>
-  <label>Music<br><input id="s_mu" type="range" min="0" max="1" step="0.05" value="${SET.music}"></label><label>Ambience (wind, lake, birds, building sites)<br><input id="s_am" type="range" min="0" max="1" step="0.05" value="${SET.ambience}"></label><label>Interface and alerts<br><input id="s_fx" type="range" min="0" max="1" step="0.05" value="${SET.effects}"></label>
+  <label>Music (the radio)<br><input id="s_mu" type="range" min="0" max="1" step="0.05" value="${SET.music}"></label><label>Ambience (wind, lake, birds, building sites)<br><input id="s_am" type="range" min="0" max="1" step="0.05" value="${SET.ambience}"></label><label>Interface and alerts<br><input id="s_fx" type="range" min="0" max="1" step="0.05" value="${SET.effects}"></label>
   <label class="tg"><input type="checkbox" id="s_snd" ${SET.sound ? 'checked' : ''}><span>Sound on<small>Untick to mute everything.</small></span></label><label class="tg"><input type="checkbox" id="s_r" ${SET.reduced ? 'checked' : ''}><span>Reduced motion<small>Instant camera moves, no animated fire front or pulsing highlights.</small></span></label>
   <label class="tg"><input type="checkbox" id="s_ap" ${SET.autoPause ? 'checked' : ''}><span>Pause on warnings<small>Stop the clock when a fire warning is issued.</small></span></label><label class="tg"><input type="checkbox" id="s_as" ${SET.autosave ? 'checked' : ''}><span>Autosave<small>Every three game months.</small></span></label><label class="tg"><input type="checkbox" id="s_jg" ${SET.jargon !== 0 ? 'checked' : ''}><span>Underline jargon<small>Dotted underline on technical terms; hover for a plain meaning.</small></span></label></div>
-  <h3>Keyboard</h3><p class="sub">Space: pause · 1, 2, 3: speed · W A S D: move · Q E: rotate · Mouse wheel: zoom · B: headquarters · N: the Chronicle · V: camera views · M: maps · F: finance · I: insurance · C: claims · U: Mutual · R: Rhys · H: help · Esc: close / exit helicopter · Ctrl+S: save.</p>`, m => {
+  <h3>Keyboard</h3><p class="sub">Enter: play and pause · 1, 2, 3: speed · W A S D: move · J L: turn · I K: tilt · + and −: zoom · Space: click what is under the pointer · B: headquarters · N: the Chronicle · V: camera views · M: maps · F: finance · O: insurance · C: claims · U: Mutual · R: Rhys · H: help · Esc: close / exit helicopter · Ctrl+S: save.</p>`, m => {
   $('#s_q', m).value = SET.quality; $('#s_t', m).value = SET.text;
   const ch = () => { SET.quality = $('#s_q', m).value; SET.text = $('#s_t', m).value; SET.camSpeed = +$('#s_c', m).value; SET.volume = +$('#s_v', m).value; SET.music = +$('#s_mu', m).value; SET.ambience = +$('#s_am', m).value; SET.effects = +$('#s_fx', m).value; SET.sound = $('#s_snd', m).checked ? 1 : 0; SET.reduced = $('#s_r', m).checked; SET.autoPause = $('#s_ap', m).checked ? 1 : 0; SET.autosave = $('#s_as', m).checked ? 1 : 0; SET.jargon = $('#s_jg', m).checked ? 1 : 0; document.body.classList.toggle('nojg', !SET.jargon);
     document.documentElement.dataset.text = SET.text; if (A.world) { A.world.camSpeed = SET.camSpeed; A.world.reduced = SET.reduced; } AUDIO.init(SET); AUDIO.set(SET); applyBody(); saveSet(); };
-  $$('select,input', m).forEach(i => i.onchange = ch); }); }
+  $$('select,input', m).forEach(i => i.onchange = ch);
+  /* the Music slider is the radio's volume (oz-ui.js): one music source, one volume, live while dragging. Framed by the hub it is the hub's radio. */
+  const mu = $('#s_mu', m), radio = A.polish?.OzUI.radio; if (radio) { mu.value = radio.volume; mu.oninput = () => { SET.music = +mu.value; try { radio.setVolume(SET.music); } catch (err) { } }; } }); }
 function howModal() { A.modal('How to Play', `${say('rhys', 'neutral', "Short version: buy land, plan something sensible, insure it, build it, and try to stay in business when the mountain does mountain things.", 56)}
   <div class="card"><b>The campaign</b><br>Five acts from 2027 to 2050: <i>The First Million</i>, <i>The Alpine Boom</i>, <i>The Mountain Burns</i>, <i>The Protection Gap</i> and <i>The Last Frontier</i>, then free play to 2050. Each act opens with a briefing and closes when its milestones are met. Your next step and the act's milestones are always in the panel at the top left.</div>
   <div class="card"><b>Your ambition</b><br>Choose what the company is for: Property Magnate, Insurance Titan, Community Builder, Resilience Architect, or all four at once (Mountainside Dynasty). Each has published targets; the board judges you on them in 2050. Change it in Headquarters.</div>
@@ -523,6 +528,7 @@ function pauseMenu() { setSpeed(0); A.modal('Menu', `<div class="mlist" style="w
 
 // ----------------------------------------------------------- starting games ----
 function newGame(o) {
+  if (!A.ctx && A.whenLib) return A.whenLib(() => newGame(o)); /* the catastrophe library is still being built: the loading bar comes back until it is ready */
   const S = GM.newState(T, { mode: o.mode, guide: o.guide, seed: o.seed, chapter: o.chapter, scenario: o.scenario, scenName: o.scenName });
   GM.migrateV2(S);
   if (o.chapter && o.chapter > 1) { // jump-start: land and money you'd have by then
@@ -603,7 +609,7 @@ function loop(now) {
     if (n) { if (now - hudAt > 250) { hudAt = now; refreshHUD(); } if (n && now - rhysAt > 900) { rhysAt = now; renderRhys(); } }
   } else accDays = 0;
   if (S && now - rhysAt > 1500) { rhysAt = now; renderRhys(); campaignTick(); flushPending(); A.polish?.daily(); A.polish?.refreshGoal(); AUDIO.setState({ running: A.speed > 0 && !A.inScene ? 1 : 0, day: (A.world.night || 0) < 0.5 ? 1 : 0, lake: 0.012 + 0.03 * clamp(1 - A.world.camera.position.y / 9000, 0, 1) }); }
-  A.world.frame(dt, S); requestAnimationFrame(loop);
+  A.world.frame(dt, S); requestAnimationFrame(loop); if (!A.frameAt) A.frameAt = [performance.now()]; else if (A.frameAt.length < 3) A.frameAt.push(performance.now()); /* for tests/e2e/polish_perf.cjs */
 }
 
 // ---------------------------------------------------------- inside the OzBot hub ----
@@ -621,17 +627,31 @@ function linkStart() {
 
 // -------------------------------------------------------------------- boot ----
 async function boot() {
+  try { window.__bootObs?.disconnect(); } catch (e) { } /* the web build's page showed the same loading screen while the files came down (tools/build-web.mjs) */
+  if (document.getElementById('ldbar')) LD0 = 0.72;
   skeleton(); initPolish(A); loadMsg('Building the 3D landscape…', 0.05);
+  /* The catastrophe library (some seconds of simulation) is built by a worker on another processor core while the
+     landscape is built here, and the title screen no longer waits for it: the first picture comes as soon as the
+     landscape exists. Starting a game before the library is ready brings the loading bar back until it is.
+     (Round 1 measured this as slower, in software rendering only, where the worker competes with the renderer for
+     the same cores. With a graphics card it does not.) Inside OzBot the old order stands: the hub starts the game. */
+  let libDone = false; const libP = initLibrary().then(lib => { A.lib = lib; A.ctx = makeCtx(lib); libDone = true; return lib; });
+  A.whenLib = go => { if (libDone) return go(); $('#loading').classList.remove('off'); loadMsg('Preparing the catastrophe model…'); libP.then(() => { $('#loading').classList.add('off'); go(); }); };
   await new Promise(r => setTimeout(r, 30));
   try { A.world = new World($('#view'), { quality: SET.quality, reducedMotion: SET.reduced }); A.world.camSpeed = SET.camSpeed; A.world.labelLayer = A.world.labelLayer || $('#labels'); }
   catch (e) { loadMsg('This browser could not start 3D graphics (WebGL). Try a recent Chrome, Edge, Firefox or Safari.', 1); console.error(e); return; }
-  loadMsg('Preparing the catastrophe model…', 0.12);
-  /* OzBot perf, tried and dropped: starting this worker before the landscape made the game say ready 2.8 s sooner but the first full picture 4.4 s later (software GL), because the satellite image processing then lands on the first frames */
-  const lib = await initLibrary(); A.lib = lib; A.ctx = makeCtx(lib); loadMsg('Ready.', 1);
-  buildChrome(); bindInput(); installHelp(A); applyBody(); A.world.controls.addEventListener("start", () => { A.world.anim = null; }); if (SET.light) A.setLight(SET.light); $("#loading").classList.add("off"); A.ready = true; A.readyAt = performance.now(); /* for tests/e2e/polish_perf.cjs */
-  requestAnimationFrame(loop); if (LINKED) linkStart(); else menu();
+  A.worldAt = performance.now();
+  const show = () => { buildChrome(); bindInput(); installHelp(A); applyBody(); A.world.controls.addEventListener("start", () => { A.world.anim = null; }); if (SET.light) A.setLight(SET.light); $("#loading").classList.add("off"); requestAnimationFrame(loop); };
+  if (!LINKED) { show(); menu(); }
+  if (!libDone) loadMsg('Preparing the catastrophe model…', 0.12);
+  await libP; loadMsg('Ready.', 1);
+  A.ready = true; A.readyAt = performance.now(); /* for tests/e2e/polish_perf.cjs */
+  if (LINKED) { show(); linkStart(); }
   A.world.on('thunder', () => A.sound('thunder'));
   setTimeout(() => A.world.lazyTextures(), 900); /* building photo textures arrive after the first frames */
+  /* in the web build the paintings and portraits are files: fetch them quietly once the game is up, so the first dialogue does not wait for a face */
+  setTimeout(() => { const urls = [...Object.values(ART).map(a => a.src), ...Object.values(PORTRAITS).flatMap(p => [p.face, p.card])].filter(u => u && !u.startsWith('data:')); let i = 0;
+    const next = () => { if (i >= urls.length) return; const im = new Image(); im.onload = im.onerror = next; im.src = urls[i++]; }; next(); next(); }, 6000);
   setTimeout(() => { try { A.previews = renderPreviews(Object.keys(TYPES)); if (A.ui.panel === 'plan') A.render(); } catch (e) { console.warn('Catalogue previews unavailable', e); } }, 1500);
 }
 A.runTo = runTo; A.setSpeed = setSpeed; A.startChapter = startChapter; A.newGame = newGame; A.saveGame = saveGame; A.loadText = loadText;

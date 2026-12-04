@@ -89,11 +89,11 @@ export class Ground {
     const mat = this.mat, t = this.u.uGMat.value; if (!mat || !t) return false; const w = t.image.width, h = t.image.height, sx = w / T.W, sy = h / T.H;
     if (this.saved) for (const [o, v] of this.saved) mat.set(v, o); this.saved = new Map();
     const hash = (x, y) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-    for (const [gx, gy, building] of list) { const cx = gx * sx, cy = gy * sy, R = (building ? 26 : 19) / 10 * (sx / 3);
+    for (const [gx, gy, building] of list) { const cx = gx * sx, cy = gy * sy, R = (building ? 31 : 19) / 10 * (sx / 3);
       for (let y = Math.floor(cy - R - 1); y <= cy + R + 1; y++) for (let x = Math.floor(cx - R - 1); x <= cx + R + 1; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue;
         const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / R + (hash(x, y) - 0.5) * 0.35; if (d > 1) continue; const o = (y * w + x) * 4; if (mat[o + 2] === 255 && !mat[o] && !mat[o + 3]) continue; /* water */
         if (!this.saved.has(o)) this.saved.set(o, mat.slice(o, o + 4));
-        const k = Math.min(1, (1 - d) * 3); if (building) { mat[o] *= 1 - k; mat[o + 1] *= 1 - k; mat[o + 3] *= 1 - k; mat[o + 2] = Math.max(mat[o + 2], 255 * k); }
+        const k = Math.min(1, (1 - d) * (building ? 4.5 : 3)); if (building) { mat[o] *= 1 - k; mat[o + 1] *= 1 - k; mat[o + 3] *= 1 - k; mat[o + 2] = Math.max(mat[o + 2], 255 * k); }
         else { mat[o + 1] *= 1 - k; mat[o + 3] *= 1 - 0.8 * k; mat[o + 2] *= 1 - 0.7 * k; mat[o] = Math.max(mat[o], 235 * k); } } }
     t.needsUpdate = true; return true;
   }

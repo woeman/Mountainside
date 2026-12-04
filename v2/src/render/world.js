@@ -27,6 +27,7 @@ import { hasMeshy, meshyGeometry, meshyTexture } from './meshy.js';
 import { uNight as archNight } from './materials.js';
 import { SEASON_U } from './scatter.js';
 import { loadArchTextures } from './archtex.js';
+import { WxOverlay } from './wxoverlay.js';
 
 const { W, H, CELL } = T;
 export const VX = { ex: 1.0 }; // vertical exaggeration (display only)
@@ -219,6 +220,10 @@ export class World {
           // lawns and paddocks are not one flat green: drier yellowed patches, darker damp hollows and mown texture
           float lawn = step(vOvl.b * 1.25, vOvl.g) * step(vOvl.r * 1.05, vOvl.g);
           oc *= mix(vec3(1.0), mix(vec3(0.8, 0.88, 0.78), vec3(1.22, 1.08, 0.78), smoothstep(0.3, 0.75, d5)) * (0.9 + 0.2 * d4), lawn * near);
+          // turned earth on a building site (the red-brown overlay): clods, lighter dry patches and wheel ruts, not a flat wash
+          { float earthK = step(vOvl.g * 1.5, vOvl.r) * step(vOvl.b * 1.5, vOvl.g) * near;
+            if (earthK > 0.0) { float rut = smoothstep(0.36, 0.5, abs(fract((vWp.x * 0.8 + vWp.z * 0.6) / 2.6 + (d5 - 0.5) * 1.4) - 0.5)) * step(0.45, d2);
+              oc *= mix(1.0, (0.62 + 0.8 * d4) * (0.85 + 0.4 * d5) * (1.0 - 0.3 * rut), earthK); } }
           diffuseColor.rgb = mix(diffuseColor.rgb, oc, vOvl.a);
           // the lake's draw-down shore: pale granite sand and gravel from the water up to a few metres above it, a
           // darker wet band right at the waterline, pebbly texture close up, and a ragged edge into the grass above
@@ -334,7 +339,7 @@ export class World {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = clamp((gx * sx + dx) | 0, 0, this.imgW - 1), y = clamp((gy * sy + dy) | 0, 0, this.imgH - 1), o = (y * this.imgW + x) * 4; r += px[o]; g += px[o + 1]; b += px[o + 2]; }
     const L = v => { v /= 9 * 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; out = out || [0, 0, 0]; out[0] = L(r); out[1] = L(g); out[2] = L(b); return out; }
   recolourTrees() { if (this.forest && this.imgPx) tintForest(this.forest, this); if (this.paddockTrees && this.imgPx) tintForest(this.paddockTrees, this); }
-  colourTerrain(day, snowQ, scorched) { this.lastTerr = [day, snowQ, scorched]; const sites = this.siteCells, earth = [0.2, 0.135, 0.085];
+  colourTerrain(day, snowQ, scorched) { this.lastTerr = [day, snowQ, scorched]; const sites = this.siteCells, earth = [0.2, 0.112, 0.058]; /* freshly turned clay: a deeper red-brown than the pale scraped lots and the paddock, so a site under construction shows from the air */
     const m = monthOf(day); this.farms?.setMonth(m); this.shrubs?.setMonth(m); const col = this.tGeo.attributes.color.array, ov = this.tGeo.attributes.ovl.array, idx = this.tIdx;
     const green = [0, 0, 0, .05, .2, .35, .45, .55, .65, .6, .35, .1][m];
     const dry = [.85, .85, .7, .5, .3, .18, .12, .12, .18, .3, .55, .75][m];   // summer curing of grass
@@ -364,7 +369,7 @@ export class World {
       if (T.water[i]) { oa = .85; oc = shore; }
       if (T.bcount[i] || l === 50 || this.nearB[i]) { oa = Math.max(oa, T.bcount[i] ? .85 : this.nearB[i] === 2 ? .75 : this.nearB[i] === 1 ? .55 : .5); oc = garden; }
       /* snow is drawn per pixel by the terrain shader now (setSeason), so the snow line moves a little every day */
-      if (sites && sites.has(i)) { if (sites.get(i) === 2) { oa = 0.5; oc = earth; } else if (oa < 0.5) { oa = 0.5; oc = garden; } }   /* a site being built reads as cleared earth from far off too */
+      if (sites && sites.has(i)) { if (sites.get(i) === 2) { oa = 0.8; oc = earth; } else if (oa < 0.5) { oa = 0.5; oc = garden; } }   /* a site being built reads as cleared earth from far off too */
       if (scorched && scorched[i]) { const t = scorched[i] / 255 * .85; if (t > oa) { oa = t; oc = burnt; } }
       ov[v * 4] = oc[0]; ov[v * 4 + 1] = oc[1]; ov[v * 4 + 2] = oc[2]; ov[v * 4 + 3] = oa;
     }
@@ -586,6 +591,7 @@ export class World {
     // particles for smoke / rain / snow
     const pg = new THREE.BufferGeometry(); const N = 2400; pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); this.pN = N;
     this.particles = new THREE.Points(pg, new THREE.PointsMaterial({ size: 3, transparent: true, opacity: .75, color: 0xffffff, depthWrite: false, sizeAttenuation: false /* sizes in pixels: rain and snow stay visible from any height */ })); this.particles.visible = false; this.particles.frustumCulled = false; this.scene.add(this.particles);
+    this.wxOverlay = new WxOverlay(this.scene); /* rain, hail and snow across the picture (wxoverlay.js) */
     const sg = new THREE.BufferGeometry(); const SN = 900; sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN * 3), 3)); this.smokeN = SN; this.smokeSeed = Array.from({ length: SN }, () => [Math.random(), Math.random(), Math.random()]);
     const smTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); const gr = x.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
     this.smoke = new THREE.Points(sg, new THREE.PointsMaterial({ size: 260, map: smTex, transparent: true, opacity: .32, color: 0x6c5f55, depthWrite: false })); this.smoke.visible = false; this.smoke.frustumCulled = false; this.scene.add(this.smoke);
@@ -762,11 +768,12 @@ export class World {
   lazyTextures() { loadArchTextures(this.renderer); }
   // kind: clear, cloud, mist, rain, storm, flood, hail, snow, smoke, firedanger, wind (render/seasons.js); null = clear
   setWeather(kind) { const k = kind || 'clear'; this.weather = k; const P = { snow: [3.5, 0xffffff], hail: [4, 0xeef4ff], rain: [2, 0xb4c4d8], storm: [2.6, 0xaab9d0], flood: [3, 0xaab9d0] }[k];
-    this.particles.visible = !!P; if (P) { this.particles.material.size = P[0]; this.particles.material.color.set(P[1]); }
+    this.particles.visible = !!P; if (P) { this.particles.material.size = P[0]; this.particles.material.color.set(P[1]); } this.wxOverlay?.set(k);
     this.wetK = { rain: 0.6, storm: 1, flood: 1, hail: 0.9 }[k] || 0; this.cloudK = { cloud: 0.5, mist: 0.25, snow: 0.6, wind: 0.2 }[k] || 0; this.hazeK = { smoke: 0.85, firedanger: 0.4 }[k] || 0; this.stormK = k === 'storm' || k === 'flood' || k === 'hail' ? 1 : 0; this.mistWx = k === 'mist' ? 1 : k === 'snow' ? 0.7 : 0; }
   // the season on the land, from seasons.js seasonAt(day): snow line, flush, curing, autumn colour in the town's trees, creek flow
   setSeason(s) { if (!s) return; this.uSea.uSnow.value.set(wy(s.snowLine), s.snowK, 130, 0); const t = this.uSea.uSeaT.value; t.x = s.flush; t.y = s.dry; t.z = s.melt; SEASON_U.value.set(s.autumn, s.bare, s.blossom, 0); }
   weatherFrame(dt) {
+    if (this.wxOverlay) { const cam = this.camera, e = cam.matrixWorld.elements; this.wxOverlay.frame(dt, cam, cam.aspect, clamp(e[9], 0, 1), this.night || 0, this.reduced, this.renderer.domElement.height); } /* e[9]: how far the view looks down */
     if (!this.particles.visible) return; const a = this.particles.geometry.attributes.position.array, c = this.camera.position, tg = this.controls.target, R = Math.max(300, c.distanceTo(tg) * 0.8);
     const vy = this.weather === 'snow' ? 40 : this.weather === 'hail' ? 400 : this.stormK ? 360 : 300;
     for (let i = 0; i < this.pN; i++) { let y = a[i * 3 + 1] - vy * dt; if (y < tg.y - 50 || Math.abs(a[i * 3] - tg.x) > R) { a[i * 3] = tg.x + (Math.random() - .5) * 2 * R; a[i * 3 + 2] = tg.z + (Math.random() - .5) * 2 * R; y = tg.y + Math.random() * R; } a[i * 3 + 1] = y; if (this.weather === 'snow') a[i * 3] += Math.sin(this.t + i) * dt * 8; }

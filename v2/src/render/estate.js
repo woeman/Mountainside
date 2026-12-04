@@ -95,7 +95,8 @@ export class Estate {
       const toG = (lx, lz) => { const c = Math.cos(ang), s = Math.sin(ang); return [cx + (lx * c + lz * s) / CELL, cy + (-lx * s + lz * c) / CELL]; };
       if (!isBuilt && !isBusy) { patch(cx, cy, ang, -fw + 1, fw - 1, -7.5, 9.5, 0.12, pad, 5, 5, true); patch(cx, cy, ang, -fw + 0.2, fw - 0.2, -8.4, 10.4, 0.06, padDark, 5, 5, true);
         for (const [px, pz] of [[-fw, -9], [fw, -9], [-fw, 11], [fw, 11]]) { const [gx, gy] = toG(px, pz), g0 = hY(gx, gy); deco.frame(T.gx2wx(gx), 0, T.gy2wz(gy), 0, 0); deco.post(0, 0, g0 - 0.1, g0 + 0.75, 0.035, lin(0xd9c9a4)); deco.box(-0.045, 0.045, g0 + 0.62, g0 + 0.78, -0.045, 0.045, lin(0xe8417c), [0], 'XxZzY'); } }
-      else { patch(cx, cy, ang, -2.2 + 4.5, 2.2 + 4.5, -13.2, -6, 0.32, drive, 1, 3, true);
+      else { if (isBusy) patch(cx, cy, ang, -fw - 1.2, fw + 1.2, -9.6, 11.6, 0.07, lin(0x6a4a33), 7, 7, true); /* a lot being built on: churned, darker earth out past the pegs */
+        patch(cx, cy, ang, -2.2 + 4.5, 2.2 + 4.5, -13.2, -6, 0.32, drive, 1, 3, true);
         if (isBuilt) { patch(cx, cy, ang, -fw + 0.3, fw - 0.3, -8.8, 10.8, 0.05, lawn, 4, 4, true);
           // paling fences on the sides and back
           const fc = lin([0x6b5a48, 0x7a6a58, 0x55606a][l.no % 3]);
