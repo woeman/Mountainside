@@ -9,11 +9,13 @@
 //   Mouse wheel ..................... zoom
 //   Touch: one finger moves, two fingers pinch to zoom and twist to turn
 //   W A S D ......................... move the map
-//   Left / Right arrows, Q / E ...... turn
-//   Up arrow ........................ tilt toward the horizon;  Down arrow: look straight down
+//   J / L ........................... turn (the left and right arrows and Q / E too)
+//   I / K ........................... tilt: I toward the horizon, K straight down (the up and down arrows too)
+//   Space ........................... click whatever is under the pointer (the middle of the map if the pointer is off it)
 //   + / - ........................... zoom
 //   Buttons (bottom left) ........... turn, tilt, zoom, face north, home view, help
-//   (▲ and the Up arrow tip the view toward the horizon, the same as the hub's map)
+//   (▲ and I tip the view toward the horizon, the same as the hub's map)
+// Each game moves its own "play the month" key off Space (to Enter) so Space is free to click.
 //
 // No right-click is needed anywhere, so a Mac trackpad does everything.
 //
@@ -25,7 +27,7 @@
 //   keysOn    () => boolean, false while a dialog, a text box, a flight or a walk has the keys
 //   pad       an element to put the on-screen buttons in, or null for no buttons
 //   panScale  how far a keyboard press moves the map, as a share of the camera's distance per second (default 0.9)
-export const OZ_NAV_VERSION = 1;
+export const OZ_NAV_VERSION = 2;
 
 export function ozNav({ THREE, controls, camera, dom, home = null, keysOn = () => true, pad = null, panScale = 0.9 }) {
   const C = controls, keys = new Set(), hold = { yaw: 0, tilt: 0, zoom: 0 };
@@ -84,14 +86,38 @@ export function ozNav({ THREE, controls, camera, dom, home = null, keysOn = () =
 
   // ---- keys ----
   const typing = e => e.target && e.target.matches && e.target.matches('input, textarea, select, [contenteditable="true"]');
-  const MAP = { w: 1, a: 1, s: 1, d: 1, q: 1, e: 1, arrowleft: 1, arrowright: 1, arrowup: 1, arrowdown: 1, '+': 1, '=': 1, '-': 1, '_': 1 };
+  const MAP = { w: 1, a: 1, s: 1, d: 1, q: 1, e: 1, i: 1, j: 1, k: 1, l: 1, arrowleft: 1, arrowright: 1, arrowup: 1, arrowdown: 1, '+': 1, '=': 1, '-': 1, '_': 1 };
+  // Where the pointer is, for Space: a click there.
+  let px = null, py = null;
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.pointerType === 'pen') { px = e.clientX; py = e.clientY; } }, { passive: true });
+  document.addEventListener('pointerleave', () => { px = py = null; });
+  function spaceClick() {
+    const r = dom.getBoundingClientRect();
+    const x = px ?? r.left + r.width / 2, y = py ?? r.top + r.height / 2;
+    const el = document.elementFromPoint(x, y); if (!el) return;
+    if (el !== dom) { const t = el.closest('button, a, [role="button"], [data-act], [data-id], [onclick]') || el; t.click(); return; }
+    // The map itself: the game's own pick, as a quick click. The controls sit this one out so they do not start a drag.
+    const was = C.enabled; C.enabled = false;
+    const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, view: window };
+    try {
+      dom.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+      dom.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 }));
+      dom.dispatchEvent(new MouseEvent('click', o));
+    } finally { C.enabled = was; }
+  }
   addEventListener('keydown', e => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' || e.code === 'Space') {
+      // Space clicks, unless a button has the focus (then Space presses that button, as usual).
+      const a = document.activeElement; if (a && a !== document.body && a !== dom && a.tagName !== 'CANVAS') return;
+      if (!keysOn() || e.repeat) return;
+      e.preventDefault(); e.stopImmediatePropagation(); spaceClick(); return;
+    }
     const k = e.key.toLowerCase(); if (!MAP[k] || !keysOn()) return;
     // Arrows only when no button or list in the page has the focus (they move through menus there).
     if (k.startsWith('arrow')) { const a = document.activeElement; if (a && a !== document.body && a !== dom && !a.contains?.(dom) && a.tagName !== 'CANVAS') return; e.preventDefault(); }
     keys.add(k);
-  });
+  }, true); // capture: Space has to reach here before the game's own key handlers
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
   document.addEventListener('visibilitychange', () => keys.clear());
@@ -99,9 +125,9 @@ export function ozNav({ THREE, controls, camera, dom, home = null, keysOn = () =
   // ---- on-screen buttons: the same pad as the hub's map ----
   if (pad) {
     pad.classList.add('oz-nav');
-    const B = [['↺', 'Turn left (← or Q)', 'yaw', 1], ['▲', 'Tilt toward the horizon (↑)', 'tilt', 1], ['↻', 'Turn right (→ or E)', 'yaw', -1],
+    const B = [['↺', 'Turn left (J)', 'yaw', 1], ['▲', 'Tilt toward the horizon (I)', 'tilt', 1], ['↻', 'Turn right (L)', 'yaw', -1],
       ['−', 'Zoom out (−)', 'zoom', -1], ['N', 'Face north', 'north', 0], ['+', 'Zoom in (+)', 'zoom', 1],
-      ['⌂', 'Home view', 'home', 0], ['▼', 'Look straight down (↓)', 'tilt', -1], ['?', 'How to move the map', 'help', 0]];
+      ['⌂', 'Home view', 'home', 0], ['▼', 'Look straight down (K)', 'tilt', -1], ['?', 'How to move the map', 'help', 0]];
     const help = document.createElement('div'); help.className = 'oz-nav-help'; help.hidden = true; help.innerHTML = OZ_NAV_HELP;
     for (const [t, title, kind, dir] of B) {
       const b = document.createElement('button'); b.type = 'button';
@@ -134,10 +160,10 @@ export function ozNav({ THREE, controls, camera, dom, home = null, keysOn = () =
       if (keys.has('a')) mx -= 1; if (keys.has('d')) mx += 1;
       if (mx || mz) { const sp = dist() * panScale * dt; pan(mx * sp, mz * sp); }
       let yaw = hold.yaw * 1.2, tilt = hold.tilt * 0.8;
-      if (keys.has('arrowleft') || keys.has('q')) yaw += 1.2;
-      if (keys.has('arrowright') || keys.has('e')) yaw -= 1.2;
-      if (keys.has('arrowup')) tilt += 0.8;
-      if (keys.has('arrowdown')) tilt -= 0.8;
+      if (keys.has('j') || keys.has('arrowleft') || keys.has('q')) yaw += 1.2;
+      if (keys.has('l') || keys.has('arrowright') || keys.has('e')) yaw -= 1.2;
+      if (keys.has('i') || keys.has('arrowup')) tilt += 0.8;
+      if (keys.has('k') || keys.has('arrowdown')) tilt -= 0.8;
       if (yaw || tilt) turn(yaw * dt, tilt * dt);
       let z = hold.zoom;
       if (keys.has('+') || keys.has('=')) z += 1;
@@ -149,7 +175,8 @@ export function ozNav({ THREE, controls, camera, dom, home = null, keysOn = () =
 }
 
 export const OZ_NAV_HELP = '<b>Drag</b> to move the map. <b>Scroll</b> or <b>pinch</b> to zoom (on a trackpad, two fingers move the map).<br>'
-  + '<b>Shift + drag</b> (or Option, Ctrl, Cmd) to turn and tilt.<br><b>W A S D</b> move · <b>← →</b> turn · <b>↑ ↓</b> tilt · <b>+ −</b> zoom';
+  + '<b>Shift + drag</b> (or Option, Ctrl, Cmd) to turn and tilt.<br><b>W A S D</b> move · <b>J L</b> turn · <b>I K</b> tilt · <b>+ −</b> zoom<br>'
+  + '<b>Space</b> clicks whatever is under the pointer. <b>Enter</b> plays the month.';
 
 // The buttons' look, the same as the hub's map pad. Games pass their own colours through CSS variables if they want (--oz-nav-bg and so on).
 export const OZ_NAV_CSS = `
