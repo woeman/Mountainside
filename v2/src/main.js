@@ -15,7 +15,7 @@ import { World, worldPos } from './render/world.js';
 import * as THREE from 'three';
 import { ozNav, OZ_NAV_CSS } from './render/oz-nav.js';
 import { CAST, portraitSVG } from './story/portraits.js';
-import { CHAPTERS, has, chapter, fill, gapStep, setGapTarget } from './story/campaign.js';
+import { CHAPTERS, has, chapter, fill, gapStep, setGapTarget, fireDay } from './story/campaign.js';
 import { scan, why } from './guide/rhys.js';
 import { GLOSSARY } from './guide/glossary.js';
 import { OVERLAYS, computeOverlay, legendHTML } from './ui/overlays.js';
@@ -32,6 +32,7 @@ import { renderPreviews } from './render/preview.js';
 import { estatePlan } from './geo/estate.js';
 import { wantsLink, createBridge } from './linked/bridge.js';
 import { rescue as linkRescue } from './linked/adapter.js';
+import { overdraftRate as D_overdraftRate } from './sim/develop.js';
 import { initPolish } from './ui/polish.js';
 
 const LIB_SEED = 20270101, VERSION = '2.0.0', SAVE_NS = 'msv2-save-', V1_NS = 'hsj-save-';
@@ -112,7 +113,7 @@ A.render = () => {
   root.classList.add('open'); $('.pb', root).scrollTop = sc;
   $('[data-close]', root).onclick = () => A.closePanel();
   $$('[data-tab]', root).forEach(b => b.onclick = () => p.setTab(b.dataset.tab));
-  $$('[data-act]', root).forEach(b => b.onclick = e => { e.preventDefault(); A.sound('click'); p.acts?.[b.dataset.act]?.(b.dataset.v, e); refreshHUD(); });
+  $$('[data-act]', root).forEach(b => b.onclick = e => { e.preventDefault(); A.sound('click'); p.acts?.[b.dataset.act]?.(b.dataset.v, e); refreshHUD(); campaignTick(); /* a step that this press completes ticks straight away */ });
   $$('[data-in]', root).forEach(i => { const f = p.inputs?.[i.dataset.in]; if (!f) return; const ev = i.type === 'range' ? 'change' : 'change'; i.addEventListener(ev, e => f(i.value, e)); if (i.type === 'range') i.addEventListener('input', () => { const lab = i.nextElementSibling; }); });
   p.mount?.(root); if (ui.selSite && (ui.panel === 'site' || ui.panel === 'plan')) A.world.setSiteHighlight(ui.selSite); else A.world.setSiteHighlight(null);
   $$('#tools button').forEach(b => b.classList.toggle('on', b.dataset.p === ui.panel));
@@ -126,7 +127,7 @@ A.autoInsure = list => { const n = P.autoInsure(A, list); A.render(); return n; 
 // ---------------------------------------------------------------- overlays ----
 A.setOverlay = key => { const ui = A.ui; ui.overlay = key || null; $('#ovmenu').classList.remove('on');
   if (!key) { A.world.setOverlay(null); $('#legend').classList.remove('on'); ui.ovVals = null; campaignTick(); return; }
-  const r = computeOverlay(key, A.S, A.ctx); ui.ovVals = r.vals; A.world.setOverlay(r.rgba); $('#legend').innerHTML = legendHTML(key) + `<div style="margin-top:4px"><a href="#" id="ovoff">Hide map</a> · <span class="sub">Modelled for the game, not a real hazard assessment.</span></div>`; $('#legend').classList.add('on'); $('#ovoff').onclick = e => { e.preventDefault(); A.setOverlay(null); }; campaignTick(); };
+  const r = computeOverlay(key, A.S, A.ctx); ui.ovVals = r.vals; A.world.setOverlay(r.rgba); $('#legend').innerHTML = legendHTML(key) + `<div style="margin-top:4px"><a href="#" id="ovoff">Hide map</a> · <span class="sub">Modelled for the game, not a real hazard assessment.</span></div>`; $('#legend').classList.add('on'); $('#app').style.setProperty('--legH', $('#legend').offsetHeight + 'px'); $('#ovoff').onclick = e => { e.preventDefault(); A.setOverlay(null); }; campaignTick(); };
 function overlayMenu() {
   const S = A.S, m = $('#ovmenu'); if (m.classList.contains('on') && m.dataset.k === 'ov') { m.classList.remove('on'); return; } m.dataset.k = 'ov';
   const groups = {}; for (const [k, o] of Object.entries(OVERLAYS)) { const ok = o.g === 'Insurance' ? (k === 'fire' ? has(S, 'overlays') : has(S, 'insuranceMaps')) : o.g === 'Development' ? has(S, 'plan') : true; (groups[o.g] = groups[o.g] || []).push([k, o, ok]); }
@@ -192,7 +193,7 @@ function refreshHUD() {
   const warn = S.events.filter(e => e.state === 'warned'), sc = score(S);
   const sea = seasonOf(S.day), seaC = { Summer: '#d9a65a', Autumn: '#ae4d35', Winter: '#d7e2e8', Spring: '#8fb07f' }[sea] || '#bd9959';
   $('#top').innerHTML = `<div class="tb"><div class="brand">Mountainside<small>Jindabyne</small></div></div>
-  <div class="tb time"><div class="date">${dateStr(S.day)}<small class="season"><i style="background:${seaC}"></i>${ENSO[S.enso].name} outlook</small></div>${['Pause', '▶', '▶▶', '▶▶▶'].map((l, i) => `<button id="speed${i}" class="${A.speed === i ? 'on' : ''}" data-sp="${i}" aria-label="${i ? 'Speed ' + i : 'Pause'}" title="${i ? 'Speed ' + i + ' (key ' + i + ')' : 'Pause (space)'}">${l}</button>`).join('')}<button data-act="nm" title="Run to the start of next month">Next month</button></div>
+  <div class="tb time"><div class="date">${dateStr(S.day)}<small class="season"><i style="background:${seaC}"></i>${ENSO[S.enso].name} outlook</small></div>${['Pause', '▶', '▶▶', '▶▶▶'].map((l, i) => `<button id="speed${i}" class="${A.speed === i ? 'on' : ''}" data-sp="${i}" aria-label="${i ? 'Speed ' + i : 'Pause'}" title="${i ? 'Speed ' + i + ' (key ' + i + ')' : 'Pause (Enter)'}">${l}</button>`).join('')}<button data-act="nm" title="Run to the start of next month">Next month</button></div>
   <div class="tb stats"><button class="stat score" id="hudScore" data-g="score" aria-label="Jindabyne Score ${sc.total} out of 100, grade ${sc.grade[1]}. Click for what it means"><small>Score</small><b>${sc.total} ${gradeChip(sc)}</b></button><div class="stat ${d < 0 ? 'bad' : ''}" data-g="cash"><small>Cash</small><b>${money(d)}</b></div><div class="stat" data-g="netWorth"><small>Net worth</small><b>${money(st.netWorth || d)}</b></div><div class="stat hide-sm" data-g="debt"><small>Debt</small><b>${money(st.debt || 0)}</b></div>
   ${has(S, 'tourism') ? `<div class="stat hide-sm" data-g="tourists"><small>Tourists</small><b>${fmt(E.tourists)}</b></div>` : ''}${has(S, 'roxanne') ? `<div class="stat hide-sm" data-g="rent"><small>Weekly rent</small><b>${money(E.rentWk)}</b></div>` : ''}
   ${has(S, 'market') ? `<div class="stat hide-sm ${st.protectionGap > .15 ? 'bad' : ''}" data-g="gap"><small>Uninsured homes</small><b>${pct(st.protectionGap || 0, 0)}</b></div>` : ''}${S.mutual ? `<div class="stat ${GM.capOf(S) < 0 ? 'bad' : ''}" data-g="mutualCap"><small>Mutual capital</small><b>${money(GM.capOf(S))}</b></div>` : ''}</div>
@@ -210,7 +211,7 @@ function setSpeed(i) { A.speed = i; A.world && (A.world.timeScale = Math.max(1, 
 let lastRhys = '', rhysIdx = 0;
 function renderRhys(force) {
   const S = A.S, ui = A.ui, R = $('#rhys'); if (!S) return; const mode = S.guide;
-  let recs = scan(S, ui); if (mode === 'mate') recs = recs.filter(r => r.pri >= 8 && !r.campaign); A.recs = recs;
+  let recs = scan(S, ui, A); if (mode === 'mate') recs = recs.filter(r => r.pri >= 8 && !r.campaign); A.recs = recs;
   const ch = S.mode === 'campaign' ? chapter(S) : null, st = ch?.steps[S.campaign.step];
   const top = recs.filter(r => !r.campaign)[0], obj = recs.find(r => r.campaign);
   const show = obj && mode !== 'mate' ? (top && top.pri > 9 ? top : obj) : top;
@@ -220,7 +221,7 @@ function renderRhys(force) {
   const said = ui.rhysSay; const card = said || show;
   if (card) { const who = card.who || 'rhys', txt = said ? said.t : (mode === 'nudge' && card.campaign ? card.obj + '. ' + (card.t.split('. ')[0] + '.') : card.t);
     h += `<div class="rcard">${face(who, card.mood || 'neutral', 56)}<div class="rtext"><div class="nm">${nameOf(who)}${recs.length > 1 && !said ? ` <span class="badge">${recs.length} ideas</span>` : ''}</div><p>${txt}</p><div class="rbtns">${!said && card.act ? `<button class="pri" id="rAct">${esc(card.act.label)}</button>` : ''}${!said && card.auto ? '<button class="pri" id="rAuto">Do it for me</button>' : ''}${said ? '<button id="rOk">OK</button>' : ''}</div>
-    <div class="rbtns" style="margin-top:4px">${[['what', 'What should I do?'], ['where', 'Show me where'], ['explain', 'Explain this']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}<button class="tog" id="rMore" aria-expanded="${!!ui.rhysMore}">${ui.rhysMore ? 'Fewer' : 'More…'}</button></div>
+    <div class="rbtns" style="margin-top:4px">${[['what', 'What should I do?'], ['where', 'Show me where'], ['explain', 'Explain this']].filter(([k]) => !(k === 'where' && !said && card.act?.label === 'Show me where')).map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}<button class="tog" id="rMore" aria-expanded="${!!ui.rhysMore}">${ui.rhysMore ? 'Fewer' : 'More…'}</button></div>
     <div class="rbtns more" style="margin-top:4px">${[['goal', "What's the point?"], ['why', 'Why is this happening?'], ['mean', 'Jargon buster'], ['rec', 'Recommend'], ['cmp', 'Compare sites'], ['fix', 'Help me fix this'], ['nums', 'Show me the numbers'], ['do', 'Do this for me'], ['alone', 'Leave me alone']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}</div></div></div>`; }
   else h += `<div class="rcard">${face('rhys', 'neutral', 40)}<div class="rtext"><div class="nm">Rhys</div><p>All quiet. Ask me anything.</p><div class="rbtns">${['goal', 'what', 'explain', 'mean', 'cmp', 'nums'].map(k => `<button data-r="${k}">${{ goal: "What's the point?", what: 'What should I do?', explain: 'Explain this', mean: 'What does this mean?', cmp: 'Compare', nums: 'Show me the numbers' }[k]}</button>`).join('')}</div></div></div>`;
   R.innerHTML = h; R.classList.toggle('min', !!ui.rhysMin); R.classList.toggle('open', !!ui.rhysMore); R.hidden = !$('#menu').classList.contains('off');
@@ -252,7 +253,7 @@ function rhysButton(k, show, recs) {
   if (k === 'goal') return A.goal();
   if (k === 'what') { const r = show || recs[0]; if (!r) return sayR('rhys', S.projects.length ? "Let time run and keep an eye on the cash. Or pick a new site with the Sites button." : "Have a look at the sites around the lake. The Sites button lists them all."); ui.rhysSay = null; rhysIdx = (rhysIdx + 1) % Math.max(1, recs.length); const r2 = recs[rhysIdx] || r; return sayR(r2.who, (r2.obj ? `<b>${esc(r2.obj)}.</b> ` : '') + r2.t, r2.mood); }
   if (k === 'explain') { A.explainMode = true; document.body.style.cursor = 'help'; return sayR('rhys', "Click anything with a number or a <b>?</b> on it and I'll explain it. Or press What does this mean? for the full list."); }
-  if (k === 'where') { const r = show; if (r?.where) return A.showWhere(r.where); if (r?.act) return r.act.fn(); return sayR('rhys', "Nothing in particular to point at right now."); }
+  if (k === 'where') { const r = show?.where ? show : recs.find(x => x.where) || show; if (r?.where) return A.showWhere(r.where); if (r?.act) return r.act.fn(); return sayR('rhys', "Nothing in particular to point at right now."); }
   if (k === 'why') { const w = why(S); return sayR(w.who, w.t, 'thoughtful'); }
   if (k === 'mean') return A.glossary();
   if (k === 'rec') { const r = recs.find(r => !r.campaign && r.act) || recs.find(r => r.act); if (r) return sayR(r.who, `My recommendation: ${r.t}`, r.mood); const best = SITES.filter(s => (S.mode !== 'campaign' || s.ch <= S.unlocked.ch) && !S.sites[s.id].owned)[0]; return sayR('harry', best ? `Have a look at ${best.name}. ${best.pitch}` : "Keep doing what you're doing.", 'enthusiastic'); }
@@ -262,18 +263,25 @@ function rhysButton(k, show, recs) {
   if (k === 'do') { const r = show; if (r?.auto) { r.auto(); return sayR('rhys', 'Done.', 'relieved'); } if (r?.campaign && doStep()) return; if (r?.act) { r.act.fn(); return; } return sayR('rhys', "I can't do that one for you, but I can show you where.", 'neutral'); }
   if (k === 'alone') { if (show && !show.campaign) S.snooze[show.id] = S.day + 90; ui.rhysMin = true; ui.rhysSay = null; renderRhys(true); A.toast('Rhys: righto. Click my face if you want me back.', 'info', 'rhys'); }
 }
+// "Show me where": fly to the place, open whatever screen holds the control, and ring the control or the map tag.
+// It only points. It never does the step itself, so in "Hold my hand" the player still makes every move.
+const pulsePin = id => { const d = A.world.siteMarks.get(id)?.d; if (!d) return; d.classList.add('hl'); clearTimeout(d._hl); d._hl = setTimeout(() => d.classList.remove('hl'), 6000); };
 A.showWhere = w => {
-  const ui = A.ui; if (!w) return;
+  const ui = A.ui, S = A.S; if (!w || !S) return;
   if (w.fly) A.world.flyTo(...w.fly);
-  if (w.site && !w.el) A.openSite(w.site);
-  if (w.el) { let e = $(w.el);
-    if (!e) { const siteEls = ['#btnBuy', '#btnPlan', '#btnLiam', '#siteFacts'], planEls = { '#planType': 'design', '#planStd': 'design', '#planMargin': null, '#btnAlex': 'insure', '#planCover': 'insure', '#btnLodge': null };
-      const sid = w.site || ui.selSite; if (siteEls.includes(w.el) && sid) A.openSite(sid);
-      else if (w.el in planEls && (sid)) { ui.selSite = sid; if (planEls[w.el]) ui.planTab = planEls[w.el]; A.openSite(sid, 'plan'); }
-      else if (w.el === '#mutPrice') A.openPanel('mutual', 'price');
-      e = $(w.el); }
+  const site = w.site && GM.siteById(S, w.site);
+  if (site && !w.el) { A.world.flyTo(site.x, site.y, 2200, 0.85); pulsePin(w.site); return; }
+  if (w.el) {
+    const siteEls = ['#btnBuy', '#btnPlan', '#btnLiam', '#siteFacts'], planEls = { '#planType': 'design', '#planStd': 'design', '#planMargin': null, '#btnAlex': 'insure', '#planCover': 'insure', '#btnLodge': null };
+    const sid = w.site || ui.selSite || Object.keys(S.sites).find(k => S.sites[k].owned) || 'harrys-hill';
+    // the control lives in a site's panel: make sure it is that site's panel, not the one that happens to be open
+    if (siteEls.includes(w.el) && (ui.panel !== 'site' || ui.selSite !== sid)) A.openSite(sid);
+    else if (w.el in planEls && (ui.panel !== 'plan' || ui.selSite !== sid || (planEls[w.el] && (ui.planTab || 'design') !== planEls[w.el]))) { if (planEls[w.el]) ui.planTab = planEls[w.el]; if (S.sites[sid]?.owned) A.openSite(sid, 'plan'); else A.openSite(sid); }
+    else if (w.el === '#mutPrice' && !$(w.el)) A.openPanel('mutual', 'price');
+    else if (site) A.world.flyTo(site.x, site.y, 2200, 0.85);
+    const e = $(w.el);
     if (e) { e.scrollIntoView({ block: 'center', behavior: SET.reduced ? 'auto' : 'smooth' }); e.classList.add('hlx'); setTimeout(() => { if (!e.classList.contains('hlx-auto')) e.classList.remove('hlx'); }, 4000); }
-    if (w.site) { const s = GM.siteById(A.S, w.site); if (s) A.world.flyTo(s.x, s.y, 2200, 0.85); } }
+    else if (site) pulsePin(w.site); }
 };
 // "Do this for me" for campaign steps that are a single action
 function doStep() {
@@ -328,16 +336,26 @@ function advanceStep() {
   if (st) { A.toast('✓ Done. Next: ' + st.obj, 'good', 'rhys'); renderRhys(true); if (S.guide === 'hand' && st.where && !st.manual) setTimeout(() => A.showWhere(st.where), 600); setTimeout(campaignTick, 50); return; }
   A.dialogue(ch.outro, () => nextChapter(ch));
 }
+// Chapter 9's fire belongs to summer (playtest M09). In December or January it comes in about four weeks, in
+// February in two; from March to November it waits for 20 December. The opening lines say which, and why.
+function fireIntro(S, ch, day) {
+  const soon = day - S.day <= 30, nina = S.enso === 'nina', nino = S.enso === 'nino';
+  ch.intro[0][2] = soon ? (nina ? "A wet spring grew grass to the fence tops, and a month of heat has dried it all off. The Rural Fire Service has put out a warning." : "It's been a dry summer. Really dry. The Rural Fire Service has put out a warning.")
+    : (nina ? "It's been a wet year, and that worries the Rural Fire Service: all that grass will be dry by Christmas. They're telling everyone to get ready for summer." : nino ? "It's been dry for months, and summer hasn't started. The Rural Fire Service is telling everyone to get ready now." : "The Rural Fire Service is telling everyone to get ready for summer. The fuel is there. It only needs the weather.");
+  ch.intro[1][2] = soon ? 'Hot north-westerlies, low humidity, the grass is cured. If anything starts, it will run uphill and with the wind.' : 'The bad days come after Christmas: hot north-westerlies, low humidity, cured grass. If anything starts then, it will run uphill and with the wind.';
+  const st = ch.steps.find(x => x.id === 'fire'); if (st) st.t = soon ? 'Let time run. When the fire hits, Chris can fly over the damage.' : "Let time run into summer; there is time to build and insure before then. When the fire hits, Chris can fly over the damage.";
+}
 function startChapter(n) {
   const S = A.S, ch = CHAPTERS.find(c => c.n === n); if (!ch) return; S.campaign.ch = n; S.campaign.step = 0; if (n <= 15) S.unlocked.ch = Math.max(S.unlocked.ch, n);
   if (n >= 9) S.campaign.flags.noCat = 0;
   if (n === 6) S.campaign.flags.workerGrant = 1;
-  if (n === 9 && !S.campaign.flags.firePlanned) { S.campaign.flags.firePlanned = 1; const m = monthOf(S.day); const ev = GM.scriptFire(S, A.ctx.lib, A.ctx); ev.day = S.day + (m >= 10 || m <= 2 ? 25 : 45); }
+  if (n === 9 && !S.campaign.flags.firePlanned) { S.campaign.flags.firePlanned = 1; const ev = GM.scriptFire(S, A.ctx.lib, A.ctx); ev.day = fireDay(S.day); fireIntro(S, ch, ev.day); }
   if ((n === 13 || n === 16) && !S.campaign.flags.crisis) { S.campaign.flags.crisis = 1; S.campaign.flags.crisisDay = S.day; setGapTarget(S, S.stats.protectionGap); GM.insuranceCrisis(S); GM.priceMarket(S, A.ctx.G, A.ctx.lib); GM.marketStats(S); }
   if (n === 16) S.campaign.gap0 = Math.max(S.stats.protectionGap || 0.2, 0.16);
   if (n === 14) landmarkStep(S, ch);
   if (n === 13) gapStep(S, ch);
-  if (n === 7) A.ui.flags.winterStart = S.day;
+  if (n === 7) { A.ui.flags.winterSeen = 0; A.ui.flags.winterMonths = 0; }
+  if (n === 10) { A.ui.flags.timViewed = 0; A.ui.claimEv = null; } // Tim's report on this fire, not one read years ago (playtest M15)
   A.refreshPins(); refreshHUD(); renderRhys(true); renderTracker(ch, ch.steps[0], true); A.toast(`Chapter ${n > 15 ? '' : n + ': '}${ch.title}`, 'good', ch.cast[0]);
   A.dialogue(ch.intro, () => { renderRhys(true); const st = ch.steps[0]; if (S.guide === 'hand' && st?.where) setTimeout(() => A.showWhere(st.where), 500); });
 }
@@ -347,7 +365,7 @@ function startChapter(n) {
 function stepOne(manual) {
   if (LINK && !LINK.mayStep(A.S, manual)) return { month: false, events: [], warnings: [], held: true };
   const S = A.S, out = GM.stepDay(S, A.ctx); A.polish?.daily();
-  for (const ev of out.warnings) { const t = ev.p === 'fire' ? `${FDR[ev.c]} fire danger forecast. Total fire ban. Insurers have stopped selling new cover until it passes.` : ev.p === 'rain' ? 'Severe weather warning: heavy rain on the way.' : ev.p === 'hail' ? 'Severe thunderstorm warning: large hail possible.' : 'Damaging wind warning for the alpine area.';
+  for (const ev of out.warnings) { const t = ev.p === 'fire' ? `${FDR[ev.c]} fire danger forecast. ${ev.c >= 2 ? 'Total fire ban. ' : ''}Insurers have stopped selling new cover until it passes.` : ev.p === 'rain' ? 'Severe weather warning: heavy rain on the way.' : ev.p === 'hail' ? 'Severe thunderstorm warning: large hail possible.' : 'Damaging wind warning for the alpine area.';
     GM.note(S, t, 'warn', ev.p === 'fire' ? 'Liam' : 'Rhys'); A.toast(t, 'warn', ev.p === 'fire' ? 'liam' : 'rhys'); A.sound('alarm'); catBanner(ev, 'warn', ev.p === 'fire' ? `${FDR[ev.c]} fire danger in two days. Cover can't be bought until it passes.` : 'Expected within two days.'); if (SET.autoPause && S.guide !== 'mate' && ev.p === 'fire') setSpeed(0); if (ev.p !== 'fire') A.world.setWeather(ev.p === 'hail' ? 'hail' : ev.p === 'rain' ? 'rain' : null); }
   for (const ev of out.events) { const acc = GM.strike(S, A.ctx.G, A.ctx.lib, ev); present(ev, acc); }
   if (out.month) { onMonth(); if (LINK) LINK.monthDone(S); }
@@ -357,12 +375,27 @@ function runTo(days) { for (let i = 0; i < days; i++) { const o = stepOne(true);
 function onMonth() {
   const S = A.S, ui = A.ui, { G, lib } = A.ctx;
   // completed buildings: bind the cover chosen when the plans were lodged
-  for (const pr of S.projects) { if (!pr.cover) continue; const list = pr.units.map(id => S.props.find(p => p.id === id)).filter(u => u && u.owner === 'player' && (u.status === 'complete') && !u.pol && !u.autoTried); if (!list.length) continue; list.forEach(u => u.autoTried = 1); const n = P.autoInsure(A, list); if (n) GM.note(S, `${pr.name}: ${n} completed building${n > 1 ? 's' : ''} insured with ${pr.cover.ins === 'mutual' ? 'the Mutual' : INSURERS[pr.cover.ins].name}, as arranged.`, 'good', 'Alex'); }
-  if ([5, 6, 7].includes(monthOf(S.day)) && ui.flags.winterStart != null && S.day > ui.flags.winterStart) ui.flags.winterSeen = 1;
+  for (const pr of S.projects) { if (!pr.cover) continue; const list = pr.units.map(id => S.props.find(p => p.id === id)).filter(u => u && u.owner === 'player' && (u.status === 'complete') && !u.pol && !u.autoTried); if (!list.length) continue; list.forEach(u => u.autoTried = 1); const n = P.autoInsure(A, list), li = A.lastInsure || {}, nm = k => k === 'mutual' ? 'the Mutual' : INSURERS[k]?.name || k, took = Object.keys(li.by || {}).map(nm).join(' and '), said = (li.declined || []).includes(pr.cover.ins);
+    if (n) GM.note(S, `${pr.name}: ${n} completed building${n > 1 ? 's' : ''} insured with ${took} for ${money(li.cost)} a year${said ? `. ${nm(pr.cover.ins)} quoted when the plans were lodged but would not take the finished buildings${li.why ? ' (' + li.why + ')' : ''}, so they went to the cheapest insurer still quoting` : ', as arranged'}.`, said ? 'warn' : 'good', 'Alex');
+    if (n < list.length) GM.note(S, `${pr.name}: ${list.length - n} finished building${list.length - n > 1 ? 's are' : ' is'} not insured. ${li.noCash ? "We could not pay the premium: the account is at the bank's overdraft limit. " : ''}${li.noQuote ? 'No insurer would quote. ' : ''}Open Insurance to put it right.`, 'alarm', 'Alex'); }
+  // Chapter 7's winter counts only once the rentals are held: two winter months with them on the books (playtest M15).
+  if (S.campaign.ch === 7 && S.campaign.step >= 1 && [6, 7, 8].includes(monthOf(S.day))) { ui.flags.winterMonths = (ui.flags.winterMonths || 0) + 1; if (ui.flags.winterMonths >= 2) ui.flags.winterSeen = 1; }
   for (const [id, , , f] of P.ACHIEVEMENTS) if (!S.ach[id] && f(S)) { S.ach[id] = S.day; const a = P.ACHIEVEMENTS.find(x => x[0] === id); A.toast(`★ Achievement: ${a[1]}`, 'good'); A.sound('good'); }
+  // failure: a temporary shortfall is survivable; six months overdrawn while owing more than we own is not.
+  // Worked out before anything is shown, so the month a rescue (or the end) arrives has no stale "Out of cash" notice.
+  // Project milestones from this month's close (approval, a delay, a cost blow-out, finished, sold out) are said aloud,
+  // at most three, so a long build is not a silent wait (playtest, "what is dull" 1).
+  { let k = 0; for (const n of S.notes) { if (n.d !== S.day || k >= 3) break; if (/plans lodged/.test(n.t) || !['Ollie', 'Harry'].includes(n.who) || !S.projects.some(p => n.t.startsWith(p.name))) continue;
+    A.toast(esc(n.t), ['alarm', 'warn', 'good'].includes(n.kind) ? n.kind : 'info', n.who.toLowerCase()); k++; } }
+  S.campaign.neg = S.acc.dev.cash < 0 ? (S.campaign.neg || 0) + 1 : 0;
+  const broke = S.campaign.neg >= 6 && (S.stats.netWorth || 0) < 0, odLim = GM.overdraftLimit(S), atLimit = S.acc.dev.cash < 0 && -S.acc.dev.cash >= odLim - 1;
   for (const d of S.decisions) { if (d.seen) continue; d.seen = 1;
     if (d.k === 'reinsurance' && S.mutual) { if (S.guide !== 'mate' || true) setSpeed(0); A.toast("Kristine: it's 1 July. The Mutual's reinsurance needs renewing.", 'alarm', 'kristine'); }
-    if (d.k === 'insolvency') { setSpeed(0); A.modal('Out of cash', `${say('leila', 'alarmed', `We have ${money(S.acc.dev.cash)} in the bank. Bills are bouncing. Options: sell a property, cut prices on unsold stock, or raise money from investors.`)}<div class="row"><button class="btn" onclick="HSJ.closeModal();HSJ.openPanel('finance')">Open finance</button></div>`); }
+    // Overdrawn: one notice when it starts and one when the bank's limit is reached, not a modal every month.
+    if (d.k === 'insolvency' && !broke && (S.campaign.neg === 1 || (atLimit && !S.campaign.limitSeen))) { setSpeed(0); if (atLimit) S.campaign.limitSeen = 1;
+      const unsold = S.projects.filter(p => p.stage === 'complete' && p.plan.tenure === 'sell' && !p.priceCut).length, held = S.props.filter(p => p.owner === 'player' && p.status === 'complete' && p.tenure !== 'sell').length, wait = Math.ceil((720 - (S.day - (S.lastRaise ?? -1e9))) / 30);
+      const opts = [unsold ? `cut prices on unsold stock (${unsold} project${unsold > 1 ? 's' : ''})` : null, held ? `sell one of the ${held} propert${held > 1 ? 'ies' : 'y'} we hold` : null, wait <= 0 ? 'raise $2m from investors' : null, S.projects.some(p => GM.workoutOffer(S, p)?.ok) ? 'ask the bank to fund the rest of a stalled build (it costs a fee and a dearer rate)' : null].filter(Boolean);
+      A.modal(atLimit ? "At the bank's limit" : 'Overdrawn', `${say('leila', 'alarmed', `We have ${money(S.acc.dev.cash)} in the bank, so we're living on the overdraft. The bank charges ${pct(D_overdraftRate(S), 2)} a year on it. ${atLimit ? `We've reached its limit of ${money(odLim)}: it has stopped paying our bills, so building work, premiums and repairs wait until money comes in.` : `At ${money(odLim)} it stops paying our bills and the builders go home.`} ${opts.length ? 'What we can do now: ' + opts.join(', ') + '.' : `Nothing can be sold or raised right now${wait > 0 ? ` (investors will talk again in ${wait} month${wait > 1 ? 's' : ''})` : ''}. Money comes in as buildings sell and rents are paid, so let time run and watch the cash.`} Six months overdrawn while owing more than we own ${S.link ? 'hands the company to new owners' : 'ends the company'}.`)}<div class="row"><button class="btn" onclick="HSJ.closeModal();HSJ.openPanel('finance')">Open finance</button></div>`); }
     if (d.k === 'mutual-insolvent' && S.mutual && !S.mutual.dead) { setSpeed(0); A.modal('The Mutual is insolvent', `${say('kristine', 'alarmed', `The Mutual's capital is ${money(GM.capOf(S))}: it owes more than it has. Either Harry's company puts in more capital, or the Mutual is wound up and its policyholders lose their cover.`)}<div class="row"><button class="btn" id="mInj">Inject capital to restore 100% solvency</button><button class="btn warn" id="mWind">Wind it up</button></div>`, m => {
       $('#mInj', m).onclick = () => { const need = Math.max(1e6, -GM.capOf(S) + 2e6); if (S.acc.dev.cash < need) { A.toast(`We need ${money(need)} and have ${money(S.acc.dev.cash)}.`, 'alarm', 'leila'); return; } GM.transfer(S, 'dev', 'mutual', need, 'capital', 'Emergency capital injection'); A.closeModal(); A.toast('Capital injected.', 'good', 'kristine'); };
       $('#mWind', m).onclick = () => { windUp(); A.closeModal(); }; }); }
@@ -379,13 +412,13 @@ function onMonth() {
   const ed = publish(S); if (ed.lead.w >= 40 && S.guide !== 'mate') A.toast(`<b>The Alpine Chronicle:</b> ${esc(ed.lead.h)}. <a href="#" onclick="HSJ.sound('paper');HSJ.chronicle();return false">Read it</a>`, 'info');
   // the annual review and board meeting every January
   if (monthOf(S.day) === 0 && S.day > 30 && S.guide !== 'mate' && !S.rc2050) later(() => SC.annualReview(A, () => A.after()));
-  // failure: a temporary shortfall is survivable; six months overdrawn while owing more than we own is not
-  S.campaign.neg = S.acc.dev.cash < 0 ? (S.campaign.neg || 0) + 1 : 0;
+  if (S.acc.dev.cash >= 0) S.campaign.limitSeen = 0;
+  if (S.campaign.neg === 4 && (S.stats.netWorth || 0) < 0) A.toast(`We've been overdrawn for four months and owe more than we own. Two more months like this and ${S.link ? 'new owners take the company over' : 'the company is finished'}.`, 'alarm', 'leila');
   // In the hub the town keeps its developer: new owners buy a failed company out of trouble.
-  if (S.link && S.campaign.neg >= 6 && (S.stats.netWorth || 0) < 0) {
+  if (S.link && broke) {
     setSpeed(0); AUDIO.motif('sombre'); const amt = linkRescue(S); GM.stats(S, T);
     later(() => A.modal('New owners', `${say('leila', 'alarmed', `We could not pay our debts, and we owed more than we owned. New investors have put in <b>${money(amt)}</b> and taken most of the shares. Harry keeps his desk, and so do you. Let's not need them twice.`)}<div class="row"><button class="btn" onclick="HSJ.closeModal();HSJ.openPanel('finance')">Open finance</button></div>`)); }
-  else if (S.campaign.neg >= 6 && (S.stats.netWorth || 0) < 0 && !S.campaign.failed) { S.campaign.failed = S.day; setSpeed(0); AUDIO.motif('sombre'); later(() => SC.collapse(A, { pick: k => { if (k === 'load') savesModal(true); if (k === 'new') guideModal(g => newGame({ mode: 'campaign', guide: g })); if (k === 'menu') menu(); } })); }
+  else if (broke && !S.campaign.failed) { S.campaign.failed = S.day; setSpeed(0); AUDIO.motif('sombre'); later(() => SC.collapse(A, { pick: k => { if (k === 'load') savesModal(true); if (k === 'new') guideModal(g => newGame({ mode: 'campaign', guide: g })); if (k === 'menu') menu(); } })); }
   A.world.mist = seasonOf(S.day) === 'Winter' ? 1 : seasonOf(S.day) === 'Autumn' ? 0.35 : 0;
   AUDIO.setState({ season: seasonOf(S.day).toLowerCase(), building: S.projects.some(p => p.stage === 'construction') ? 1 : 0 });
   if (ui.overlay && ['market', 'landval'].includes(ui.overlay) || (['eal', 'insurable'].includes(ui.overlay) && monthOf(S.day) === 0)) A.setOverlay(ui.overlay);
@@ -406,12 +439,12 @@ function nextPresent() {
   const it = queue.shift(); if (!it) { presenting = false; return; } presenting = true; const [ev, acc] = it, S = A.S, W = A.world, lib = A.ctx.lib;
   const mine = acc.player.length, big = acc.gross > 2e6 || mine > 0 || ev.scripted;
   const title = GM.evTitle(lib, ev);
-  if (ev.p === 'fire') { const f = lib.fires[ev.lib]; ev.libIdx = ev.lib; A.ui.flags.fireSeen = 1; makeScorch(f);
+  if (ev.p === 'fire') { const f = lib.fires[ev.lib]; ev.libIdx = ev.lib; makeScorch(f);
     if (!acc.n && !ev.scripted) { A.toast(`${title}. It burnt bush and grazing land only; no buildings were damaged.`, 'info', 'chris'); finishEvent(ev, acc); return; }
     if (!big && S.guide === 'mate') { A.toast(`${title}: ${acc.n} buildings damaged.`, 'warn', 'liam'); finishEvent(ev, acc); return; }
     setSpeed(0); A.sound('fire'); A.closePanel(); const cw = A.ctx.G.CW, ig = [(f.ig % cw) * 3, ((f.ig / cw) | 0) * 3]; W.flyTo(ig[0], ig[1], 7000, 0.95);
     AUDIO.setState({ fire: 1 });
-    let t = 0; const dur = SET.reduced ? 0.5 : 9; W.showFire(f, A.ctx.G, 0); A.toast(`${title}. It started near ${nearestPlace(ig[0], ig[1])}.`, 'alarm', 'liam'); catBanner(ev, 'strike', `Started near ${nearestPlace(ig[0], ig[1])}. Spreading with the wind.`);
+    let t = 0; const dur = SET.reduced ? 0.5 : 9; W.showFire(f, A.ctx.G, 0); A.toast(`${title}. It started ${nearestPlace(ig[0], ig[1])}.`, 'alarm', 'liam'); catBanner(ev, 'strike', `Started ${nearestPlace(ig[0], ig[1])}. Spreading with the wind.`);
     const tick = () => { if (A.S !== S || !A.scorch) { W.showFire(null); AUDIO.setState({ fire: 0 }); return; } /* a new or loaded game ends the animation */ t += 1 / 30; W.fireData.progress = Math.min(1.15, t / dur); A.world.colourTerrain(S.day, S.econ.snowQ?.q, scorchUpTo(f, t / dur)); if (t < dur) setTimeout(tick, 33); else { W.showFire(null); AUDIO.setState({ fire: 0 }); A.world.colourTerrain(S.day, S.econ.snowQ?.q, A.scorch); summary(ev, acc, title); } };
     setTimeout(tick, 600); return; }
   if (ev.p === 'rain' || ev.p === 'hail' || ev.p === 'wind') { if (A.polish) A.polish.eventWeather(ev.p); else { W.setWeather(ev.p); setTimeout(() => W.setWeather(null), 9000); } }
@@ -427,8 +460,8 @@ function catBanner(ev, kind, text) { const b = $('#cat'); if (!ev) { b.classList
   const name = { fire: 'Bushfire', rain: 'Flood', hail: 'Hailstorm', wind: 'Damaging winds' }[ev.p] || 'Severe weather';
   b.innerHTML = `<b>${kind === 'warn' ? '⚠ ' + name + ' warning' : name}</b><span>${text}</span>${kind === 'warn' ? '<button id="catIns">Check our cover</button>' : ''}`; b.classList.add('on');
   const ci = $('#catIns', b); if (ci) ci.onclick = () => { A.openPanel('insurance'); }; }
-function finishEvent(ev, acc) { catBanner(null); A.world.syncProps(A.S); refreshHUD(); renderRhys(true); campaignTick(); setTimeout(nextPresent, 300); }
-function nearestPlace(gx, gy) { let b = null, d = 1e9; for (const p of T.PLACES) { const k = Math.hypot(p.x - gx, p.y - gy); if (k < d) { d = k; b = p; } } return d < 40 ? b.n : `${(d * 0.03).toFixed(0)} km from ${b.n}`; }
+function finishEvent(ev, acc) { catBanner(null); if (ev && ev.p === 'fire') A.ui.flags.fireSeen = 1; /* after the loss report, so chapter 9 does not close before it is read */ A.world.syncProps(A.S); refreshHUD(); renderRhys(true); campaignTick(); setTimeout(nextPresent, 300); }
+function nearestPlace(gx, gy) { let b = null, d = 1e9; for (const p of T.PLACES) { const k = Math.hypot(p.x - gx, p.y - gy); if (k < d) { d = k; b = p; } } return d < 40 ? `near ${b.n}` : `about ${Math.max(1, Math.round(d * 0.03))} km from ${b.n}`; }
 function makeScorch(f) { if (!A.scorch) A.scorch = new Uint8Array(T.N); }
 function scorchUpTo(f, pr) { const cw = A.ctx.G.CW, maxT = f.hours * 10, s = A.scorch; for (let p = 0; p < f.cells.length; p++) { if (f.arr[p] / maxT > pr) continue; const k = f.cells[p], cx = (k % cw) * 3, cy = ((k / cw) | 0) * 3, v = Math.min(255, 120 + f.I[p] * 160); for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) { const x = cx + dx, y = cy + dy; if (x < T.W && y < T.H) { const i = y * T.W + x; if (s[i] < v) s[i] = v; } } } return s; }
 
@@ -559,11 +592,12 @@ function startGame(S, fresh) {
 function bindInput() {
   const keys = {};
   /* The camera: the same controls as every other OzBot map (render/oz-nav.js). Buttons bottom right. */
-  const pad = document.createElement('div'); pad.id = 'navPad'; pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Camera controls'); document.body.appendChild(pad);
-  const st = document.createElement('style'); st.textContent = OZ_NAV_CSS + '#navPad.oz-nav{position:fixed;left:auto;right:16px;bottom:110px;z-index:20}#navPad .oz-nav-help{left:auto;right:0}body.menu-open #navPad{display:none}@media (pointer:coarse){#navPad.oz-nav{display:none}}'; document.head.appendChild(st);
+  const pad = document.createElement('div'); pad.id = 'navPad'; pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Camera controls'); $('#app').appendChild(pad);
+  /* The pad never sits on a panel: it slides left of the open side panel, sits above the map legend, and lies under panels, dialogue and modals. */
+  const st = document.createElement('style'); st.textContent = OZ_NAV_CSS + '#navPad.oz-nav{position:fixed;left:auto;right:16px;bottom:110px;z-index:5;transition:right .28s ease,bottom .2s ease}#navPad .oz-nav-help{left:auto;right:0}body.menu-open #navPad{display:none}#legend.on~#navPad.oz-nav{bottom:calc(94px + var(--legH,96px))}#panel.open~#navPad.oz-nav{right:calc(min(440px,100vw - 24px) + 22px)}@media (max-width:640px){#panel.open~#navPad.oz-nav{display:none}}@media (pointer:coarse){#navPad.oz-nav{display:none}}body.reduced #navPad.oz-nav{transition:none}'; document.head.appendChild(st);
   const W = A.world, camFree = () => !!A.S && $('#menu').classList.contains('off') && !A.inScene && !A.inDlg && !A.inHeli && !$('#modal').classList.contains('on') && !W.menuFly && !W.pathAnim;
   W.nav = ozNav({ THREE, controls: W.controls, camera: W.camera, dom: W.renderer.domElement, pad, keysOn: camFree, home: () => W.flyTo(262, 420, 9000, 0.8, 0.4, 2.5) });
-  const padShow = () => { pad.style.display = A.S && $('#menu').classList.contains('off') && !A.inScene ? '' : 'none'; }; setInterval(padShow, 500); padShow();
+  const padShow = () => { pad.style.display = A.S && $('#menu').classList.contains('off') && !A.inScene ? '' : 'none'; const lg = $('#legend'); if (lg.classList.contains('on')) $('#app').style.setProperty('--legH', lg.offsetHeight + 'px'); }; setInterval(padShow, 500); padShow();
   addEventListener('keydown', e => {
     if (e.target.matches('input,select,textarea')) return; const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveGame('1'); return; }
@@ -619,7 +653,11 @@ function linkStart() {
   LINK = createBridge({ ctx: () => A.ctx, game: () => A.S, pause: () => setSpeed(0), resume: () => runTo(1), toast: (t, k) => A.toast(t, k, 'rhys'),
     start: (S) => { $('#loading').classList.add('off'); S.uiFlags = S.uiFlags || {}; const first = !S.uiFlags.linkIntro; S.uiFlags.linkIntro = 1; startGame(S);
       if (first) setTimeout(() => A.dialogue([['rhys', 'enthusiastic', "Welcome to Jindabyne. You're running Harry's company now. Everything's unlocked."], ['roxanne', 'neutral', "One difference from a game on its own: the cash rate, inflation, building costs, the dollar and the weather outlook all come from the map of Australia. When the Reserve Bank moves, our loans move with it."], ['rhys', 'neutral', "When a month ends here, the whole country moves on a month. If the map needs a decision first, I'll tell you. Start the clock when you're ready."]], () => A.after()), 900);
-      else A.toast(`Back in Jindabyne. It is ${dateStr(S.day)}.`, 'info', 'rhys'); } });
+      else { // what the manager did while the player was on the map (playtest M17)
+        const from = S.uiFlags.leftNote, away = from != null && S.day > (S.uiFlags.leftDay ?? S.day) ? S.notes.filter(n => n.id >= from).reverse() : [];
+        if (away.length) setTimeout(() => A.modal('While you were away', `<p class="sub">The manager ran the company from ${dateStr(S.uiFlags.leftDay)} to ${dateStr(S.day)}. Cash is ${money(S.acc.dev.cash)} and net worth ${money(GM.devNetWorth(S))}.</p><table class="t">${away.slice(-14).map(n => `<tr><td style="white-space:nowrap;vertical-align:top">${dateStr(n.d)}</td><td>${n.who ? `<b>${esc(n.who)}:</b> ` : ''}${esc(n.t)}</td></tr>`).join('')}</table>${away.length > 14 ? `<p class="sub">And ${away.length - 14} earlier note${away.length - 14 > 1 ? 's' : ''}, in the notes list.</p>` : ''}`), 600);
+        else A.toast(`Back in Jindabyne. It is ${dateStr(S.day)}.`, 'info', 'rhys'); } },
+    rates: () => refreshHUD() });
   LINK.ready();
   // Opened with ?linked=1 but nobody answers: carry on as the ordinary game.
   setTimeout(() => { if (LINK && !LINK.live) { LINK = null; $('#loading').classList.add('off'); menu(); } }, 10000);

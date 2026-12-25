@@ -59,7 +59,7 @@ export function briefing(A, act, done) {
   const S = A.S, x = metrics(S), ms = act.ms(x, S);
   scene(A, { art: act.art, kicker: act.n < 6 ? `Act ${ROMAN[act.n]} · ${yearOf(S.day)}` : act.kicker, title: act.title, closeLabel: 'Begin', onClose: done,
     body: `<div class="sgrid one"><div class="sglass brief">${act.brief.map(([w, m, t]) => say(w, m, t, 52)).join('')}
-      <h3>To complete this act</h3><ul class="mslist">${ms.map(m => `<li>${esc(m.label)}${m.t != null && m.op ? ` <small>(${m.op} ${m.fmt(m.t)})</small>` : ''}</li>`).join('')}</ul>
+      <h3>To complete this act</h3><ul class="mslist">${ms.map(m => `<li>${esc(m.label)}${m.t != null && m.op && m.fmt(m.t) !== 'Yes' ? ` <small>(${m.op} ${m.fmt(m.t)})</small>` : ''}</li>`).join('')}</ul>
       ${act.reward ? `<p class="sub"><b>Reward:</b> ${esc(act.reward.text)}</p>` : ''}<p class="sub">Your objectives stay in the panel at the top left of the screen.</p>
       <div class="row"><button class="btn go" data-sclose2>Begin</button></div></div></div>`,
     mount: s => { $('[data-sclose2]', s).onclick = () => closeScene(A, done); } });
@@ -82,7 +82,7 @@ export function ambitionHTML(S, sel) {
   const ps = pathStatus(S).paths;
   return `<div class="ambs">${[...PATHS, DYNASTY].map(p => { const st = ps[p.k]; return `<button class="amb ${sel === p.k ? 'on' : ''}" data-amb="${p.k}">
     <div class="ah">${face(p.who, 'neutral', 44)}<div><b>${p.name}</b><small>${esc(p.blurb)}</small></div></div>
-    <ul>${st.c.map(c => `<li class="${c.ok ? 'ok' : ''}"><span>${esc(c.label)}</span><b>${c.fmt(c.v)} <i>/ ${c.op} ${c.fmt(c.t)}</i></b></li>`).join('')}</ul>
+    <ul>${st.c.map(c => `<li class="${c.ok ? 'ok' : ''}"><span>${esc(c.label)}</span><b>${c.fmt(c.v)}${c.fmt(c.t) === 'Yes' ? '' : ` <i>/ ${c.op} ${c.fmt(c.t)}</i>`}</b></li>`).join('')}</ul>
     <div class="mbar"><i style="width:${Math.round(st.p * 100)}%"></i></div><small>${Math.round(st.p * 100)}% of the way there</small></button>`; }).join('')}</div>`;
 }
 export function ambitionPicker(A, cb, first) {
@@ -132,7 +132,7 @@ function hqBody(A, tab) {
   if (tab === 'risk') {
     const t = stressTest(S), ev = S.log.slice(0, 8);
     let eal = 0, byP = {}; for (const p of S.props) { const t = p._tc || p._t; if (p.owner !== 'player' || !t || p.status === 'sold') continue; eal += (t.cat || 0) + (t.att || 0); for (const [k, v] of Object.entries(t.byPeril || {})) if (k !== 'total' && typeof v === 'number') byP[k] = (byP[k] || 0) + v; }
-    return `${kpis([['Stress test', t.pass ? 'Passed' : 'Not passed', t.pass ? 'good' : 'bad'], ['Catastrophes so far', fmt(S.log.length)], ['Uninsured share of damage', pct(x.unInsShare, 0), x.unInsShare > 0.3 ? 'bad' : ''], ['Mutual solvency', x.solv != null ? pct(x.solv, 0) : '—', x.solv != null && x.solv < 1.2 ? 'bad' : '', 'solvency']])}
+    return `${kpis([['Stress test', t.pass ? 'Passed' : 'Not passed', t.pass ? 'good' : 'bad'], ['Catastrophes so far', fmt(S.log.length)], ['Uninsured share of damage', pct(x.unInsShare, 0), x.unInsShare > 0.3 ? 'bad' : ''], ['Mutual solvency', x.solv != null ? pct(x.solv, 0) : x.mutual ? 'not measured yet: run the model in the Mutual panel' : '—', x.solv != null && x.solv < 1.2 ? 'bad' : '', 'solvency']])}
     <div class="sgrid"><div class="sdoc"><h3>Board stress test</h3><p class="sub">Would we survive a very bad year? The board checks four things.</p><ul class="mslist">${t.tests.map(q => `<li class="${q.ok ? 'ok' : 'no'}">${q.ok ? '✓' : '✗'} ${esc(q.label)}${q.t ? ` <small>(${money(q.v)} of ${money(q.t)})</small>` : ''}</li>`).join('')}</ul>
     <h3>Recent catastrophes</h3>${ev.length ? `<table class="t"><tr><th>Date</th><th>Event</th><th class="n">Damage</th><th class="n">Uninsured</th></tr>${ev.map(e => `<tr><td>${dateStr(e.d)}</td><td>${esc(e.t)}</td><td class="n">${money(e.gross)}</td><td class="n">${money(e.unins)}</td></tr>`).join('')}</table>` : '<p>None yet. Enjoy it.</p>'}</div>
     <div class="sglass"><h3>Modelled exposure of what we own</h3>${eal ? kv([['Expected yearly loss (all perils)', money(eal), 'eal'], ...Object.entries(byP).map(([k, v]) => [PERIL_NAME[k] || k, money(v)])]) + '<p class="sub">From the game\'s catastrophe model, not a real hazard assessment.</p>' : '<p class="sub">Shown once we hold insured or quoted properties.</p>'}
@@ -144,15 +144,15 @@ function hqBody(A, tab) {
     ${ag.map(r => `<div class="option ${!r.ok || !due ? 'dim' : ''}"><b>${esc(r.name)}</b>${r.cost ? ` <small>${money(r.cost)}</small>` : ''}<small>${esc(r.d)}</small>
       <div class="views">${who.map(w => { const [stn, why] = V[w][r.k]; return `<span class="stance ${stn}" title="${esc(nameOf(w) + ': ' + why)}">${nameOf(w)}: ${stn === 'for' ? 'for' : stn === 'against' ? 'against' : 'unsure'}</span>`; }).join('')}</div>
       ${due && r.ok ? `<button class="btn sm" data-res="${r.k}">Pass this resolution</button>` : !r.ok ? '<small class="neg">Not possible right now.</small>' : ''}</div>`).join('')}</div>
-    <div class="sglass"><h3>Why they think that</h3>${who.map(w => { const best = ag.filter(r => r.ok).find(r => V[w][r.k][0] === 'for') || ag[0]; return say(w, V[w][best.k][0] === 'for' ? 'confident' : 'thoughtful', `<b>${esc(best.name)}.</b> ${esc(V[w][best.k][1])}`, 40); }).join('')}
+    <div class="sglass"><h3>What the directors say</h3>${who.map(w => { const best = ag.filter(r => r.ok).find(r => V[w][r.k][0] === 'for') || ag[0]; return say(w, V[w][best.k][0] === 'for' ? 'confident' : 'thoughtful', `<b>${esc(best.name)}.</b> ${esc(V[w][best.k][1])}`, 40); }).join('')}
     <h3>Minutes</h3>${(S.policy.minutes || []).slice(0, 6).map(m => `<p class="sub">${dateStr(m.d)}: ${esc(m.t)}</p>`).join('') || '<p class="sub">No resolutions yet.</p>'}</div></div>`;
   }
   if (tab === 'ambition') return `<div class="sglass wide">${ambitionHTML(S, S.campaign.path)}<p class="sub">Click an ambition to make it the company's goal. The objective panel tracks it.</p></div>`;
   return '';
 }
 function teamLine(S) {
-  const x = metrics(S), out = [];
-  out.push(say('harry', 'enthusiastic', x.completed ? `${x.completed} projects done, ${S.projects.filter(p => p.stage === 'construction' || p.stage === 'approval').length} on the go. Let's find the next site.` : "Let's get something built.", 36));
+  const x = metrics(S), out = [], going = S.projects.filter(p => p.stage === 'construction' || p.stage === 'approval').length;
+  out.push(say('harry', 'enthusiastic', x.completed ? `${x.completed} project${x.completed > 1 ? 's' : ''} done, ${going} on the go. Let's find the next site.` : going ? `${going} project${going > 1 ? 's' : ''} on the go. I can't wait to see the first one finished.` : "Let's get something built.", 36));
   out.push(say('leila', x.gearing > 0.5 || x.cash < 0 ? 'concerned' : 'neutral', x.cash < 0 ? 'We are overdrawn. Sell something or raise money.' : x.gearing > 0.5 ? `Debt is ${pct(x.gearing, 0)} of our assets. I'd like that lower before we start anything big.` : `Debt is ${pct(x.gearing, 0)} of assets. Comfortable.`, 36));
   if (x.insuredShare != null && x.insuredShare < 1) out.push(say('alex', 'concerned', 'Some of what we hold is uninsured. Fix that first.', 36));
   if (x.stress > 0.6) out.push(say('roxanne', 'concerned', `Housing stress is ${x.stress.toFixed(2)}. Worker beds would help the town and fill quickly.`, 36));
@@ -168,14 +168,20 @@ function hqMount(A, s, re, tab) {
 
 // ------------------------------------------------------------ annual review
 export function annualReview(A, done) {
-  const S = A.S, x = metrics(S), y = yearOf(S.day) - 1, prev = [...S.history].reverse().find(h => h.d <= S.day - 340) || S.history[0] || {};
-  const evs = S.log.filter(e => e.d > S.day - 360), built = S.projects.filter(p => p.doneDay > S.day - 360), sc = score(S);
+  const S = A.S, x = metrics(S), y = yearOf(S.day) - 1, ago = S.day - 360, near = S.history.filter(h => Math.abs(h.d - ago) <= 45).sort((a, b) => Math.abs(a.d - ago) - Math.abs(b.d - ago))[0], open0 = S.ledger.find(l => l.e === 'dev' && l.c === 'capital')?.a;
+  // last January's figures; in the first year, the opening capital (there is no score to compare with yet)
+  const prev = S.day <= 400 && open0 ? { nw: open0, cash: open0, debt: 0 } : near || {};
+  const evs = S.log.filter(e => e.d > S.day - 360 && e.gross > 0), built = S.projects.filter(p => p.doneDay > S.day - 360), sc = score(S);
   // arrow shows the direction; colour shows whether it is good news (less debt is good)
-  const d = (a, b, f = money, lowerIsBetter = false) => b == null ? f(a) : `${f(a)} <small class="${(a >= b) !== lowerIsBetter ? 'up' : 'dn'}">${a >= b ? '▲' : '▼'} ${f(Math.abs(a - b))}</small>`;
+  const d = (a, b, f = money, lowerIsBetter = false) => b == null || f(Math.abs(a - b)) === f(0) ? f(a) : `${f(a)} <small class="${(a >= b) !== lowerIsBetter ? 'up' : 'dn'}">${a >= b ? '▲' : '▼'} ${f(Math.abs(a - b))}</small>`;
   const path = S.campaign.path ? pathStatus(S).paths[S.campaign.path] : null;
+  const lodged = S.projects.filter(p => p.startDay > S.day - 360 && !(p.doneDay > S.day - 360)), dnw = prev.nw != null ? x.nw - prev.nw : 0, money_lines = [
+    ...lodged.map(p => `<li>${p.stage === 'approval' ? 'Lodged plans for' : 'Started building'} ${esc(p.name)}: ${p.units.length} ${esc(p.units.length > 1 ? TYPES[p.plan.type].plural : TYPES[p.plan.type].name.toLowerCase())}.</li>`),
+    prev.nw != null && Math.abs(dnw) > 0.05 * Math.max(1e6, Math.abs(prev.nw)) ? `<li>Net assets ${dnw > 0 ? 'rose' : 'fell'} by ${money(Math.abs(dnw))} over the year.</li>` : '',
+    x.cash < 0 ? `<li>We ended the year ${money(-x.cash)} overdrawn.</li>` : ''].filter(Boolean);
   scene(A, { art: 'boardroom', shade: 'full', kicker: `Annual review · January ${y + 1}`, title: `The year ${y}`, tabs: [['year', 'The year'], ['board', 'Board resolution']], tab: 'year', closeLabel: 'Close the meeting', onClose: done,
     body: t => t === 'year' ? `${kpis([['Net assets', d(x.nw, prev.nw)], ['Cash', d(x.cash, prev.cash)], ['Debt', d(x.debt, prev.debt, money, true)], ['Jindabyne Score', d(sc.total, prev.sc, v => String(Math.round(v)))], ['Uninsured homes', pct(x.gap, 0)], ...(S.mutual ? [['Mutual capital', d(x.mcap, prev.mcap)]] : [])])}
-      <div class="sgrid"><div class="sdoc"><h3>What happened</h3><ul class="mslist">${built.map(p => `<li>Finished ${esc(p.name)}: ${p.units.length} ${esc(TYPES[p.plan.type].plural)}.</li>`).join('')}${evs.map(e => `<li>${esc(e.t)}: ${money(e.gross)} of damage, ${money(e.unins)} uninsured.</li>`).join('')}${!built.length && !evs.length ? '<li>A quiet year.</li>' : ''}</ul>
+      <div class="sgrid"><div class="sdoc"><h3>What happened</h3><ul class="mslist">${built.map(p => `<li>Finished ${esc(p.name)}: ${p.units.length} ${esc(p.units.length > 1 ? TYPES[p.plan.type].plural : TYPES[p.plan.type].name.toLowerCase())}.</li>`).join('')}${evs.map(e => `<li>${esc(e.t)}: ${money(e.gross)} of damage, ${money(e.unins)} uninsured.</li>`).join('')}${money_lines.join('')}${!built.length && !evs.length && !money_lines.length ? '<li>A quiet year.</li>' : ''}</ul>
       ${path ? `<h3>Our ambition: ${esc(path.name)}</h3><div class="mbar big"><i style="width:${Math.round(path.p * 100)}%"></i></div><p class="sub">${Math.round(path.p * 100)}% of the way. ${path.c.filter(c => !c.ok).map(c => `${esc(c.label)}: ${c.fmt(c.v)} of ${c.fmt(c.t)}.`).join(' ')}</p>` : ''}</div>
       <div class="sglass">${teamLine(S)}</div></div>` : hqBody(A, 'board'),
     mount: (s, re, t) => hqMount(A, s, re, t) });
@@ -187,7 +193,7 @@ export function chronicle(A, i = 0) {
   scene(A, { shade: 'dark', cls: 'news', kicker: 'The local paper', title: '', closeLabel: 'Close',
     body: ed ? `<div class="paper"><div class="mast"><h1>The Alpine Chronicle</h1><div class="ed"><span>No. ${ed.no}</span><span>${issueDate(ed.d)}</span><span>Jindabyne · Snowy Mountains</span></div></div>
       <div class="cols"><div class="lead"><div class="kick">${esc(ed.lead.kick)}</div><h2>${esc(ed.lead.h)}</h2>${ed.lead.p.map(p => `<p>${esc(p)}</p>`).join('')}
-      <div class="fig">Weekly rent ${money(ed.fig.rent)} · Visitors this year ${fmt(ed.fig.tourists)} · Homes uninsured ${pct(ed.fig.gap, 0)}</div></div>
+      <div class="fig">Weekly rent ${money(ed.fig.rent)} · Visitors this month ${fmt(ed.fig.tourists)} · Homes uninsured ${pct(ed.fig.gap, 0)}</div></div>
       <div class="side">${ed.side.map(a => `<article><div class="kick">${esc(a.kick)}</div><h4>${esc(a.h)}</h4>${a.p.slice(0, 2).map(p => `<p>${esc(p)}</p>`).join('')}</article>`).join('')}</div></div>
       <div class="arch"><b>Earlier editions:</b> ${list.slice(0, 18).map((e, j) => j === i ? `<b>${issueDate(e.d)}</b>` : `<button data-ed="${j}">${issueDate(e.d)}</button>`).join(' · ')}</div>
       <div class="foot">A fictional newspaper written from events in your game. Not real news; no real people, insurers or properties are described.</div></div>` : '<div class="sglass"><p>The first edition comes out at the end of the month.</p></div>',

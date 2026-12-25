@@ -86,3 +86,51 @@ test('El Niño and the snow season come from the hub', () => {
   const poor = open(19); for (let k = 0; k < 9; k++) L.stepMonth(poor, ctx, eco(k, k >= 5 ? { region: { weather: { snowDepth: 0.2 } } } : {}));
   assert.ok(poor.econ.snow < 0.8, `thin snow in the hub makes a poor season here (${poor.econ.snow})`);
 });
+
+test("the month's cash rate applies from the first day of the month, not when its books close (playtest M10)", () => {
+  const S = open(); months(S, 0, 2);
+  assert.ok(Math.abs(S.econ.cash - 0.0435) < 1e-9);
+  // the Reserve Bank moves in the hub's month 2: the company is in that month and has not closed it yet
+  const e = eco(2, { national: { cash: 4.6 }, costs: { financeRate: 4.6 + 4.8 } });
+  assert.equal(L.previewEconomy(S, e), true); assert.ok(Math.abs(S.econ.cash - 0.046) < 1e-9, 'shown at once');
+  assert.equal(L.previewEconomy(S, eco(5, { national: { cash: 9 } })), false, 'another month is refused'); assert.ok(Math.abs(S.econ.cash - 0.046) < 1e-9);
+  const S2 = open(); months(S2, 0, 2); L.setEconomy(S2, e); assert.ok(Math.abs(S2.econ.cash - 0.046) < 1e-9, 'setEconomy applies the rates too');
+  assert.ok(Math.abs(L.describe(S2).loanRate - (4.6 + 3.2)) < 0.011, 'and the hub is told the new loan rate');
+});
+
+test('the game page asks the hub for the rates on the first day of each month, quietly', async () => {
+  const posts = []; let handler = null; const parent = { postMessage: m => posts.push(m) };
+  const had = { w: globalThis.window, a: globalThis.addEventListener };
+  globalThis.window = { parent }; globalThis.addEventListener = (t, f) => { handler = f; };
+  try {
+    const { createBridge } = await import('../src/linked/bridge.js');
+    const S0 = open(); months(S0, 0, 1); let S = null, paused = 0, toasts = 0, rates = 0;
+    const B = createBridge({ ctx: () => ctx, game: () => S, start: s => { S = s; }, pause: () => paused++, resume: () => {}, toast: () => toasts++, rates: () => rates++ });
+    const say = d => handler({ source: parent, data: d });
+    say({ oz: 'init', state: L.pack(S0) });
+    assert.deepEqual(posts.at(-1), { ms: 'month-request', date: L.nextDate(S) }, 'an early look on arrival');
+    say({ oz: 'blocked', reason: 'The Reserve Bank Board meets next.' }); assert.equal(paused + toasts, 0, 'a blocked early look says nothing');
+    // the month goes by; at its end the real question is asked and answered
+    while ((S.day + 1) % 30 !== 0) { assert.equal(B.mayStep(S, false), true); GM.stepDay(S, ctx); }
+    const n = posts.length; assert.equal(B.mayStep(S, false), false); assert.equal(posts.length, n + 1);
+    say({ oz: 'month', economy: eco(1, { national: { cash: 4.6 }, costs: { financeRate: 9.4 } }) });
+    assert.equal(B.mayStep(S, false), true); GM.stepDay(S, ctx); B.monthDone(S);
+    assert.equal(posts.at(-2).ms, 'month-done'); assert.deepEqual(posts.at(-1), { ms: 'month-request', date: L.nextDate(S) }, 'and an early look at the new month');
+    say({ oz: 'month', economy: eco(2, { national: { cash: 4.85 }, costs: { financeRate: 9.65 } }) });
+    assert.ok(Math.abs(S.econ.cash - 0.0485) < 1e-9, 'the new month shows the hub rate straight away'); assert.equal(rates, 1);
+    // an early look that has not been answered by the end of the month becomes the real question
+    while ((S.day + 1) % 30 !== 0) { B.mayStep(S, false); GM.stepDay(S, ctx); }
+    assert.equal(B.mayStep(S, false), false); say({ oz: 'month', economy: eco(2, { national: { cash: 4.85 }, costs: { financeRate: 9.65 } }) }); assert.equal(B.mayStep(S, false), true);
+  } finally { globalThis.window = had.w; globalThis.addEventListener = had.a; }
+});
+
+test('the manager is held to the bank rules: no loss-makers, no site built twice, no project it cannot pay its share of (playtest M12, M16)', () => {
+  const S = open(23); let worst = Infinity;
+  for (let k = 0; k < 96; k++) { const before = S.projects.length; L.stepMonth(S, ctx, eco(k));
+    for (const pr of S.projects.slice(before)) { const Ln = S.loans.find(l => l.id === pr.loanId); if (Ln) assert.ok(pr.est.profit >= 0, `${pr.name} was lent on with a profit of ${Math.round(pr.est.profit)}`); }
+    worst = Math.min(worst, S.acc.dev.cash + GM.overdraftLimit(S)); }
+  assert.ok(S.projects.length >= 2, 'the manager still builds');
+  assert.ok(worst > -5e5, `the account stays about within the overdraft limit (worst ${Math.round(worst)})`);
+  for (const id of new Set(S.projects.map(p => p.siteId))) { const built = S.props.filter(u => S.projects.some(p => p.siteId === id && p.id === u.projId)).length; const site = [...Object.values(S.custom || {})].find(s => s.id === id); if (site) continue;
+    assert.ok(S.sites[id].landValue === 0 || !S.projects.some(p => p.siteId === id), 'land is paid for once'); assert.ok(built > 0); }
+});

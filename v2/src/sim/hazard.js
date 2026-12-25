@@ -6,7 +6,8 @@ import { makeRng, gauss, clamp } from '../core/util.js';
 
 export const PERILS = ['fire', 'rain', 'hail', 'wind'];
 export const PERIL_NAME = { fire: 'Bushfire', rain: 'Flood and landslip (heavy rain)', hail: 'Hailstorm', wind: 'Severe wind / alpine storm' };
-export const FDR = ['High', 'Very High', 'Severe', 'Extreme'];
+// The Australian Fire Danger Rating System (in use since 1 September 2022) has four levels.
+export const FDR = ['Moderate', 'High', 'Extreme', 'Catastrophic'];
 // base annual rates for the whole map (events per year), before ENSO and climate adjustment
 export const BASE = { fire: 0.32, rain: 1.1, hail: 0.4, wind: 0.55 };
 export const FIRE_CLASS_P = [0.46, 0.3, 0.16, 0.08];

@@ -46,6 +46,14 @@ export function insurerQuote(S, key, t, p, X) {
   const prem = (t.cat * conc * (key === 'summit' ? 1 : 1) + t.att) * I.load * st.mult / (1 - I.exp) * 0.82 + 180;
   return Math.round(prem);
 }
+// Why a corporate insurer will not quote, in a few plain words (for the planner and for notes). '' if it would quote.
+export function declineReason(S, key, t, p) {
+  const I = INSURERS[key], st = S.ins[key]; if (!st) return 'not available';
+  if (st.withdrawn) return 'has stopped writing new cover in the region';
+  if (t && t.catRate > I.maxRate * (st.appetite ?? 1)) return 'the modelled risk is above its limit';
+  if (key === 'meridian' && st.n >= (st.capN ?? 650) && !(p && p.pol && p.pol.ins === 'meridian')) return 'it has taken on as many homes here as it wants, so it is not accepting new ones';
+  return '';
+}
 // ---- Mutual capacity (V2 balance change, 28 Nov 2026) ----
 // Capital is capacity: the Mutual stops accepting NEW homes once taking more would push its expected
 // solvency below its limit (default 130%, like a real insurer's risk appetite). Existing customers always

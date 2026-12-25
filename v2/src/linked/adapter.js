@@ -59,11 +59,22 @@ export function readEconomy(snap) {
   };
 }
 
-/** Hand the company the economy for the month it is in. It is used when the books close at the end of that month. */
+/**
+ * The interest rates of the month the company is in, shown and charged from the first day of that month. Without
+ * this the game showed last month's cash rate until its own books closed (playtest M10). Returns false if the
+ * economy is for another month.
+ */
+export function previewEconomy(S, eco) {
+  if (!S.link || !eco || eco.date !== nextDate(S)) return false;
+  S.econ.cash = clamp(eco.cash / 100, 0.001, 0.15);
+  S.econ.spread = clamp((eco.devRate - eco.cash - NORMAL_DEV_SPREAD) / 100, -0.01, 0.04);
+  return true;
+}
+/** Hand the company the economy for the month it is in. Rates apply at once; the rest when the books close at the end of that month. */
 export function setEconomy(S, eco) {
   const L = S.link; if (!L) throw new Error('This is not a linked Mountainside game.');
   if (eco.date !== nextDate(S)) throw new Error(`Mountainside is at ${nextDate(S)} but was handed the economy for ${eco.date}.`);
-  L.eco = eco;
+  L.eco = eco; previewEconomy(S, eco);
   // The Bureau's outlook is read twice a year from a smoothed index, so one odd month does not flip the fire season.
   L.ensoAvg = 0.6 * (L.ensoAvg ?? eco.enso) + 0.4 * eco.enso;
   if (eco.m === 11 || !L.enso) L.enso = ensoKey(L.ensoAvg); // the January outlook, announced by the game itself
@@ -172,7 +183,7 @@ function headlineFor(S, d0, events, done) {
   const L = S.link; if (L.headline) { const h = L.headline; L.headline = null; return h; }
   const big = events.slice().sort((a, b) => b.gross - a.gross)[0];
   if (big && big.gross >= 10e6) {
-    const what = big.p === 'fire' ? `${big.t.replace(/^.*?: the /, 'The ')} fire burns into Jindabyne` : big.p === 'rain' ? 'Flooding rain hits Jindabyne' : big.p === 'hail' ? 'A hailstorm hits Jindabyne' : 'Severe winds hit Jindabyne';
+    const what = big.p === 'fire' ? `${big.t.replace(/^.*?: the /, 'The ').replace(/ (bush)?fire$/, '')} fire burns into Jindabyne` : big.p === 'rain' ? 'Flooding rain hits Jindabyne' : big.p === 'hail' ? 'A hailstorm hits Jindabyne' : 'Severe winds hit Jindabyne';
     return `${what}: ${money(big.gross)} of damage, ${Math.round(100 * big.unins / Math.max(1, big.gross))}% of it uninsured`;
   }
   if (S.notes.some(n => n.d > d0 && /Meridian Risk has stopped writing/.test(n.t))) return 'An insurer pulls out of the Snowy Mountains after heavy losses';

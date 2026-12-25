@@ -99,17 +99,63 @@ export function marketStats(S) {
 export const siteById = (S, id) => SITES.find(s => s.id === id) || S.custom.find(s => s.id === id);
 export function devNetWorth(S) {
   let v = S.acc.dev.cash; for (const p of S.props) if (p.owner === 'player' && (p.status === 'complete' || p.status === 'damaged') && !p.soldDay) v += p.mv * (1 - (p.dmg || 0));
-  for (const pr of S.projects) if (pr.stage === 'construction' || pr.stage === 'approval') v += pr.spentBuild * 0.9 + (pr.landValue || 0);
-  for (const s of Object.keys(S.sites)) if (S.sites[s].owned && !S.projects.some(p => p.siteId === s && p.stage !== 'done')) v += S.sites[s].landValue || 0;
+  for (const pr of S.projects) if (pr.stage === 'construction' || pr.stage === 'approval') v += wipValue(S, pr);
+  // land we hold with nothing on it yet (once a project is lodged the land is in that project's cost, and is sold with it)
+  for (const s of Object.keys(S.sites)) if (S.sites[s].owned && !S.projects.some(p => p.siteId === s && (v1Money(S) ? p.stage !== 'done' : true))) v += S.sites[s].landValue || 0;
   for (const l of S.loans) v -= l.bal; return v;
 }
 export const debt = S => S.loans.reduce((s, l) => s + l.bal, 0);
+// A building site on the books: what it has cost so far (land, fees, building work and interest), written down
+// if the finished project is not expected to sell for enough to cover it. V1 valued it at 90% of the building work,
+// which made net worth fall through every profitable build.
+export function wipValue(S, pr) {
+  if (v1Money(S)) return pr.spentBuild * 0.9 + (pr.landValue || 0);
+  const cost = (pr.landValue || 0) + (pr.spent || 0) + (pr.interest || 0), toGo = (pr.budgetBuild || 0) * (1 - (pr.progress || 0)) + (pr.overrun || 0);
+  const worth = pr.est && pr.est.tdc != null ? pr.est.tdc + pr.est.profit - toGo : Infinity;
+  return Math.max(0, Math.min(cost, worth));
+}
+
+// ------------------------------------------------------------------ the bank ----
+// V2.3 (playtest M04): the company's bank account is an overdraft facility with a cost and a limit, the company's
+// own money goes into a project before the bank's, and construction loans float with the cash rate.
+// S.scen.v1Money switches all of that off, which reproduces V1's rules (the V1 baseline test does this).
+export const v1Money = S => !!(S.scen && S.scen.v1Money);
+/** How far the bank lets the account go below zero: 15% of what the company is worth, and at least $250,000. */
+export function overdraftLimit(S) {
+  if (v1Money(S)) return Infinity;
+  const worth = devNetWorth(S) - Math.min(0, S.acc.dev.cash); // before the overdraft itself
+  return Math.round(Math.max(D.OVERDRAFT_MIN, D.OVERDRAFT_SHARE * Math.max(0, worth)) / 1000) * 1000;
+}
+/** Money the company can still pay out: cash, plus what is left of the overdraft. */
+export const spendable = S => v1Money(S) ? S.acc.dev.cash : S.acc.dev.cash + overdraftLimit(S);
+/** Our own money that projects under way still need: what is left to build, less what their loans will cover. */
+export function ownCommitted(S) {
+  let c = 0;
+  for (const pr of S.projects) { if (pr.stage !== 'construction' && pr.stage !== 'approval') continue; const L = S.loans.find(l => l.id === pr.loanId);
+    c += Math.max(0, pr.budgetBuild * (1 - pr.progress) + (pr.overrun || 0) - (L && L.status !== 'frozen' ? Math.max(0, L.limit - L.bal) : 0)); }
+  return c;
+}
+/** Our own money a new plan needs over its build. The land is already paid for. */
+export const ownNeeded = est => Math.max(0, est.equity - est.land - est.stamp);
+/**
+ * Will the bank (and our own bank balance) let this plan be lodged? `upfront` is the cash due on the day: fees,
+ * the loan fee and the works insurance. The same test for the player, the manager and every mode.
+ */
+export function lodgeCheck(S, est, upfront = 0) {
+  if (est.profit < 0 && est.debt > 0) return { ok: false, k: 'loss', why: "The bank won't lend on a project that loses money. Change the plan, or set the equity share to 100% and pay for it all ourselves." };
+  if (S.acc.dev.cash < upfront) return { ok: false, k: 'upfront', why: `We need ${money(upfront)} up front for fees and insurance and have ${money(S.acc.dev.cash)}.` };
+  if (v1Money(S)) return { ok: true };
+  const need = ownNeeded(est), busy = ownCommitted(S), have = spendable(S);
+  if (need + busy > have) return { ok: false, k: 'equity', need, busy, have,
+    why: `${est.debt > 0 ? 'The bank wants to see our share of the money before it lends its own' : "We can't pay for this"}: the plan needs ${money(need)} of our own money${busy > 1e4 ? `, and projects under way still need ${money(busy)}` : ''}. We have ${money(Math.max(0, S.acc.dev.cash))} in cash and an overdraft limit of ${money(overdraftLimit(S))}. Build fewer, borrow a bigger share, or wait for sales.` };
+  return { ok: true, need, busy, have };
+}
 
 export function buyLand(S, site, a) {
-  const price = D.landPrice(S, a), duty = price * D.STAMP;
+  const price = D.landPrice(S, a), duty = D.stampDuty(S, price);
   if (S.acc.dev.cash < price + duty) return { ok: false, why: `We need ${money(price + duty)} for the land and stamp duty and have ${money(S.acc.dev.cash)}.` };
   transfer(S, 'dev', 'external', price, 'land', `Land: ${site.name}`); transfer(S, 'dev', 'council', duty * 0, 'duty', ''); transfer(S, 'dev', 'external', duty, 'duty', `Stamp duty: ${site.name}`);
-  S.sites[site.id].owned = 1; S.sites[site.id].landValue = price; S.sites[site.id].boughtDay = S.day;
+  S.sites[site.id].owned = 1; S.sites[site.id].landValue = price; S.sites[site.id].duty = duty; S.sites[site.id].boughtDay = S.day;
   note(S, `Bought the land at ${site.name} for ${money(price)}.`, 'good', 'Harry'); return { ok: true, price, duty };
 }
 
@@ -123,6 +169,8 @@ export function startProject(S, T, site, a, plan, est, cover) {
   const pr = { id, siteId: site.id, name: site.name, plan: JSON.parse(JSON.stringify(plan)), est: { tdc: est.tdc, build: est.build, grv: est.grv, months: est.months, approvals: est.approvals, profit: est.profit, margin: est.margin, uv: est.uv, lines: est.lines },
     stage: 'approval', startDay: S.day, approvalLeft: est.approvals, progress: 0, months: est.months, spentBuild: 0, spent: 0, overrun: 0, contLeft: est.cont, units: [], events: [], landValue: S.sites[site.id].landValue, delays: 0,
     budgetBuild: est.build + est.mit.up + est.eng.siteworks + est.eng.road + est.eng.services + est.fees, cw: cover.cw || null };
+  // the land now belongs to this project: later stages on the same site sit on land that is already paid for and costed (not for a V1 game)
+  if (!v1Money(S)) S.sites[site.id].landValue = 0;
   // pre-construction costs now: fees for approvals (20% of fees)
   const feeNow = est.fees * 0.2; transfer(S, 'dev', 'external', feeNow, 'fees', `Planning and design fees: ${site.name}`); pr.spent += feeNow;
   for (const u of units) {
@@ -132,7 +180,8 @@ export function startProject(S, T, site, a, plan, est, cover) {
     S.props.push(p); pr.units.push(p.id);
   }
   // construction loan
-  if (est.debt > 0) { const L = { id: S.nextId++, projId: id, kind: 'construction', limit: Math.round(est.debt), bal: 0, rate: D.devRate(S), fee: Math.round(est.debt * D.EST_FEE), lvrMax: 0.7, status: 'ok' };
+  if (est.debt > 0) { const L = { id: S.nextId++, projId: id, kind: 'construction', limit: Math.round(est.debt), bal: 0, rate: D.devRate(S), margin: D.devRate(S) - S.econ.cash, fee: Math.round(est.debt * D.EST_FEE), lvrMax: 0.7, status: 'ok' };
+    if (!v1Money(S)) { pr.eq0 = Math.max(0, pr.budgetBuild - L.limit); pr.ownIn = 0; } // our share goes in before the bank's
     S.loans.push(L); pr.loanId = L.id; transfer(S, 'dev', 'external', L.fee, 'finance', `Loan establishment fee: ${site.name}`); }
   if (cover.cw) { transfer(S, 'dev', cover.cw.ins, cover.cw.prem, 'insurance', `Construction insurance: ${site.name}`); }
   if (est.grant > 0) { const g = Math.min(est.grant, Math.max(0, S.acc.council.cash)); if (g > 0) { transfer(S, 'council', 'dev', g, 'grant', `Key Worker Housing grant: ${site.name}`); pr.grant = g; note(S, `The regional fund has paid a ${money(g)} Key Worker Housing grant for ${site.name}.`, 'good', 'Roxanne'); } }
@@ -140,12 +189,39 @@ export function startProject(S, T, site, a, plan, est, cover) {
   note(S, `${site.name}: plans lodged with council. Approval expected in about ${est.approvals} months.`, 'good', 'Ollie');
   return { ok: true, pr };
 }
-// spend money for a project: loan first (up to limit), then developer cash
+// Spend money for a project. Our own share goes in first, as a real lender insists; then the loan (up to its limit);
+// then our cash again for anything the loan does not cover. (V1, and projects lodged before V2.3: loan first.)
+const ownFirst = (pr, amt) => pr.eq0 == null ? 0 : Math.min(amt, Math.max(0, pr.eq0 - (pr.ownIn || 0)));
 function fund(S, pr, amt, cat, n) {
-  const L = S.loans.find(l => l.id === pr.loanId);
-  let fromLoan = 0; if (L && L.status !== 'frozen') { fromLoan = Math.min(amt, Math.max(0, L.limit - L.bal)); L.bal += fromLoan; ext(S, fromLoan, 'loan-draw', `Loan drawdown: ${pr.name}`); }
-  transfer(S, 'dev', 'external', amt, cat, n); pr.spent += amt;
+  const L = S.loans.find(l => l.id === pr.loanId), own = ownFirst(pr, amt);
+  let fromLoan = 0; if (L && L.status !== 'frozen') { fromLoan = Math.min(amt - own, Math.max(0, L.limit - L.bal)); L.bal += fromLoan; if (fromLoan > 0) ext(S, fromLoan, 'loan-draw', `Loan drawdown: ${pr.name}`); }
+  transfer(S, 'dev', 'external', amt, cat, n); pr.spent += amt; if (pr.eq0 != null) pr.ownIn = (pr.ownIn || 0) + amt - fromLoan;
 }
+// A stalled site is worth less to the bank half-built than finished. If the finished project would still cover the
+// debt, the bank will lend the rest of the building cost itself, for a fee and a dearer rate on the whole loan.
+export const WORKOUT_MARGIN = 0.03, WORKOUT_FEE = 0.02, WORKOUT_LVR = 0.9;
+export function workoutOffer(S, pr) {
+  if (v1Money(S) || !pr || pr.stage !== 'construction' || !pr.stalled || pr.workout) return null;
+  const L = S.loans.find(l => l.id === pr.loanId), toGo = pr.budgetBuild * (1 - pr.progress) + (pr.overrun || 0), room = L && L.status !== 'frozen' ? Math.max(0, L.limit - L.bal) : 0;
+  const short = Math.max(0, toGo - room); if (short < 1) return null;
+  const rate = (L ? L.rate : D.devRate(S)) + WORKOUT_MARGIN, left = (pr.months || 12) * (1 - pr.progress) * 1.5 + 2;
+  const extra = Math.round(short + ((L ? L.bal : 0) + toGo * 0.6) * rate * left / 12); // the rest of the building cost, and the interest until it is finished
+  const fee = Math.round(extra * WORKOUT_FEE), limit = Math.round((L ? L.limit : 0) + extra + fee), worth = pr.units.reduce((s, id) => s + (S.props.find(u => u.id === id)?.mv || 0), 0) || pr.est.grv;
+  return { ok: limit <= WORKOUT_LVR * worth, extra, fee, limit, worth, rate,
+    why: limit <= WORKOUT_LVR * worth ? '' : `The bank won't put in more: finishing would take the loan to ${money(limit)} against homes worth ${money(worth)} when built.` };
+}
+export function workout(S, pr) {
+  const o = workoutOffer(S, pr); if (!o || !o.ok) return { ok: false, why: o ? o.why : 'Nothing to arrange.' };
+  let L = S.loans.find(l => l.id === pr.loanId);
+  if (!L) { L = { id: S.nextId++, projId: pr.id, kind: 'construction', limit: 0, bal: 0, rate: D.devRate(S), margin: D.devRate(S) - S.econ.cash, fee: 0, lvrMax: WORKOUT_LVR, status: 'ok' }; S.loans.push(L); pr.loanId = L.id; }
+  L.limit = o.limit; L.margin = (L.margin ?? L.rate - S.econ.cash) + WORKOUT_MARGIN; L.rate = S.econ.cash + L.margin;
+  L.bal += o.fee; ext(S, o.fee, 'loan-draw', `Loan drawdown: ${pr.name}`); transfer(S, 'dev', 'external', o.fee, 'finance', `Bank workout fee: ${pr.name}`); pr.interest = (pr.interest || 0) + o.fee;
+  pr.eq0 = pr.ownIn || 0; pr.workout = S.day; // the bank now pays for the rest
+  note(S, `${pr.name}: the bank has agreed to fund the rest of the build. It cost a ${money(o.fee)} fee and the whole loan is now at ${(L.rate * 100).toFixed(2)}%.`, 'warn', 'Leila', { proj: pr.id });
+  return { ok: true, ...o };
+}
+// the part of a month's bill that has to come out of our own account
+function ownPart(S, pr, amt) { const L = S.loans.find(l => l.id === pr.loanId), own = ownFirst(pr, amt); return amt - (L && L.status !== 'frozen' ? Math.min(amt - own, Math.max(0, L.limit - L.bal)) : 0); }
 function projectMonth(S, T, pr, r, m) {
   if (pr.stage === 'approval') { pr.approvalLeft--; if (pr.approvalLeft <= 0) { pr.stage = 'construction'; pr.conStart = S.day; note(S, `${pr.name}: approved. Ollie's crew is on site.`, 'good', 'Ollie'); S.campaign.flags.construction = 1; } return; }
   if (pr.stage !== 'construction') return;
@@ -159,15 +235,20 @@ function projectMonth(S, T, pr, r, m) {
   if (ev < 0.06) { const c = pr.budgetBuild * (0.015 + 0.03 * r()); pr.overrun += c; pr.events.push({ d: S.day, t: `Rock in the footings. ${money(c)} extra.` }); note(S, `${pr.name}: we hit rock in the footings. That's ${money(c)} we didn't budget, coming out of contingency first.`, 'warn', 'Ollie', { proj: pr.id }); }
   else if (ev < 0.1) { pr.delays++; speed *= 0.5; note(S, `${pr.name}: the frame carpenters have gone to a job in Cooma for double rates. We lose a couple of weeks.`, 'warn', 'Ollie', { proj: pr.id }); }
   else if (ev < 0.13 && E.cci > 1.04) { const c = pr.budgetBuild * 0.02; pr.overrun += c; note(S, `${pr.name}: timber and steel prices are up again. ${money(c)} more on the materials order.`, 'warn', 'Ollie', { proj: pr.id }); }
-  const dp = Math.min(1 - pr.progress, speed / pr.months);
+  let dp = Math.min(1 - pr.progress, speed / pr.months);
+  // Builders are paid monthly. At the overdraft limit the bank bounces the payment and the crew downs tools.
+  if (!v1Money(S)) { const bill = pr.budgetBuild * dp + pr.overrun * Math.min(1, dp * 3), mine = ownPart(S, pr, bill), can = Math.max(0, spendable(S));
+    if (mine > can + 1) { const f = can / mine; dp = f < 0.2 ? 0 : dp * f;
+      if (!pr.stalled) { pr.stalled = S.day; pr.delays++; note(S, `${pr.name}: work has ${dp ? 'slowed to a crawl' : 'stopped'}. We're at the bank's overdraft limit and can't pay Ollie's crew. It picks up again when money comes in: sales, a price cut on unsold stock, selling a property we hold or new equity. Or ask the bank, in Finance, to fund the finish.`, 'alarm', 'Ollie', { proj: pr.id }); } }
+    else if (pr.stalled) { pr.stalled = 0; note(S, `${pr.name}: the crew is paid and back at work.`, 'good', 'Ollie', { proj: pr.id }); } }
   const spendBase = pr.budgetBuild * dp; const over = pr.overrun * Math.min(1, dp * 3); pr.overrun -= over;
   let extra = over; const fromCont = Math.min(pr.contLeft, extra); pr.contLeft -= fromCont;
-  fund(S, pr, spendBase + extra, 'construction', `Construction: ${pr.name}`);
+  if (spendBase + extra > 0) fund(S, pr, spendBase + extra, 'construction', `Construction: ${pr.name}`);
   pr.spentBuild += spendBase; pr.progress += dp;
   for (const u of units) if (u.status === 'construction') u.progress = pr.progress;
   // capitalised interest
   const L = S.loans.find(l => l.id === pr.loanId);
-  if (L && L.bal > 0) { const int = L.bal * L.rate / 12; if (L.bal + int <= L.limit) { L.bal += int; ext(S, int, 'loan-draw', 'Capitalised interest'); transfer(S, 'dev', 'external', int, 'interest', `Interest: ${pr.name}`); } else transfer(S, 'dev', 'external', int, 'interest', `Interest: ${pr.name}`); }
+  if (L && L.bal > 0) { const int = L.bal * L.rate / 12; pr.interest = (pr.interest || 0) + int; if (L.bal + int <= L.limit) { L.bal += int; ext(S, int, 'loan-draw', 'Capitalised interest'); transfer(S, 'dev', 'external', int, 'interest', `Interest: ${pr.name}`); } else transfer(S, 'dev', 'external', int, 'interest', `Interest: ${pr.name}`); }
   // pre-sales off the plan
   if (pr.plan.tenure === 'sell') for (const u of units) if (!u.presold && r() < 0.05 * presaleDemand(S, u)) { u.presold = 1; u.presalePrice = Math.round(u.mv * 0.96); }
   if (pr.progress >= 0.999) completeProject(S, T, pr, units);
@@ -177,7 +258,7 @@ function completeProject(S, T, pr, units) {
   pr.stage = 'complete'; pr.doneDay = S.day; pr.progress = 1;
   let cont = pr.contLeft; // leftover contingency simply isn't spent
   for (const u of units) { u.status = 'complete'; u.progress = 1; u.built = S.day; u.mv = marketValue(S, TYPES[u.type], u, u.a) * (u.type === 'apartments' ? TYPES.apartments.dwellings : 1); }
-  note(S, `${pr.name} is finished: ${units.length} ${units.length > 1 ? TYPES[pr.plan.type].plural : TYPES[pr.plan.type].name.toLowerCase()} built ${pr.delays ? 'with ' + pr.delays + ' delays' : 'on schedule'}.`, 'good', 'Ollie', { proj: pr.id });
+  note(S, `${pr.name} is finished: ${units.length} ${units.length > 1 ? TYPES[pr.plan.type].plural : TYPES[pr.plan.type].name.toLowerCase()} built ${pr.delays ? 'with ' + pr.delays + (pr.delays > 1 ? ' delays' : ' delay') : 'on schedule'}.`, 'good', 'Ollie', { proj: pr.id });
   S.campaign.flags.completed = (S.campaign.flags.completed || 0) + 1;
   const L = S.loans.find(l => l.id === pr.loanId);
   if (pr.plan.tenure !== 'sell' && L) { L.kind = 'investment'; L.rate = D.invRate(S); L.limit = L.bal; note(S, `The construction loan on ${pr.name} has been converted to an investment loan at ${(L.rate * 100).toFixed(2)}%.`, 'info', 'Leila'); }
@@ -214,6 +295,10 @@ function heldMonth(S, T, r, m) {
   S.playerStock = { ltr, str, beds, owner };
 }
 function loansMonth(S) {
+  // Construction loans float: each keeps the margin it was written at and moves with the cash rate.
+  if (!v1Money(S)) for (const L of S.loans) if (L.kind === 'construction' && L.status !== 'repaid') { if (L.margin == null) L.margin = L.rate - S.econ.cash; L.rate = S.econ.cash + L.margin; }
+  // The overdraft: a negative balance is money borrowed from the bank at its dearest rate.
+  if (!v1Money(S) && S.acc.dev.cash < 0) { const int = -S.acc.dev.cash * D.overdraftRate(S) / 12; transfer(S, 'dev', 'external', int, 'interest', 'Overdraft interest'); S.odInt = (S.odInt || 0) + int; }
   for (const L of S.loans) { if (L.kind !== 'investment' || L.bal <= 0) continue; const int = L.bal * L.rate / 12; transfer(S, 'dev', 'external', int, 'interest', 'Investment loan interest'); L.rate = D.invRate(S);
     const pr = S.projects.find(p => p.id === L.projId); if (!pr) continue; const units = pr.units.map(id => S.props.find(p => p.id === id)).filter(u => u && u.owner === 'player');
     const val = units.reduce((s, u) => s + u.mv * (1 - (u.dmg || 0)), 0); L.lvr = L.bal / Math.max(1, val);
@@ -233,7 +318,7 @@ function playerRenewals(S, G, lib) {
   for (const u of S.props) { if (u.owner !== 'player' || !u.pol || (u.renew !== S.day % 360)) continue; if (u.status === 'destroyed') continue;
     const t = techCost(G, lib, R, u, u.pol.X, u.pol.SI, u.pol.excl); u._t = t; let prem = u.pol.ins === 'mutual' ? mutualQuote(S, t, u)?.prem : insurerQuote(S, u.pol.ins, t, u, u.pol.X);
     if (prem == null) { note(S, `${u.pol.ins === 'mutual' ? 'The Mutual' : INSURERS[u.pol.ins].name} will not renew the policy on a ${TYPES[u.type].name.toLowerCase()} at ${S.projects.find(p => p.id === u.projId)?.name}. It's uninsured until we find other cover.`, 'alarm', 'Alex', { prop: u.id }); u.pol = null; continue; }
-    if (S.acc.dev.cash < prem) { note(S, 'We could not afford a renewal premium, so a policy lapsed.', 'alarm', 'Rhys'); u.pol = null; continue; }
+    if (spendable(S) < prem) { note(S, `We could not pay a renewal premium of ${money(prem)}: the account is at the bank's overdraft limit. The policy has lapsed, so that property is uninsured.`, 'alarm', 'Leila', { prop: u.id }); u.pol = null; continue; }
     const old = u.pol.prem; transfer(S, 'dev', u.pol.ins, prem, 'insurance', 'Insurance renewal'); u.pol.prem = Math.round(prem); if (u.pol.ins === 'mutual') S.mutual.book = (S.mutual.book || 0) + u.pol.prem - old;
     if (prem > old * 1.25) note(S, `Insurance renewal on one of our properties came in at ${money(prem)}, up ${Math.round((prem / old - 1) * 100)}%.`, 'warn', 'Alex', { prop: u.id });
   }
@@ -253,7 +338,7 @@ export function scheduleMonth(S, lib, r, m) {
 export function evObj(lib, ev) { return ev.p === 'fire' ? lib.fires[ev.lib] : lib[ev.p + 's'][ev.lib]; }
 export function evTitle(lib, ev) {
   const e = evObj(lib, ev);
-  if (ev.p === 'fire') return `${FDR[e.c]} fire danger: the ${ev.name || 'bushfire'}`;
+  if (ev.p === 'fire') return `${FDR[e.c]} fire danger: the ${ev.name ? ev.name + ' fire' : 'bushfire'}`;
   if (ev.p === 'rain') return `Heavy rain: ${e.mm} mm in 24 hours`;
   if (ev.p === 'hail') return `Hailstorm: stones up to ${e.z.toFixed(1)} cm`;
   return `Severe wind: gusts to ${Math.round(e.g)} km/h`;
@@ -312,7 +397,7 @@ function claimsMonth(S) {
   // repairs of player properties: cost paid by developer, property restored over time
   for (const p of S.props) { if (p.owner !== 'player' || !(p.dmg > 0) || p.status === 'construction') continue;
     const surge = 1 + 0.5 * S.econ.disasterShock; const monthly = Math.min(p.dmg, 0.12 / Math.max(.6, S.econ.labour)) ; const cost = monthly * p.V * surge;
-    if (S.acc.dev.cash < cost) continue;
+    if (spendable(S) < cost) continue;
     transfer(S, 'dev', 'external', cost, 'repairs', 'Repairs and rebuilding'); p.dmg = Math.max(0, p.dmg - monthly); if (p.dmg <= 0.001) { p.dmg = 0; p.status = 'complete'; } }
   for (const p of S.props) if (p.owner === 'region' && p.dmg > 0) { p.dmg = Math.max(0, p.dmg - (p.pol ? 0.1 : 0.045) * S.econ.labour); if (!p.dmg) p.status = 'complete'; }
 }

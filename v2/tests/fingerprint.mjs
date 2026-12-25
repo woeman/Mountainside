@@ -5,6 +5,7 @@ import * as T from '../src/geo/terrain.js';
 export const V1_HARRYS_HILL = { name: "Harry's Hill", x: 281.5, y: 448.5, r: 3.2, cap: 8, estate: undefined };
 export function fingerprint(seed = 11, years = 6) {
   const { S, c } = game(seed);
+  S.scen.v1Money = 1; // V1 rules for the bank: V2.3 adds an overdraft with a cost and a limit, equity before debt and floating construction loans (see docs/CHANGELOG.md)
   // V1's first site exactly as V1 had it (it has since moved to the real Mountainside estate, see catalog.js)
   const site = { ...SITES.find(s => s.id === 'harrys-hill'), ...V1_HARRYS_HILL }, a = analyseSite(site); Gm.buyLand(S, site, a);
   const p = { type: 'house', units: 4, std: 'std', mit: {}, tenure: 'sell', X: 2000, equityShare: 0.4 };

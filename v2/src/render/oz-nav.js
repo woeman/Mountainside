@@ -35,8 +35,10 @@ export function ozNav({ THREE, controls, camera, dom, home = null, keysOn = () =
   C.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
   C.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
   if (C.keys) C.keys = { LEFT: '', UP: '', RIGHT: '', BOTTOM: '' }; // the arrows turn and tilt here, not pan
-  // Any modifier + drag turns the map (OrbitControls itself only knows Shift, Ctrl and Cmd).
-  const pick = e => { C.mouseButtons.LEFT = (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; };
+  // Any modifier + drag turns the map. OrbitControls swaps pan and rotate by itself when Shift, Ctrl or Cmd is
+  // held, so for those the button stays on PAN (setting it to ROTATE here would be swapped straight back to a
+  // pan). Option is the one it does not know, so only Option on its own is switched here.
+  const pick = e => { C.mouseButtons.LEFT = (e.altKey && !(e.shiftKey || e.ctrlKey || e.metaKey)) ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; };
   dom.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { pick(e); if (e.altKey) e.preventDefault(); } }, true);
   dom.addEventListener('contextmenu', e => e.preventDefault());
 

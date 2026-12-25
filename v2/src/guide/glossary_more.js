@@ -1,19 +1,24 @@
 // More glossary entries (every number on screen and the jargon used in panels), plus the words
 // that link to each entry so the game can underline jargon wherever it appears.
 import { money, pct, fmt } from '../core/util.js';
+import { overdraftLimit } from '../sim/game.js';
+import { overdraftRate } from '../sim/develop.js';
 const mut = S => S.mutual && !S.mutual.dead;
 export const MORE = {
   score: { title: 'Jindabyne Score', who: 'rhys', rhys: "One number for how we're going overall, out of 100. Half of it is about whether Harry's business is doing well, half is about whether the town is safe, insured and housed. A is brilliant, E is a disaster.",
     pro: 'Four parts: your business (35%), protected homes (25%), somewhere to live (20%) and ready for disaster (20%). Each part is scored from 0 to 100, then they are weighted and added up. Grades: A 80+, B 65+, C 50+, D 35+, E below 35.',
     tech: () => 'Business = 50 + 50 × log(net worth now ÷ net worth at the start) ÷ log 4. Protected homes = 100 × (1 − uninsured share ÷ 35%). Somewhere to live = 100 × (1 − (housing stress − 0.1) ÷ 0.9). Ready for disaster = average of: share of homes made safer (25% or more scores 100), uninsured damage as a share of all property value (3% or more scores 0), and Mutual solvency (80% scores 0, 150% scores 100) once the Mutual exists. These weights are game design choices.' },
-  cash: { title: 'Cash', who: 'leila', rhys: "Money in Harry's company bank account right now. If it goes below zero, bills bounce and we're in trouble.",
+  cash: { title: 'Cash', who: 'leila', rhys: "Money in Harry's company bank account right now. Below zero we're living on the bank's overdraft, which is dear and has a limit. At the limit, bills bounce.",
     pro: 'Cash is what the development company can spend today. Land, buildings under construction and houses we still own are not cash, even though they are worth money.',
-    tech: S => `Developer account balance: ${money(S.acc.dev.cash)}. Every dollar comes from or goes to another account in the game (buyers, lenders, insurers, the council), so money is never created or destroyed.` },
+    tech: S => `Developer account balance: ${money(S.acc.dev.cash)}. Overdraft limit: ${money(overdraftLimit(S))}, at ${(overdraftRate(S) * 100).toFixed(2)}% a year. Every dollar comes from or goes to another account in the game (buyers, lenders, insurers, the council), so money is never created or destroyed.` },
   netWorth: { title: 'Net worth', who: 'leila', rhys: "Everything Harry's company owns, minus everything it owes. If we sold up tomorrow and paid off the bank, this is what's left.",
-    pro: 'Cash, plus land at its current value, plus buildings we still hold, plus work in progress at cost, minus loans.',
-    tech: S => `Net worth now: ${money(S.stats.netWorth || 0)}. Debt: ${money(S.stats.debt || 0)}.` },
+    pro: 'Cash, plus land we hold at what we paid, plus finished buildings we still own at market value, plus building sites at what they have cost so far, minus loans and any overdraft.',
+    tech: S => `Net worth now: ${money(S.stats.netWorth || 0)}. Debt: ${money(S.stats.debt || 0)}. A building site is carried at cost (written down if it will not sell for that), so the profit on a project only shows when the buildings are finished and valued or sold. Stamp duty, loan fees and insurance premiums are spent money, not assets, so net worth dips a little when land is bought and a project starts.` },
+  overdraft: { title: 'Overdraft', who: 'leila', rhys: "When the account goes below zero, the bank lends us the difference without being asked. It charges like a wounded bull, and only up to a limit.",
+    pro: 'A negative bank balance is a loan at the bank\'s dearest rate. It is for a short gap between paying builders and receiving sales, not for funding a project.',
+    tech: S => `Rate: the cash rate plus 8 points, now ${(overdraftRate(S) * 100).toFixed(2)}% a year, charged monthly. Limit: 15% of what the company is worth, and at least $250,000: now ${money(overdraftLimit(S))}. At the limit the bank stops paying: building work halts, and premiums and repairs cannot be paid, until money comes in. Six months overdrawn while owing more than we own ends the company.` },
   debt: { title: 'Debt', who: 'leila', rhys: "What we've borrowed from the bank to build. It has to be paid back, with interest, usually when the houses sell.",
-    pro: 'Construction loans are drawn as building costs come in. Interest is added to the loan (capitalised) and the loan is repaid from sale proceeds.',
+    pro: 'Our own share of a project goes in first; then the construction loan is drawn as building costs come in. The rate floats: a fixed margin over the Reserve Bank\'s cash rate. Interest is added to the loan (capitalised) and the loan is repaid from sale proceeds.',
     tech: S => `Outstanding loans: ${money(S.stats.debt || 0)}. Current cash rate in the game: ${pct(S.econ.cash, 2)}.` },
   tourists: { title: 'Tourists', who: 'roxanne', rhys: "Visitors in town this month. Winter brings the skiers and the money; summer is quieter.",
     pro: 'Tourist numbers depend on the season, snow quality, the wider economy and how much accommodation there is. They drive demand for holiday rentals and jobs.',
@@ -56,7 +61,7 @@ export const MORE = {
     pro: 'In this game some cheap policies exclude flood, for example. Claims for excluded perils pay nothing.', tech: () => 'Claims are assessed against the policy in force on the day of the event.' },
   embargo: { title: 'Fire embargo', who: 'alex', rhys: "When a fire's coming, insurers stop selling new policies. You can't buy cover once you can see the smoke.",
     pro: 'Insurers suspend new business in areas under a fire danger warning so people cannot insure only once a loss is likely.', tech: () => 'In this game, no new policies can be bound while a fire warning is active.' },
-  stamp: { title: 'Stamp duty', who: 'leila', rhys: "A tax you pay when you buy land. Ouch, but unavoidable.", pro: 'Charged on the purchase price of land.', tech: () => 'This game uses a flat 5.5% of the land price (a simplification of the NSW scale).' },
+  stamp: { title: 'Stamp duty', who: 'leila', rhys: "A tax you pay when you buy land. Ouch, but unavoidable.", pro: 'Charged by the State on the purchase price of land, on a sliding scale: the dearer the land, the higher the rate on the top slice.', tech: () => 'The game uses the NSW transfer duty scale for 2026–27: for example $11,602 plus 4.5% of the price above $387,000, and $52,237 plus 5.5% above $1.29 million. That is about 3.6% on a $670,000 block and 4.4% on $2 million. The thresholds rise with prices each year. Premium duty on very expensive homes and the foreign buyer surcharge are left out.' },
   feasibility: { title: 'Feasibility', who: 'leila', rhys: "Leila's spreadsheet that says whether a project will make money before we spend any.",
     pro: 'Adds up land, stamp duty, site works, building, fees, contingency, finance and selling costs, and compares them with expected sales or rent.', tech: () => 'Fees 9%, contingency 6%, selling costs 2.6% of sales, plus capitalised interest on the construction loan.' },
   capitalised: { title: 'Capitalised interest', who: 'leila', rhys: "Instead of paying interest each month, the bank adds it to the loan. We pay it all back at the end.",
@@ -89,7 +94,7 @@ export const TERMS = [
   ['retention', 'retention'], ['Retention', 'retention'], ['rate on line', 'rol'], ['reinstatement', 'reinstatement'], ['cat bond', 'catBond'], ['catastrophe bond', 'catBond'],
   ['OEP', 'ep'], ['AEP', 'ep'], ['exceedance', 'ep'], ['capital requirement', 'scr'], ['Capital requirement', 'scr'], ['solvency', 'solvency'], ['Solvency', 'solvency'],
   ['Monte Carlo', 'monteCarlo'], ['loss ratio', 'lossRatio'], ['combined ratio', 'lossRatio'], ['technical premium', 'technical'], ['underinsured', 'underins'], ['underinsurance', 'underins'],
-  ['exclusion', 'exclusion'], ['excluded', 'exclusion'], ['embargo', 'embargo'], ['stamp duty', 'stamp'], ['Stamp duty', 'stamp'], ['feasibility', 'feasibility'], ['Feasibility', 'feasibility'],
+  ['exclusion', 'exclusion'], ['excluded', 'exclusion'], ['embargo', 'embargo'], ['stamp duty', 'stamp'], ['Stamp duty', 'stamp'], ['overdraft', 'overdraft'], ['overdrawn', 'overdraft'], ['feasibility', 'feasibility'], ['Feasibility', 'feasibility'],
   ['capitalised interest', 'capitalised'], ['Capitalised interest', 'capitalised'], ['margin', 'margin'], ['Margin', 'margin'], ['LVR', 'lvr'], ['loan-to-value', 'lvr'],
   ['adverse selection', 'adverse'], ['moral hazard', 'moral'], ['pooling', 'pooling'], ['BAL', 'bal'], ['asset protection zone', 'apz'], ['fire break', 'apz'], ['retrofit', 'retrofit'], ['Retrofit', 'retrofit'],
   ['El Niño', 'enso'], ['La Niña', 'enso'], ['fire danger', 'fdr'], ['Fire danger', 'fdr'], ['tenure', 'tenure'], ['key worker grant', 'grant'], ['Key Worker grant', 'grant'], ['Key worker grant', 'grant'],

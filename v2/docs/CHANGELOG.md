@@ -1,5 +1,71 @@
 # Changelog
 
+## 2.10.0, 25 December 2026: playtest fixes (the bank, the guide, the link, the facts)
+
+From the playtest of 24 December (findings M01 to M27). **The rules changed on purpose** (the bank, stamp duty);
+saves from earlier versions load and carry on: projects already lodged keep the terms they were lodged on.
+
+**The bank (M04, M05, M08, M12, M13, M16, M24)**
+
+* **The overdraft costs money and has a limit.** A negative bank balance pays the cash rate plus 8 points
+  (`OVERDRAFT_MARGIN`), and the bank stops paying at 15% of net worth, at least $250,000 (`overdraftLimit`). At the
+  limit builders stop (the project shows "work stopped: unpaid"), and premiums and repairs wait. Before this a
+  negative balance was free and unlimited, and overspending made the company richer.
+* **Our money goes in first.** A project's own share (`pr.eq0`) is spent before the construction loan is drawn.
+  `lodgeCheck` is the one test for the player, the linked manager and every mode: no loan on a plan that loses
+  money (pay for it all yourself with a 100% equity share), cash for the fees on the day, and our share of this
+  plan plus what projects under way still need must fit in cash plus the overdraft.
+* **A way out of a stalled build.** In Finance, "Ask the bank to fund the finish": if the finished homes cover the
+  debt at 90%, the bank lends the rest for a 2% fee and 3 points more on the whole loan (`workout`).
+* **Construction loans float** with the cash rate at the margin they were written at, as Leila says they do.
+* **A building site is carried at cost**, written down if the finished project will not sell for it (`wipValue`).
+  It was valued at 90% of building work, so net worth fell through every profitable build.
+* **Land is bought once.** The land moves into the first project on it; later stages use the room left
+  (`siteRoom`, `siteCap`) and pay no second land price or duty; a full or sold-out site cannot be built on again.
+* **One notice when the account goes overdrawn and one at the limit**, each listing what can be done, instead of
+  an "Out of cash" notice every month. A rescue (linked) or collapse now takes the place of that notice.
+* **Stamp duty follows the NSW transfer duty scale for 2026-27** (Revenue NSW: $11,602 plus 4.5% over $387,000,
+  and so on) instead of a flat 5.5%. Premium duty and the foreign purchaser surcharge are left out.
+* **V1 baseline test.** `tests/fingerprint.mjs` sets `S.scen.v1Money`, which keeps V1's bank and duty for that run,
+  so the fingerprint still checks everything else against V1. `tests/bank.test.mjs` covers the new rules.
+
+**Insurance (M05, M06)**
+
+* The premium on a held property is paid from the overdraft like any other bill. When it cannot be paid the
+  message says so ("at the bank's overdraft limit") instead of "Nobody would insure".
+* The note about finished buildings names the insurer that took them and why the one chosen at lodgement
+  declined; the quote table shows each insurer's reason for declining.
+* The Mutual's Overview explains capital and room, and what to do when the company has no cash to inject.
+
+**The guide and the screen (M01, M02, M03, M07, M14, M15, M19, M25)**
+
+* The camera pad moves left of an open panel and above the map legend; it no longer covers the planner.
+* "Show me where" works for every step (it threw an error), and only points: Hold my hand no longer finishes
+  steps by itself.
+* Chapter 3's lesson matches the three sites' own numbers. Chapter 6: "Feasibility before we buy" opens the
+  planner on land we do not own. Chapter 7's hint says which rentals pay and that worker housing needs our own
+  money; its winter counts once the rentals are held. Chapter 10 opens on this fire's report.
+* The annual review compares with last January (the opening capital in the first year), hides zero changes,
+  handles one project or delay, lists what was lodged and how net assets moved, and no longer calls a year with
+  an overdraft quiet.
+* Project milestones at each month's close (approved, a delay, finished, sold out) are shown as toasts.
+* What-if rows share the base case's hazard loading; "Insurance premiums double" can no longer beat the base.
+
+**The link with OzBot (M10, M17)**
+
+* The month's cash rate applies from the first day of the month (`previewEconomy`; the page asks the hub for it
+  on arrival and after each month closes). It used to show last month's rate until the books closed.
+* Coming back to Jindabyne after the manager has run it shows "While you were away" with the manager's notes.
+
+**Facts (M09, M18, M23)**
+
+* Fire danger uses the Australian Fire Danger Rating System levels: Moderate, High, Extreme, Catastrophic.
+  A total fire ban is announced at Extreme and Catastrophic. Fires are "the Ingebirah fire"; places read
+  "near X" or "about 5 km from X".
+* Chapter 9's fire comes in summer: about four weeks away in December or January, otherwise on 20 December,
+  and the opening lines follow the season and the El Niño or La Niña outlook. The chapter closes after the loss
+  report, not before it.
+
 ## 2.9.1, 4 December 2026: polish round 2 (speed first)
 
 The rules and saves are unchanged. Display and loading only.
