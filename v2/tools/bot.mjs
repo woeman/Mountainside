@@ -6,7 +6,7 @@ import * as T from '../src/geo/terrain.js';
 import { INSURERS, TYPES } from '../src/sim/catalog.js';
 import { pathStatus, metrics } from '../src/sim/paths.js';
 const seed = +(process.argv[2] || 7), style = process.argv[3] || 'mixed';
-const { S, c } = game(seed); const A = {}; for (const s of SITES) A[s.id] = analyseSite(s);
+const { S, c } = game(seed); if (process.argv.includes('--v1money')) S.scen.v1Money = 1; /* --v1money: the bank rules before 2.10, to compare */ const A = {}; for (const s of SITES) A[s.id] = analyseSite(s);
 const prefer = { magnate: ['chalet', 'apartments', 'townhouse', 'house', 'hotel', 'lodge'], community: ['worker', 'apartments', 'townhouse', 'house'], mixed: ['apartments', 'worker', 'townhouse', 'chalet', 'house', 'lodge'] }[style];
 function insureAll() { const R = modelRates(S);
   for (const u of S.props) { if (u.owner !== 'player' || u.pol || u.status === 'construction' || u.status === 'sold' || u.status === 'destroyed') continue;
@@ -20,9 +20,9 @@ function tryStart() {
     for (const ty of prefer) { if (!s.types.includes(ty)) continue; const per = TYPES[ty].dwellings > 1 ? 1 : 1; const maxU = Math.max(1, Math.floor(s.cap / (TYPES[ty].dwellings >= 12 ? 12 : TYPES[ty].dwellings >= 24 ? 24 : 1)));
       for (const n of [Math.min(maxU, 12), Math.min(maxU, 6), Math.min(maxU, 3), 1]) { const tenure = TYPES[ty].tenure.includes('sell') && style !== 'community' ? 'sell' : TYPES[ty].tenure[0];
         const plan = { type: ty, units: n, std: 'std', mit: { apz: 1 }, tenure, X: 2000, equityShare: 0.35 };
-        const e = D.estimate(S, s, a, plan); const need = e.equity + (own ? 0 : 0); if (need > S.acc.dev.cash * 0.8 || e.margin < (style === 'community' && ty === 'worker' ? -0.4 : 0.1)) continue;
+        const e = D.estimate(S, s, a, plan); const need = e.equity + (own ? 0 : 0); if (need > S.acc.dev.cash * 0.8 || !Gm.lodgeCheck(S, e, e.cwIns + e.fees * 0.2).ok /* the bank's rules, as the planner applies them */ || e.margin < (style === 'community' && ty === 'worker' ? -0.4 : 0.1)) continue;
         const sc = style === 'community' && ty === 'worker' ? (S.acc.dev.cash > 8e6 ? 1e9 : -1e9) : e.profit; if (!best || sc > best.sc) best = { s, a, plan, e, sc }; break; } } }
-  if (!best) return; if (!S.sites[best.s.id].owned) { const r = Gm.buyLand(S, best.s, best.a); if (!r.ok) return; best.e = D.estimate(S, best.s, best.a, best.plan); }
+  if (!best) return; if (!S.sites[best.s.id].owned) { const r = Gm.buyLand(S, best.s, best.a); if (!r.ok) return; best.e = D.estimate(S, best.s, best.a, best.plan); if (!Gm.lodgeCheck(S, best.e, best.e.cwIns + best.e.fees * 0.2).ok) return; }
   const r = Gm.startProject(S, T, best.s, best.a, best.plan, best.e, { cw: { ins: 'sag', prem: Math.round(best.e.cwIns), X: 2000, excl: {} } }); if (r.ok) r.pr.cover = { ins: 'sag', X: 2000, excl: {} };
 }
 S.campaign.flags.workerGrant = 1;
