@@ -8,8 +8,9 @@
 //   OzUI.radio.configure({ stations })  set the stations (do it once, before mount). Ignored when the hub owns the radio.
 //   OzUI.radio.mount(el?)            draw the radio widget into el (or a floating corner widget when el is omitted)
 //   OzUI.radio.toggle() / next() / prev() / tune(stationId) / setVolume(0..1)
-//   OzUI.radio.ambience(kind, level) weather sound bed under the music: "rain" | "storm" | "fire" | null, level 0..1
-//   OzUI.radio.duck(on)              lower the music (cut-scenes, voice). OzUI.radio.active() -> true when it plays
+//   OzUI.radio.ambience(kind, level) weather sound bed under the music: "rain" | "storm" | "fire" | null, level 0..1.
+//                                    The bed belongs to the radio: switched off, the radio is silent (bed too).
+//   OzUI.radio.duck(on, ms = 400)    lower the music (cut-scenes, voice), easing over ms. OzUI.radio.active() -> true when it plays
 //   OzUI.radio.mute(on)              hard silence without touching the saved settings (automated tests, a hidden tab)
 //   OzUI.goal(el, { kicker, title, why })  big obvious goal banner. Returns { update({ value 0..1, label, status }) }
 //                                    status: "ok" | "warn" | "bad" | "won" | "lost" colours the bar.
@@ -143,7 +144,7 @@ class Radio {
     const t = this.track(); if (!t || !this.el) return;
     const url = new URL(t.src, document.baseURI).href;
     if (this.el.src !== url) this.el.src = url;
-    this.el.volume = this._vol();
+    if (!this._rampT) this.el.volume = this._vol();
     if (!this.started || this.muted) return; // wait for the first click or key; a muted radio loads nothing
     const p = this.el.play(); if (p && p.catch) p.catch(() => {});
     this._emit();
@@ -152,8 +153,20 @@ class Radio {
   next() { this.idx++; if (this.on) this._play(); this._save(); this._emit(); }
   prev() { this.idx = Math.max(0, this.idx - 1); if (this.on) this._play(); this._save(); this._emit(); }
   tune(id) { if (!this.stations.some((s) => s.id === id)) return; this.stationId = id; this.idx = Math.floor(Math.random() * 1000); this.on = true; this._play(); this._save(); this._emit(); }
-  setVolume(v) { this.volume = Math.max(0, Math.min(1, +v)); if (this.el) this.el.volume = this._vol(); this._ambApply(); this._save(); this._emit(); }
-  duck(on) { on = !!on; if (on === this.ducked) return; this.ducked = on; if (this.el) this.el.volume = this._vol(); }
+  setVolume(v) { this.volume = Math.max(0, Math.min(1, +v)); this._ramp(0); this._ambApply(); this._save(); this._emit(); }
+  duck(on, ms = 400) { on = !!on; if (on === this.ducked) return; this.ducked = on; this._ramp(ms); }
+  /** Ease the music's volume to where it should be now (ms = 0: at once). A timer, not a frame callback, so it also finishes in a hidden tab. */
+  _ramp(ms) {
+    if (this._rampT) { clearInterval(this._rampT); this._rampT = null; }
+    if (!this.el) return;
+    const to = this._vol(), from = this.el.volume, t0 = Date.now();
+    if (!(ms > 0) || this.el.paused || Math.abs(to - from) < 0.005) { this.el.volume = to; return; }
+    this._rampT = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / ms), e = k * k * (3 - 2 * k);
+      this.el.volume = Math.max(0, Math.min(1, from + (to - from) * e));
+      if (k >= 1) { clearInterval(this._rampT); this._rampT = null; }
+    }, 25);
+  }
   /** Hard silence (music and weather bed) that is not saved: for automated tests and the like. */
   mute(on = true) { this.muted = !!on; if (this.el) this.el.muted = this.muted; if (this.amb.el) this.amb.el.muted = this.muted; }
   /** kind: "rain" | "storm" | "fire" | null. The bed needs `ambience` sources set in configure({ ambience }). */
@@ -164,7 +177,7 @@ class Radio {
     const src = this.amb.kind && this.ambSrc[this.amb.kind];
     if (!this.amb.el) { this.amb.el = new Audio(); this.amb.el.loop = true; this.amb.el.muted = !!this.muted; }
     const a = this.amb.el;
-    if (!src || this.amb.level <= 0.01 || !this.started || this.muted) { a.pause(); return; }
+    if (!src || this.amb.level <= 0.01 || !this.started || this.muted || !this.on) { a.pause(); return; }   // radio off: no bed either
     const url = new URL(src, document.baseURI).href;
     if (a.src !== url) a.src = url;
     a.volume = Math.min(1, 0.6 * this.amb.level * Math.max(0.35, this.volume));
