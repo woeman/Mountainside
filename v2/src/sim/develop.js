@@ -5,10 +5,24 @@ import { TYPES, STANDARDS, MITIGATION } from './catalog.js';
 import { marketValue } from './economy.js';
 import { estateLots } from '../geo/estate.js';
 
+// Stamp duty on land: the NSW transfer duty scale for 2026-27 (Revenue NSW, contracts from 1 July 2026). The
+// thresholds are indexed to prices each July in real life; here they move with the game's price level. Premium
+// duty on homes above $3.87m and the foreign purchaser surcharge are left out. V1 charged a flat 5.5% (STAMP),
+// which is only the top marginal rate; S.scen.v1Money keeps that for the V1 baseline test.
+const DUTY_SCALE = [[1290000, 52237, 0.055], [387000, 11602, 0.045], [103000, 1662, 0.035], [38000, 525, 0.0175], [18000, 225, 0.015], [0, 0, 0.0125]];
+export function transferDuty(price, index = 1) {
+  const v = Math.max(0, price) / index; for (const [from, base, rate] of DUTY_SCALE) if (v > from) return Math.round((base + (v - from) * rate) * index); return 0;
+}
+export const stampDuty = (S, price) => (S.scen && S.scen.v1Money) ? price * STAMP : transferDuty(price, S.econ.cpi || 1);
+export const STAMP_LABEL = 'NSW scale';
 export const STAMP = 0.055, FEES = 0.09, CONTING = 0.06, SELL_COST = 0.026, EST_FEE = 0.012, MARGIN = 0.032;
 // S.econ.spread is only set in a game linked to the OzBot hub: the part of the national lending margin that is out of the ordinary.
 export const devRate = S => S.econ.cash + MARGIN + (S.econ.spread || 0) + (S.policy?.rateAdj || 0) + (S.policy && S.day < (S.policy.rateUntil || 0) ? S.policy.rateTmp || 0 : 0);           // construction loan rate
 export const invRate = S => S.econ.cash + 0.0235 + (S.econ.spread || 0);          // investment loan rate
+// The bank's overdraft: what a negative cash balance costs. An unsecured business overdraft sits well above secured
+// lending, so it is the cash rate plus 8 points (plus any unusual national lending margin in a linked game).
+export const OVERDRAFT_MARGIN = 0.08, OVERDRAFT_MIN = 250000, OVERDRAFT_SHARE = 0.15;
+export const overdraftRate = S => S.econ.cash + OVERDRAFT_MARGIN + (S.econ.spread || 0);
 
 // englobo land price for a site, $ (simulated)
 export function landPrice(S, a) {
@@ -19,6 +33,15 @@ export function capacity(a, type, mit, cap) {
   const T = TYPES[type]; const usable = a.area * (1 - 0.75 * a.steepShare) * (mit && mit.apz ? MITIGATION.apz.capF : 1) * 0.62; // 38% to roads, open space
   return clamp(Math.floor(usable / T.lot), 0, Math.max(1, Math.round(cap * (T.dwellings > 1 ? 0.25 : T.lot > 1000 ? 0.55 : 1))));
 }
+// How much of a site is still free: each building planned or built on it counts against what the site can take of
+// its type. 1 is empty land, 0 is full. (A site that is full and sold is no longer ours to build on.)
+export function siteRoom(S, site, a) {
+  let used = 0;
+  for (const pr of S.projects) if (pr.siteId === site.id) used += pr.plan.units / Math.max(1, capacity(a, pr.plan.type, pr.plan.mit, site.cap));
+  return Math.max(0, 1 - used);
+}
+// the most buildings of this type the free part of the site can still take
+export const siteCap = (S, site, a, type, mit) => Math.floor(capacity(a, type, mit, site.cap) * siteRoom(S, site, a) + 1e-6);
 // place units on the best cells of the site (gentle, with views), spread out
 // On the Mountainside estate the units go on its surveyed lots (geo/estate.js), the free ones nearest the entrance
 // first; `taken` lists grid positions already built on.
@@ -73,7 +96,7 @@ export const CAP_RATE = { rent: 0.052, str: 0.06, operate: 0.075, lease: 0.065, 
 export function estimate(S, site, a, plan, opts = {}) {
   const T = TYPES[plan.type], n = plan.units, own = S.sites[site.id]?.owned;
   // land already bought still counts in the feasibility (at what we paid), it just needs no new cash
-  const land = own ? (S.sites[site.id].landValue ?? landPrice(S, a)) : landPrice(S, a), stamp = land * STAMP;
+  const land = own ? (S.sites[site.id].landValue ?? landPrice(S, a)) : landPrice(S, a), stamp = own ? (S.sites[site.id].landValue === 0 ? 0 : S.sites[site.id].duty ?? stampDuty(S, land)) : stampDuty(S, land);
   const eng = engineering(S, a, plan.type, n, plan.mit);
   const unitBuild = constructionCost(S, a, plan.type, plan.std);
   const scale = n >= 20 ? 0.9 : n >= 10 ? 0.94 : n >= 5 ? 0.97 : 1;

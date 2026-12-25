@@ -4,7 +4,8 @@
 import { money, pct, monthOf, MONTHS } from '../core/util.js';
 import { TYPES, SITES, INSURERS } from '../sim/catalog.js';
 import { has, chapter, fill } from '../story/campaign.js';
-import { capOf } from '../sim/game.js';
+import { capOf, overdraftLimit } from '../sim/game.js';
+import { overdraftRate } from '../sim/develop.js';
 
 // `ui` is the interface state (what is open, the planner's numbers); `app` is the application, whose functions the
 // buttons call (openPanel, showWhere, setOverlay, openSite, autoInsure, toast).
@@ -15,8 +16,10 @@ export function scan(S, ui, app = ui) {
   // 1. pending decisions
   for (const d of S.decisions) {
     if (d.k === 'reinsurance' && S.mutual?.rnPending) add({ id: 'dec-reins', pri: 10, who: 'kristine', mood: 'thoughtful', t: `It's July: the Mutual's reinsurance has expired. ${S.reins.news} Until we bind a new programme, every catastrophe loss sits entirely on our capital.`, why: 'Reinsurance renews each 1 July in this game (a fictional convention for the Mutual).', act: { label: 'Open the tower', fn: () => app.openPanel('mutual', 'reins') } });
-    if (d.k === 'insolvency') add({ id: 'dec-insolv', pri: 11, who: 'leila', mood: 'alarmed', t: `We're out of cash: ${money(cash)}. Bills will bounce. We need to sell something, raise equity or pause a project.`, act: { label: 'Show me the options', fn: () => app.openPanel('finance') } });
   }
+  // 1b. overdrawn: the overdraft costs money every month and has a limit
+  if (cash < 0) { const lim = overdraftLimit(S), full = -cash >= lim - 1;
+    add({ id: 'dec-insolv', pri: full ? 11 : 9.2, who: 'leila', mood: 'alarmed', t: `We're ${money(-cash)} overdrawn, and the bank charges ${pct(overdraftRate(S), 1)} a year on it. ${full ? `That's the limit: the bank has stopped paying our bills, so building work, premiums and repairs wait until money comes in.` : `At ${money(lim)} it stops paying our bills and the builders go home.`} Sell something, cut prices on unsold stock or raise equity.`, act: { label: 'Show me the options', fn: () => app.openPanel('finance') } }); }
   // 2. campaign objective
   if (S.mode === 'campaign') { const ch = chapter(S), st = ch.steps[S.campaign.step];
     if (st) add({ id: 'obj', pri: 9, who: 'rhys', mood: 'neutral', t: fill(st.t, S, ui), obj: st.obj, where: st.where, act: st.where ? { label: 'Show me where', fn: () => app.showWhere(st.where) } : null, manual: st.manual, campaign: 1 }); }

@@ -24,16 +24,12 @@ function insureAll(S, ctx) {
     if (u.owner !== 'player' || u.pol || u.status === 'construction' || u.status === 'sold' || u.status === 'destroyed') continue;
     const t = techCost(ctx.G, ctx.lib, R, u, 2000, u.V); let best = null;
     for (const k of Object.keys(INSURERS)) { const q = insurerQuote(S, k, t, u, 2000); if (q != null && (!best || q < best[1])) best = [k, q]; }
-    if (best && S.acc.dev.cash > best[1]) GM.bindPlayerCover(S, u, best[0], 2000, u.V, best[1], {});
+    if (best && GM.spendable(S) > best[1]) GM.bindPlayerCover(S, u, best[0], 2000, u.V, best[1], {});
   }
 }
 
 // Share of a site already used, counting each finished or planned building against what the site can take of its type.
-function siteUsed(S, s, a) {
-  let used = 0;
-  for (const pr of S.projects) if (pr.siteId === s.id) used += pr.plan.units / Math.max(1, D.capacity(a, pr.plan.type, pr.plan.mit, s.cap));
-  return used;
-}
+const siteUsed = (S, s, a) => 1 - D.siteRoom(S, s, a); // the same count the planner uses
 function tryStart(S, ctx) {
   const P = S.link.pilot, months = Math.floor(S.day / 30);
   if (months - P.lastStart < START_GAP) return;
@@ -56,6 +52,9 @@ function tryStart(S, ctx) {
         const plan = { type: ty, units: n, std: 'std', mit, tenure, X: 2000, equityShare: tenure === 'sell' ? 0.35 : 0.45 };
         const e = D.estimate(S, s, a, plan); // e.equity is all the cash we must find, land included
         if (e.equity > cash * 0.8 || e.margin < (tenure === 'sell' ? hurdle : 0.06)) continue;
+        // the bank's own test, the same one the player meets; land not yet bought has to be paid for out of the same money
+        const lc = GM.lodgeCheck(S, e, e.fees * 0.2 + e.debt * D.EST_FEE + e.cwIns), landCash = S.sites[s.id].owned ? 0 : e.land + e.stamp;
+        if (!lc.ok || (lc.need || 0) + (lc.busy || 0) + landCash > GM.spendable(S)) continue;
         if (tenure !== 'sell' && e.yieldOnCost < 0.045) continue; // not worth keeping: a plain house earns too little in rent
         if (!best || e.profit > best.e.profit) best = { s, a, plan, e };
         break;

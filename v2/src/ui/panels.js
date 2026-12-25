@@ -5,9 +5,9 @@ import { money, moneyFull, pct, fmt, dateStr, monthStr, yearOf, monthOf, MONTHS,
 import * as T from '../geo/terrain.js';
 import { TYPES, STANDARDS, MITIGATION, TENURE, SITES, INSURERS } from '../sim/catalog.js';
 import * as D from '../sim/develop.js';
-import { modelRates, techCost, insurerQuote, mutualQuote, mutualCapacity, mutualSolvencyEst, MUTUAL_CAP_LIMIT, underwrite, OUTCOME_TEXT, chooseCover, wtpOf, EXPENSE_RATIO } from '../sim/insurance.js';
+import { modelRates, techCost, insurerQuote, mutualQuote, mutualCapacity, mutualSolvencyEst, MUTUAL_CAP_LIMIT, underwrite, OUTCOME_TEXT, chooseCover, wtpOf, EXPENSE_RATIO, declineReason } from '../sim/insurance.js';
 import { siteHaz, objEAL, PERIL_NAME } from '../sim/hazard.js';
-import { siteById, buyLand, startProject, bindPlayerCover, foundMutual, capOf, bindReinsurance, retrofit, RETROFIT_COST, devNetWorth, transfer, post, note, quotesFor, ENTITIES, reconcile } from '../sim/game.js';
+import { siteById, buyLand, startProject, bindPlayerCover, foundMutual, capOf, bindReinsurance, retrofit, RETROFIT_COST, devNetWorth, transfer, post, note, quotesFor, ENTITIES, reconcile, lodgeCheck, overdraftLimit, spendable, ownCommitted, workoutOffer, workout } from '../sim/game.js';
 import { riskObjs } from '../sim/context.js';
 import { RPS } from '../sim/cat.js';
 import { has } from '../story/campaign.js';
@@ -34,6 +34,8 @@ export function sitePanel(A, id) {
   const land = D.landPrice(S, a); A.ui.tpl.slope = a.slope.toFixed(1); A.ui.tpl.land = money(land);
   const locked = S.mode === 'campaign' && s.ch > S.unlocked.ch;
   const proj = S.projects.filter(p => p.siteId === s.id);
+  // what is left of the land: a site that is full cannot be built on again, and one that is full and sold is no longer ours
+  const fits = s.types.some(t => D.siteCap(S, s, a, t, {}) >= 1), soldOut = own && !fits && proj.every(p => p.stage === 'done'), room = D.siteRoom(S, s, a);
   let body = `<p class="sub">${esc(s.pitch)} <i>(${s.who}'s pick)</i></p>`;
   body += `<h3>The land <span class="who">from the 30 m elevation model and land-cover data</span></h3><div id="siteFacts">${kv([
     ['Area', `${(a.area / 1e4).toFixed(1)} ha (${a.cells.length} grid cells)`], ['Elevation', `${Math.round(a.elev)} m above sea level`], ['Average slope', `${a.slope.toFixed(1)}° (steepest ${a.slopeMax.toFixed(0)}°)`, 'slope'],
@@ -43,17 +45,20 @@ export function sitePanel(A, id) {
   body += `<p class="sub" style="font-size:11.5px">Terrain: Copernicus GLO-30 DEM. Imagery: Copernicus Sentinel-2 (March 2024). Land cover: ESA WorldCover 2021. Roads and buildings: OpenStreetMap via Overture Maps. The site and its name are fictional development opportunities; nothing here describes a real owner or a real valuation.</p>`;
   if (has(S, 'insuranceMaps') || has(S, 'insurance')) { const { t, h } = siteHazardSummary(A, s, a); body += `<h3>Hazards <span class="who">our catastrophe model, for a standard $800k house</span></h3>${kv([['Expected annual loss', `${money(t.cat)} a year (${pct(t.catRate, 2)} of rebuild cost)`, 'eal'],
     ['Bushfire', money(t.byPeril.fire)], ['Flood and landslip', money(t.byPeril.rain)], ['Hail', money(t.byPeril.hail)], ['Wind', money(t.byPeril.wind)], ['Landslip susceptibility', `${Math.round(h.susc * 100)} / 100`]])}<p class="sub" style="font-size:11.5px">Modelled game estimates. Not a real hazard assessment.</p>`; }
-  body += `<h3>Price</h3>${kv([['Asking price (simulated)', money(land)], ['Stamp duty (5.5%)', money(land * D.STAMP)], ['Cash available', money(S.acc.dev.cash)]])}`;
+  if (own) body += `<h3>The land</h3>${kv([['Owner', soldOut ? 'Sold with the buildings on it' : 'Us'], ['Room left', !fits ? 'None: it is fully built on' : room > 0.98 ? 'All of it' : `About ${Math.round(room * 100)}% of the site`], ['Cash available', money(S.acc.dev.cash)]])}`;
+  else body += `<h3>Price</h3>${kv([['Asking price (simulated)', money(land)], [`Stamp duty (${pct(D.stampDuty(S, land) / Math.max(1, land), 1)} on the NSW scale)`, money(D.stampDuty(S, land)), 'stamp'], ['Cash available', money(S.acc.dev.cash)]])}`;
   if (A.ui.liam?.[s.id]) body += A.ui.liam[s.id];
   for (const pr of proj) body += `<div class="note blue"><b>${esc(pr.name)}:</b> ${pr.units.length} × ${TYPES[pr.plan.type].name.toLowerCase()} · ${pr.stage === 'approval' ? 'awaiting approval' : pr.stage === 'construction' ? Math.round(pr.progress * 100) + '% built' : pr.stage === 'complete' ? 'complete' : 'sold out'}</div>`;
   let foot = '<div class="row">';
   if (locked) foot += `<span class="badge">Unlocks in chapter ${s.ch}</span>`;
-  else if (!own) foot += `<button class="btn go" id="btnBuy" data-act="buy" ${has(S, 'buy') ? '' : 'disabled'}>Buy the land · ${money(land * (1 + D.STAMP))}</button>`;
-  if (own && has(S, 'plan')) foot += `<button class="btn" id="btnPlan" data-act="plan">Plan a development</button>`;
+  else if (!own) foot += `<button class="btn go" id="btnBuy" data-act="buy" ${has(S, 'buy') ? '' : 'disabled'}>Buy the land · ${money(land + D.stampDuty(S, land))}</button>`;
+  if (own && has(S, 'plan') && fits) foot += `<button class="btn" id="btnPlan" data-act="plan">${proj.length ? 'Plan the next stage' : 'Plan a development'}</button>`;
+  if (own && !fits) foot += `<span class="badge">${soldOut ? 'Built out and sold' : 'Fully built on'}</span>`;
+  if (!own && !locked && has(S, 'plan')) foot += `<button class="btn sec" id="btnPlan" data-act="plan" title="Work out what we could build here, and what it would make, before buying the land">Feasibility before we buy</button>`;
   if (has(S, 'engineering') && !locked) foot += `<button class="btn sec" id="btnLiam" data-act="liam">${face('liam', 'thoughtful', 22)} Ask Liam</button>`;
   if (has(S, 'heli') && !locked) foot += `<button class="btn sec" data-act="survey">Fly over it</button>`;
   foot += '</div>';
-  return { title: s.name, sub: own ? 'We own this land' : locked ? 'Not available yet' : 'For sale (simulated)', body, foot,
+  return { title: s.name, sub: soldOut ? 'Built out and sold' : own ? 'We own this land' : locked ? 'Not available yet' : 'For sale (simulated)', body, foot,
     acts: {
       buy: () => { const r = buyLand(S, s, a); if (!r.ok) A.toast(r.why, 'alarm', 'leila'); else { A.toast(`Bought ${s.name}.`, 'good', 'harry'); A.refreshPins(); A.sound('buy'); } A.render(); },
       plan: () => A.openSite(s.id, 'plan'),
@@ -65,7 +70,7 @@ export function sitePanel(A, id) {
 }
 
 // ------------------------------------------------------------ the planner ----
-function planDefaults(S, s, a) { const types = s.types.filter(t => typeOk(S, t)); const type = types[0] || 'house'; const n = Math.max(1, Math.min(D.capacity(a, type, {}, s.cap), type === 'house' ? 4 : 2));
+function planDefaults(S, s, a) { const types = s.types.filter(t => typeOk(S, t)); const type = types.find(t => D.siteCap(S, s, a, t, {}) >= 1) || types[0] || 'house'; const n = Math.max(1, Math.min(D.siteCap(S, s, a, type, {}), type === 'house' ? 4 : 2));
   return { siteId: s.id, type, units: n, std: 'std', mit: {}, tenure: 'sell', X: 2000, equityShare: 0.4 }; }
 function tempUnits(A, s, a, plan, est) {
   const L = D.layoutUnits(T, s, a, plan.type, plan.units, A.S.props.filter(p => Math.hypot(p.gx - s.x, p.gy - s.y) < s.r + 2));
@@ -73,12 +78,14 @@ function tempUnits(A, s, a, plan, est) {
 }
 export function coverQuotes(A, s, a, plan, est, uw) {
   const S = A.S, { G, lib } = A.ctx, R = modelRates(S), units = tempUnits(A, s, a, plan, est), out = {};
+  Object.defineProperty(out, '_why', { value: {}, enumerable: false }); // why an insurer said no (not a quote, so not listed with them)
   const X0 = uw && uw.outcome === 'excess' ? Math.max(10000, plan.X) : plan.X;
   for (const k of [...Object.keys(INSURERS), ...(S.mutual && !S.mutual.dead ? ['mutual'] : [])]) {
-    let tot = 0, ok = true; const excl = k === 'sag' && uw ? { slip: uw.exclSlip, rain: uw.exclFlood } : {};
+    let tot = 0, ok = true, why = ''; const excl = k === 'sag' && uw ? { slip: uw.exclSlip, rain: uw.exclFlood } : {};
     if (k === 'sag' && uw && ['declined', 'referral', 'mitigation'].includes(uw.outcome)) ok = false;
     if (k === 'sag' && !uw) ok = false;
-    for (const u of units) { if (!ok) break; const X = k === 'sag' ? X0 : plan.X; const t = techCost(G, lib, R, u, X, u.V, excl); const q = k === 'mutual' ? mutualQuote(S, t, u)?.prem : insurerQuote(S, k, t, u, X); if (q == null) ok = false; else tot += q; }
+    for (const u of units) { if (!ok) break; const X = k === 'sag' ? X0 : plan.X; const t = techCost(G, lib, R, u, X, u.V, excl); const q = k === 'mutual' ? mutualQuote(S, t, u)?.prem : insurerQuote(S, k, t, u, X); if (q == null) { ok = false; why = k === 'mutual' ? 'the Mutual is full: its capital will not support more homes' : declineReason(S, k, t, u); } else tot += q; }
+    if (!ok && why) out._why[k] = why;
     const cwF = { sag: 1, meridian: 0.85, summit: 1.7, mutual: 1.05 }[k];
     out[k] = ok ? { annual: Math.round(tot), cw: Math.round(est.cwIns * cwF), X: k === 'sag' ? X0 : plan.X, excl } : null;
   }
@@ -87,7 +94,7 @@ export function coverQuotes(A, s, a, plan, est, uw) {
 export function planPanel(A, id) {
   const S = A.S, s = siteById(S, id), a = siteAnalysis(A, s), ui = A.ui;
   if (!ui.plan || ui.plan.siteId !== id) { ui.plan = planDefaults(S, s, a); ui.uw = null; ui.planCover = null; }
-  const plan = ui.plan, ty = TYPES[plan.type], cap = Math.max(1, D.capacity(a, plan.type, plan.mit, s.cap));
+  const plan = ui.plan, ty = TYPES[plan.type], cap = Math.max(1, D.siteCap(S, s, a, plan.type, plan.mit)), own = !!S.sites[s.id]?.owned, staged = S.projects.some(p => p.siteId === s.id);
   plan.units = clamp(plan.units, 1, cap); if (!ty.tenure.includes(plan.tenure)) plan.tenure = ty.tenure[0];
   const hz = has(S, 'insurance') ? siteHazardSummary(A, s, a).t.catRate : 0;
   const est = D.estimate(S, s, a, plan, { hazRate: hz }); ui.est = est;
@@ -97,7 +104,7 @@ export function planPanel(A, id) {
   let body = '';
   if (tab === 'design') {
     body += `<h3>What to build</h3><div class="catalog" id="planType">${s.types.map(t => { const T2 = TYPES[t], img = A.previews?.[t]; return `<button class="pcard chip ${plan.type === t ? 'on' : ''}" data-act="type" data-v="${t}" ${typeOk(S, t) ? '' : 'disabled title="Unlocks later in the campaign"'} aria-pressed="${plan.type === t}">${img ? `<img src="${img}" alt="">` : '<span class="ph0"></span>'}<span class="pc"><b>${T2.name}</b><small>${T2.perBed || t === 'worker' ? T2.beds + ' beds' : T2.dwellings > 1 ? T2.dwellings + ' homes' : T2.rooms ? T2.rooms + ' rooms' : T2.beds ? T2.beds + ' bedrooms' : ''} · ${T2.months} months · ${money(D.constructionCost(S, a, t, 'std'))} to build</small></span></button>`; }).join('')}</div><p class="sub">${esc(ty.desc)} <i>Pictures are the game's own 3D models.</i></p>`;
-    body += `<h3>How many <span class="who">this site fits up to ${cap}</span></h3><input type="range" min="1" max="${cap}" value="${plan.units}" data-in="units" aria-label="Number of buildings"><div class="row"><b>${plan.units} × ${ty.name.toLowerCase()}</b>${ty.dwellings > 1 ? `<span class="sub">(${plan.units * ty.dwellings} ${plan.type === 'worker' ? 'beds' : 'dwellings'})</span>` : ''}</div>`;
+    body += `<h3>How many <span class="who">${staged ? `the rest of this site fits up to ${cap} more` : `this site fits up to ${cap}`}</span></h3><input type="range" min="1" max="${cap}" value="${plan.units}" data-in="units" aria-label="Number of buildings"><div class="row"><b>${plan.units} × ${ty.name.toLowerCase()}</b>${ty.dwellings > 1 ? `<span class="sub">(${plan.units * ty.dwellings} ${plan.type === 'worker' ? 'beds' : 'dwellings'})</span>` : ''}</div>`;
     body += `<h3>Construction standard</h3><div class="chips" id="planStd">${Object.entries(STANDARDS).map(([k, v]) => `<button class="chip ${plan.std === k ? 'on' : ''}" data-act="std" data-v="${k}" ${k === 'std' || has(S, 'standards') ? '' : 'disabled'}>${v.name}</button>`).join('')}</div><p class="sub" data-g="bal">BAL ratings are Australia's bushfire construction levels. Higher levels cost more but burn far less. <a class="gq" data-g="bal">?</a></p>`;
     if (has(S, 'tenure') || ty.tenure.length === 1) body += `<h3>What we do with it</h3><div class="chips" id="planTenure">${ty.tenure.map(k => `<button class="chip ${plan.tenure === k ? 'on' : ''}" data-act="tenure" data-v="${k}">${TENURE[k].name}</button>`).join('')}</div><p class="sub">${TENURE[plan.tenure].desc}</p>`;
     body += say('ollie', est.margin > 0.15 ? 'confident' : est.margin > 0 ? 'thoughtful' : 'concerned', `${plan.units} ${plan.units > 1 ? ty.plural : ty.name.toLowerCase()} at ${money(est.unitBuild)} each to build, about ${est.months} months once council approves (${est.approvals} months). ${a.slope > 12 ? "The slope's going to cost us in the footings." : ''} ${S.econ.labour < 0.8 ? 'Tradies are hard to find right now, so allow for delays.' : ''}`);
@@ -117,32 +124,33 @@ export function planPanel(A, id) {
       if (uw.plan !== JSON.stringify([plan.type, plan.units, plan.std, plan.mit])) body += `<div class="note">You've changed the plan since Alex looked. Ask again for an updated assessment.</div>`; }
     body += `<h3>Excess <a class="gq" data-g="excess">?</a></h3><div class="chips">${[1000, 2000, 5000, 10000, 25000].map(x => `<button class="chip ${plan.X === x ? 'on' : ''}" data-act="X" data-v="${x}">${money(x)}</button>`).join('')}</div>`;
     const qs = coverQuotes(A, s, a, plan, est, uw); A.ui.qs = qs;
-    body += `<h3>Choose cover <span class="who">building works now, buildings when finished</span></h3><div id="planCover">${Object.entries(qs).map(([k, q]) => `<label class="tg"><input type="radio" name="cov" data-cov="${k}" ${ui.planCover?.ins === k ? 'checked' : ''} ${q ? '' : 'disabled'}><span><b>${INS_NAME(k)}</b> ${q ? `· works ${money(q.cw)} · then ${money(q.annual)} a year · excess ${money(q.X)}${q.excl?.slip ? ' · landslip excluded' : ''}${q.excl?.rain ? ' · flood excluded' : ''}` : k === 'sag' && !uw ? '· ask Alex first' : '· declined'}<small>${k === 'mutual' ? 'Our own insurer.' : INSURERS[k].desc}</small></span></label>`).join('')}</div>`;
+    body += `<h3>Choose cover <span class="who">building works now, buildings when finished</span></h3><div id="planCover">${Object.entries(qs).map(([k, q]) => `<label class="tg"><input type="radio" name="cov" data-cov="${k}" ${ui.planCover?.ins === k ? 'checked' : ''} ${q ? '' : 'disabled'}><span><b>${INS_NAME(k)}</b> ${q ? `· works ${money(q.cw)} · then ${money(q.annual)} a year · excess ${money(q.X)}${q.excl?.slip ? ' · landslip excluded' : ''}${q.excl?.rain ? ' · flood excluded' : ''}` : k === 'sag' && !uw ? '· ask Alex first' : `· declined${qs._why?.[k] ? ': ' + qs._why[k] : ''}`}<small>${k === 'mutual' ? 'Our own insurer.' : INSURERS[k].desc}</small></span></label>`).join('')}</div>`;
     if (fireEmbargo(S)) body += `<div class="note bad">There's a fire weather warning. No insurer will sell new cover until it passes.</div>`;
   }
   if (tab === 'finance') {
     ui.flags.leilaViewed = 1; const sens = D.sensitivities(S, s, a, plan, { premium: (A.ui.qs?.[ui.planCover?.ins]?.annual) || 0 });
-    body += say('leila', est.margin >= 0.15 ? 'neutral' : 'concerned', `Margin on cost is <b>${pct(est.margin)}</b>. ${est.margin < 0.12 ? "That's thin. One bad month and it's gone." : 'That leaves room for things to go wrong.'} We'd borrow ${money(est.debt)} at ${pct(est.rate, 2)} and put in ${money(est.equity)} of our own money. ${est.equity > S.acc.dev.cash ? "<b>We don't have that much cash.</b>" : ''}`);
+    const lc = lodgeCheck(S, est), mine = Math.max(0, est.equity - est.land - est.stamp);
+    body += say('leila', est.margin >= 0.15 && lc.ok ? 'neutral' : 'concerned', `Margin on cost is <b>${pct(est.margin)}</b>. ${est.margin < 0 ? "That loses money." : est.margin < 0.12 ? "That's thin. One bad month and it's gone." : 'That leaves room for things to go wrong.'} We'd borrow ${money(est.debt)} at ${pct(est.rate, 2)}, a rate that moves with the Reserve Bank. Our share is ${money(est.equity)}: ${own ? `the land we've already paid for and ${money(mine)} more over the build` : `${money(est.land + est.stamp)} for the land and duty, then ${money(mine)} over the build`}. Our money goes in first; the bank's follows.${lc.ok ? '' : ` <b>${lc.why}</b>`}`);
     body += `<h3>Feasibility <a class="gq" data-g="margin">?</a></h3>${kv([['Total development cost', money(est.tdc)], ['Revenue / value', money(est.revenue)], ['Profit', money(est.profit), null, est.profit < 0 ? 'bad' : ''], ['Margin on cost', pct(est.margin)], ['Return on our equity', pct(est.roe)], ['Break-even price per building', money(est.breakEvenUnit)],
       plan.tenure !== 'sell' ? ['Net income a year', money(est.noi)] : null, plan.tenure !== 'sell' ? ['Yield on cost', pct(est.yieldOnCost)] : null, ['Bank loan', money(est.debt)], ['Our equity', money(est.equity)], ['Interest rate', pct(est.rate, 2)]])}`;
     body += `<h3>Equity share <span class="who">the bank lends up to 70% of costs after land</span></h3><input type="range" min="30" max="100" value="${Math.round(plan.equityShare * 100)}" data-in="eq" aria-label="Equity share"><div class="sub">${Math.round(plan.equityShare * 100)}% of costs from our own cash</div>`;
     body += `<h3>What if…</h3><table class="t"><tr><th>Scenario</th><th class="n">Profit</th><th class="n">Margin</th></tr>${sens.map(x => `<tr><td>${x.k}</td><td class="n">${money(x.profit)}</td><td class="n">${pct(x.margin)}</td></tr>`).join('')}</table>`;
   }
-  const canLodge = has(S, 'insurance') ? !!ui.planCover : false;
+  const canLodge = has(S, 'insurance') && own ? !!ui.planCover : false;
   const foot = `<div id="planMargin" class="row" style="justify-content:space-between"><span>Cost <b>${money(est.tdc)}</b></span><span>${plan.tenure === 'sell' ? 'Sales' : 'Value'} <b>${money(est.revenue)}</b></span><span>Margin <b class="${est.margin < 0.12 ? 'bad' : ''}" style="color:${est.margin < 0 ? 'var(--red)' : est.margin < 0.12 ? 'var(--amber)' : 'var(--green)'}">${pct(est.margin)}</b></span></div>
-    <div class="row"><button class="btn sec" data-act="back">Back to site</button>${has(S, 'insurance') ? `<button class="btn go" id="btnLodge" data-act="lodge" ${canLodge ? '' : 'disabled title="Choose insurance cover first"'}>Lodge plans and start</button>` : `<span class="sub">Lodging plans unlocks once the bank's insurance conditions are explained (chapter 4).</span>`}</div>`;
-  return { title: 'Plan: ' + s.name, sub: `${(a.area / 1e4).toFixed(1)} ha · slope ${a.slope.toFixed(1)}° · ${Math.round(a.view * 100)}% lake views`, tabs, tab, body, foot,
+    <div class="row"><button class="btn sec" data-act="back">Back to site</button>${!own ? `<span class="sub">A look before we buy: nothing is lodged until we own the land (${money(est.land + est.stamp)} with duty).</span>` : has(S, 'insurance') ? `<button class="btn go" id="btnLodge" data-act="lodge" ${canLodge ? '' : 'disabled title="Choose insurance cover first"'}>Lodge plans and start</button>` : `<span class="sub">Lodging plans unlocks once the bank's insurance conditions are explained (chapter 4).</span>`}</div>`;
+  return { title: (own ? 'Plan: ' : 'Feasibility: ') + s.name, sub: `${(a.area / 1e4).toFixed(1)} ha · slope ${a.slope.toFixed(1)}° · ${Math.round(a.view * 100)}% lake views`, tabs, tab, body, foot,
     setTab: t => { ui.planTab = t; A.render(); },
     acts: {
-      type: v => { plan.type = v; plan.units = Math.min(plan.units, D.capacity(a, v, plan.mit, s.cap)) || 1; plan.tenure = TYPES[v].tenure[0]; ui.planCover = null; A.render(); },
+      type: v => { plan.type = v; plan.units = Math.min(plan.units, D.siteCap(S, s, a, v, plan.mit)) || 1; plan.tenure = TYPES[v].tenure[0]; ui.planCover = null; A.render(); },
       std: v => { plan.std = v; ui.planCover = null; A.render(); }, tenure: v => { plan.tenure = v; A.render(); }, X: v => { plan.X = +v; ui.planCover = null; A.render(); }, back: () => A.openSite(s.id),
       alex: () => { const units = tempUnits(A, s, a, plan, est); ui.uw = underwrite(S, A.ctx.G, A.ctx.lib, plan, units); ui.uw.plan = JSON.stringify([plan.type, plan.units, plan.std, plan.mit]); ui.flags.alexAsked = 1; ui.tpl.uw = OUTCOME_TEXT[ui.uw.outcome].toLowerCase(); ui.planCover = null; A.render(); },
       lodge: () => {
         if (fireEmbargo(S)) return A.toast("Nobody will sell cover during a fire warning. Wait until it passes.", 'alarm', 'alex');
-        if (est.profit < 0 && est.debt > 0 && S.mode === 'campaign' && S.campaign.ch < 15) return A.toast("The bank won't lend on a project that loses money. Change the plan, or set the equity share to 100% and pay for it all ourselves.", 'alarm', 'leila');
+        if (D.siteCap(S, s, a, plan.type, plan.mit) < plan.units) return A.toast(`There isn't room left on this land for ${plan.units} more.`, 'alarm', 'ollie');
         const c = ui.planCover, q = A.ui.qs?.[c.ins]; if (!q) return A.toast('That insurer is no longer offering cover. Choose again.', 'warn', 'alex');
-        const need = est.fees * 0.2 + est.debt * D.EST_FEE + q.cw; if (S.acc.dev.cash < need) return A.toast(`We need ${money(need)} up front for fees and insurance and have ${money(S.acc.dev.cash)}.`, 'alarm', 'leila');
-        if (est.equity > S.acc.dev.cash * 1.05) A.toast(`Careful: this needs about ${money(est.equity)} of our own money over the build and we have ${money(S.acc.dev.cash)}.`, 'warn', 'leila');
+        // the bank's test, the same in every mode: no loan on a loss-maker, and our share of the money must be there
+        const lc = lodgeCheck(S, est, est.fees * 0.2 + est.debt * D.EST_FEE + q.cw); if (!lc.ok) return A.toast(lc.why, 'alarm', 'leila');
         const r = startProject(S, T, s, a, plan, est, { cw: { ins: c.ins, prem: q.cw, X: q.X, excl: q.excl } });
         if (!r.ok) return A.toast(r.why, 'alarm', 'leila');
         r.pr.cover = { ins: c.ins, X: q.X, excl: q.excl, annual: q.annual }; if (c.ins === 'mutual') S.mutual.ytd.prem += q.cw;
@@ -160,10 +168,14 @@ export function financePanel(A) {
   const S = A.S, d = S.acc.dev, nw = devNetWorth(S), tab = A.ui.finTab || 'summary';
   let body = '';
   if (tab === 'summary') {
-    body += kv([['Cash', money(d.cash), null, d.cash < 0 ? 'bad' : ''], ['Debt', money(S.loans.reduce((s, l) => s + l.bal, 0))], ['Net worth', money(nw)], ['Properties held', S.stats.myHeld || 0], ['Projects under way', S.projects.filter(p => p.stage === 'approval' || p.stage === 'construction').length]]);
+    const odL = overdraftLimit(S), odR = D.overdraftRate(S), busy = ownCommitted(S);
+    if (d.cash < 0) body += say('leila', 'alarmed', `We're ${money(-d.cash)} overdrawn. The bank charges ${pct(odR, 2)} a year on that, about ${money(-d.cash * odR / 12)} this month, and stops paying our bills at ${money(odL)}. ${-d.cash >= odL - 1 ? "<b>We're at the limit, so building work has stopped.</b> " : ''}Money comes back in from sales, a price cut on unsold stock, selling a property we hold, or new equity from investors.`);
+    body += kv([['Cash', money(d.cash), null, d.cash < 0 ? 'bad' : ''], ['Overdraft', d.cash < 0 ? `${money(-d.cash)} used of ${money(odL)}, at ${pct(odR, 2)}` : `not used (limit ${money(odL)}, at ${pct(odR, 2)})`, 'overdraft', d.cash < 0 ? 'bad' : ''], busy > 1e4 ? ['Our money still needed by projects under way', money(busy)] : null, ['Debt', money(S.loans.reduce((s, l) => s + l.bal, 0))], ['Net worth', money(nw)], ['Properties held', S.stats.myHeld || 0], ['Projects under way', S.projects.filter(p => p.stage === 'approval' || p.stage === 'construction').length]]);
     const h = S.history.slice(-120); body += `<h3>Cash and net worth</h3>` + lineChart([{ label: 'Net worth', col: '#3f7d57', pts: h.map(x => [x.d, x.nw]) }, { label: 'Cash', col: '#d98a2b', pts: h.map(x => [x.d, x.cash]) }, { label: 'Debt', col: '#b6452c', pts: h.map(x => [x.d, x.debt]), dash: 1 }], { fx: v => yearOf(v) + '' });
-    body += `<h3>Projects</h3><table class="t"><tr><th>Project</th><th>Stage</th><th class="n">Spent</th><th class="n">Budget</th></tr>${S.projects.map(p => `<tr><td>${esc(p.name)}<br><small>${p.units.length} × ${TYPES[p.plan.type].name.toLowerCase()}</small></td><td>${p.stage === 'construction' ? Math.round(p.progress * 100) + '%' : p.stage}${p.delays ? ` <span class="badge warn">${p.delays} delays</span>` : ''}</td><td class="n">${money(p.spent)}</td><td class="n">${money(p.est.tdc)}</td></tr>`).join('') || '<tr><td colspan=4>None yet.</td></tr>'}</table>`;
+    body += `<h3>Projects</h3><table class="t"><tr><th>Project</th><th>Stage</th><th class="n">Spent</th><th class="n">Budget</th></tr>${S.projects.map(p => `<tr><td>${esc(p.name)}<br><small>${p.units.length} × ${TYPES[p.plan.type].name.toLowerCase()}</small></td><td>${p.stage === 'construction' ? Math.round(p.progress * 100) + '%' : p.stage === 'done' ? 'sold out' : p.stage}${p.stalled && p.stage === 'construction' ? ' <span class="badge bad">work stopped: unpaid</span>' : ''}${p.delays ? ` <span class="badge warn">${p.delays} ${p.delays > 1 ? 'delays' : 'delay'}</span>` : ''}</td><td class="n">${money(p.spent)}</td><td class="n">${money(p.est.tdc)}</td></tr>`).join('') || '<tr><td colspan=4>None yet.</td></tr>'}</table>`;
     body += `<h3>Loans <a class="gq" data-g="lvr">?</a></h3><table class="t"><tr><th>Loan</th><th class="n">Balance</th><th class="n">Rate</th><th>Status</th></tr>${S.loans.filter(l => l.bal > 0 || l.status !== 'repaid').map(l => `<tr><td>${l.kind} · ${esc(S.projects.find(p => p.id === l.projId)?.name || '')}</td><td class="n">${money(l.bal)} / ${money(l.limit)}</td><td class="n">${pct(l.rate, 2)}</td><td>${l.status === 'breach' ? badge('Breach', 'bad') : l.status === 'repaid' ? badge('Repaid', 'good') : badge('OK', 'good')}</td></tr>`).join('') || '<tr><td colspan=4>No loans.</td></tr>'}</table>`;
+    for (const p of S.projects) { const o = workoutOffer(S, p); if (!o) continue;
+      body += `<h3>Work stopped at ${esc(p.name)}</h3><p class="sub">${o.ok ? `The bank would rather see it finished than hold a half-built site. It will lend up to ${money(o.extra)} more to cover the rest of the building cost and the interest, for a ${money(o.fee)} fee added to the loan, and the whole loan moves to ${pct(o.rate, 2)}. It eats into the profit, but the crew goes back to work.` : esc(o.why) + ' The other ways out are below: cut prices on unsold stock, sell a property we hold, or raise equity.'}</p>${o.ok ? `<button class="btn sm" data-act="workout" data-v="${p.id}">Ask the bank to fund the finish</button>` : ''}`; }
     const unsold = S.projects.filter(p => p.stage === 'complete' && p.plan.tenure === 'sell');
     if (unsold.length) body += `<h3>Unsold stock</h3>${unsold.map(p => `<div class="row">${esc(p.name)}: ${p.units.filter(id => S.props.find(u => u.id === id)?.owner === 'player').length} left <button class="btn sm sec" data-act="cut" data-v="${p.id}" ${p.priceCut ? 'disabled' : ''}>Cut prices 7%</button></div>`).join('')}`;
     const held = S.props.filter(p => p.owner === 'player' && p.status === 'complete' && p.tenure !== 'sell');
@@ -174,7 +186,7 @@ export function financePanel(A) {
   if (tab === 'accounts') { const rc = reconcile(S); body += `<p class="sub">Each organisation has its own account. The totals below always reconcile: money moves only by recorded transfers, and opening capital is shown explicitly.</p><table class="t"><tr><th>Account</th><th class="n">Cash</th><th>Reconciles</th></tr>${ENTITIES.map(e => `<tr><td>${{ dev: "Harry's development company", mutual: 'High Country Mutual', council: 'Regional fund (council)', sag: INSURERS.sag.name, meridian: INSURERS.meridian.name, summit: INSURERS.summit.name, external: 'Everyone else (builders, banks, households, reinsurers)' }[e]}</td><td class="n">${money(S.acc[e].cash)}</td><td>${rc[e] ? '✓' : '✗'}</td></tr>`).join('')}</table>`;
     body += `<h3>Developer cash flow by category</h3><table class="t">${Object.entries(S.acc.dev.tot).filter(([, v]) => Math.abs(v) > 1).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<tr><td>${k}</td><td class="n">${money(v)}</td></tr>`).join('')}</table>`; }
   return { title: 'Finance', sub: 'Leila keeps the numbers honest', tabs: [['summary', 'Summary'], ['ledger', 'Ledger'], ['accounts', 'Accounts']], tab, body, setTab: t => { A.ui.finTab = t; A.render(); },
-    acts: { cut: v => { const p = S.projects.find(p => p.id === +v); if (p) { p.priceCut = 1; A.toast('Prices cut at ' + p.name, 'good', 'roxanne'); } A.render(); },
+    acts: { workout: v => { const p = S.projects.find(p => p.id === +v), r = p && workout(S, p); if (r) A.toast(r.ok ? `The bank will fund the rest of ${p.name}.` : r.why, r.ok ? 'good' : 'warn', 'leila'); A.render(); }, cut: v => { const p = S.projects.find(p => p.id === +v); if (p) { p.priceCut = 1; A.toast('Prices cut at ' + p.name, 'good', 'roxanne'); } A.render(); },
       raise: () => { S.lastRaise = S.day; post(S, 'dev', 2e6, 'capital', 'New equity from investors'); post(S, 'external', -2e6, 'capital', ''); S.dilution = (S.dilution || 0) + 1; S.decisions = S.decisions.filter(d => d.k !== 'insolvency'); A.toast('Investors put in $2m.', 'good', 'harry'); A.render(); },
       sellheld: () => { const id = +$('[data-in="sellsel"]').value, u = S.props.find(p => p.id === id); if (!u) return; const pr = S.projects.find(p => p.id === u.projId); import('../sim/game.js').then(G => { G.sellUnit(S, pr, u, u.mv * (1 - (u.dmg || 0))); A.toast('Sold.', 'good', 'harry'); A.render(); }); } } };
 }
@@ -182,15 +194,25 @@ export function financePanel(A) {
 // ------------------------------------------------------------- insurance ----
 function unitQuotes(A, u, X, SIf) {
   const S = A.S, { G, lib } = A.ctx, R = modelRates(S), out = {};
-  for (const k of [...Object.keys(INSURERS), ...(S.mutual && !S.mutual.dead ? ['mutual'] : [])]) { const t = techCost(G, lib, R, u, X, u.V * SIf, u.pol?.excl); const q = k === 'mutual' ? mutualQuote(S, t, u)?.prem : insurerQuote(S, k, t, u, X); out[k] = q; }
+  for (const k of [...Object.keys(INSURERS), ...(S.mutual && !S.mutual.dead ? ['mutual'] : [])]) { const t = techCost(G, lib, R, u, X, u.V * SIf, u.pol?.excl); u._t = u._t || t; const q = k === 'mutual' ? mutualQuote(S, t, u)?.prem : insurerQuote(S, k, t, u, X); out[k] = q; }
   return out;
 }
+// Insure a list of our buildings: the insurer arranged at lodgement if it still quotes, otherwise the cheapest.
+// Returns how many were insured. A.lastInsure says who took them, who declined, and what stopped the rest.
 export function autoInsure(A, list) {
-  const S = A.S; let n = 0, cost = 0; if (fireEmbargo(S)) { A.toast("Nobody's selling cover during a fire warning.", 'alarm', 'alex'); return 0; }
+  const S = A.S; let n = 0, cost = 0, noQuote = 0, noCash = 0, short = 0; const by = {}, declined = new Set(); A.lastInsure = { n: 0, cost: 0, by, declined: [], noQuote: 0, noCash: 0 };
+  if (fireEmbargo(S)) { A.toast("Nobody's selling cover during a fire warning.", 'alarm', 'alex'); return 0; }
   for (const u of list) { const pr = S.projects.find(p => p.id === u.projId); const X = pr?.cover?.X ?? 2000; const qs = unitQuotes(A, u, X, 1); const pref = pr?.cover?.ins;
-    let best = pref && qs[pref] != null ? [pref, qs[pref]] : Object.entries(qs).filter(([, q]) => q != null).sort((a, b) => a[1] - b[1])[0]; if (!best || S.acc.dev.cash < best[1]) continue;
-    bindPlayerCover(S, u, best[0], X, u.V, best[1], best[0] === pref ? pr.cover.excl : {}); n++; cost += best[1]; }
-  if (n) A.toast(`Insured ${n} ${n > 1 ? 'properties' : 'property'} for ${money(cost)} a year.`, 'good', 'alex'); else if (list.length) A.toast('Nobody would insure those properties at a price we can pay.', 'alarm', 'alex');
+    if (pref && qs[pref] == null) { declined.add(pref); if (pref !== 'mutual' && u._t) A.lastInsure.why = declineReason(S, pref, u._t, u); else if (pref === 'mutual') A.lastInsure.why = 'it is full'; }
+    const best = pref && qs[pref] != null ? [pref, qs[pref]] : Object.entries(qs).filter(([, q]) => q != null).sort((a, b) => a[1] - b[1])[0];
+    if (!best) { noQuote++; continue; }
+    if (spendable(S) < best[1]) { noCash++; short += best[1]; continue; } // premiums can go on the overdraft, up to its limit
+    bindPlayerCover(S, u, best[0], X, u.V, best[1], best[0] === pref ? pr.cover.excl : {}); n++; cost += best[1]; by[best[0]] = (by[best[0]] || 0) + 1; }
+  Object.assign(A.lastInsure, { n, cost, declined: [...declined], noQuote, noCash });
+  const who = Object.keys(by).map(INS_NAME).join(' and ');
+  if (n) A.toast(`Insured ${n} ${n > 1 ? 'properties' : 'property'} with ${who} for ${money(cost)} a year.${declined.size ? ` ${[...declined].map(INS_NAME).join(' and ')} declined, so ${n > 1 ? 'they' : 'it'} went to the cheapest insurer still quoting.` : ''}`, 'good', 'alex');
+  if (noCash) A.toast(`We can't pay the premium${noCash > 1 ? 's' : ''} on ${noCash} ${noCash > 1 ? 'properties' : 'property'} (${money(short)}): the account is at the bank's overdraft limit. Insurers are quoting; it's cash we're short of. Open Finance for ways to raise it.`, 'alarm', 'leila');
+  if (noQuote) A.toast(`No insurer will quote on ${noQuote} of ${noQuote > 1 ? 'those properties' : 'our properties'}. Mitigation works, a higher excess${S.mutual && !S.mutual.dead ? '' : ' or a Mutual of our own'} are the ways back to cover.`, 'alarm', 'alex');
   return n;
 }
 export function insurancePanel(A) {
@@ -215,7 +237,7 @@ export function insurancePanel(A) {
     acts: { all: () => { autoInsure(A, S.props.filter(p => p.owner === 'player' && p.status !== 'sold' && p.status !== 'construction' && !p.pol)); A.render(); },
       q: v => { ui.qOpen = ui.qOpen === +v ? null : +v; ui.qX = ui.qX || 2000; ui.qSI = ui.qSI || 1; A.render(); },
       qx: v => { ui.qX = +v; A.render(); }, qsi: v => { ui.qSI = +v; A.render(); },
-      bind: v => { const [id, k] = v.split(':'); const u = S.props.find(p => p.id === +id); const qs = unitQuotes(A, u, ui.qX, ui.qSI); if (fireEmbargo(S)) return A.toast("Nobody's selling cover during a fire warning.", 'alarm', 'alex'); if (qs[k] == null) return; if (S.acc.dev.cash < qs[k]) return A.toast("We can't afford that premium.", 'alarm', 'leila');
+      bind: v => { const [id, k] = v.split(':'); const u = S.props.find(p => p.id === +id); const qs = unitQuotes(A, u, ui.qX, ui.qSI); if (fireEmbargo(S)) return A.toast("Nobody's selling cover during a fire warning.", 'alarm', 'alex'); if (qs[k] == null) return; if (spendable(S) < qs[k]) return A.toast(`We can't pay that premium: the account is at the bank's overdraft limit of ${money(overdraftLimit(S))}. Open Finance for ways to raise cash.`, 'alarm', 'leila');
         if (u.pol) { /* refund unexpired premium pro rata when switching */ const left = Math.max(0, 1 - ((S.day - u.pol.since) % 360) / 360); const ref = Math.round(u.pol.prem * left * 0.85); if (ref > 0 && u.pol.ins !== 'mutual') transfer(S, u.pol.ins, 'dev', ref, 'insurance', 'Refund of unexpired premium'); }
         bindPlayerCover(S, u, k, ui.qX, u.V * ui.qSI, qs[k], {}); ui.qOpen = null; A.toast(`Bound with ${INS_NAME(k)}.`, 'good', 'alex'); A.render(); } } };
 }

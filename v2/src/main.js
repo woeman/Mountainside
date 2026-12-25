@@ -32,6 +32,7 @@ import { renderPreviews } from './render/preview.js';
 import { estatePlan } from './geo/estate.js';
 import { wantsLink, createBridge } from './linked/bridge.js';
 import { rescue as linkRescue } from './linked/adapter.js';
+import { overdraftRate as D_overdraftRate } from './sim/develop.js';
 import { initPolish } from './ui/polish.js';
 
 const LIB_SEED = 20270101, VERSION = '2.0.0', SAVE_NS = 'msv2-save-', V1_NS = 'hsj-save-';
@@ -364,12 +365,22 @@ function runTo(days) { for (let i = 0; i < days; i++) { const o = stepOne(true);
 function onMonth() {
   const S = A.S, ui = A.ui, { G, lib } = A.ctx;
   // completed buildings: bind the cover chosen when the plans were lodged
-  for (const pr of S.projects) { if (!pr.cover) continue; const list = pr.units.map(id => S.props.find(p => p.id === id)).filter(u => u && u.owner === 'player' && (u.status === 'complete') && !u.pol && !u.autoTried); if (!list.length) continue; list.forEach(u => u.autoTried = 1); const n = P.autoInsure(A, list); if (n) GM.note(S, `${pr.name}: ${n} completed building${n > 1 ? 's' : ''} insured with ${pr.cover.ins === 'mutual' ? 'the Mutual' : INSURERS[pr.cover.ins].name}, as arranged.`, 'good', 'Alex'); }
+  for (const pr of S.projects) { if (!pr.cover) continue; const list = pr.units.map(id => S.props.find(p => p.id === id)).filter(u => u && u.owner === 'player' && (u.status === 'complete') && !u.pol && !u.autoTried); if (!list.length) continue; list.forEach(u => u.autoTried = 1); const n = P.autoInsure(A, list), li = A.lastInsure || {}, nm = k => k === 'mutual' ? 'the Mutual' : INSURERS[k]?.name || k, took = Object.keys(li.by || {}).map(nm).join(' and '), said = (li.declined || []).includes(pr.cover.ins);
+    if (n) GM.note(S, `${pr.name}: ${n} completed building${n > 1 ? 's' : ''} insured with ${took} for ${money(li.cost)} a year${said ? `. ${nm(pr.cover.ins)} quoted when the plans were lodged but would not take the finished buildings${li.why ? ' (' + li.why + ')' : ''}, so they went to the cheapest insurer still quoting` : ', as arranged'}.`, said ? 'warn' : 'good', 'Alex');
+    if (n < list.length) GM.note(S, `${pr.name}: ${list.length - n} finished building${list.length - n > 1 ? 's are' : ' is'} not insured. ${li.noCash ? "We could not pay the premium: the account is at the bank's overdraft limit. " : ''}${li.noQuote ? 'No insurer would quote. ' : ''}Open Insurance to put it right.`, 'alarm', 'Alex'); }
   if ([5, 6, 7].includes(monthOf(S.day)) && ui.flags.winterStart != null && S.day > ui.flags.winterStart) ui.flags.winterSeen = 1;
   for (const [id, , , f] of P.ACHIEVEMENTS) if (!S.ach[id] && f(S)) { S.ach[id] = S.day; const a = P.ACHIEVEMENTS.find(x => x[0] === id); A.toast(`★ Achievement: ${a[1]}`, 'good'); A.sound('good'); }
+  // failure: a temporary shortfall is survivable; six months overdrawn while owing more than we own is not.
+  // Worked out before anything is shown, so the month a rescue (or the end) arrives has no stale "Out of cash" notice.
+  S.campaign.neg = S.acc.dev.cash < 0 ? (S.campaign.neg || 0) + 1 : 0;
+  const broke = S.campaign.neg >= 6 && (S.stats.netWorth || 0) < 0, odLim = GM.overdraftLimit(S), atLimit = S.acc.dev.cash < 0 && -S.acc.dev.cash >= odLim - 1;
   for (const d of S.decisions) { if (d.seen) continue; d.seen = 1;
     if (d.k === 'reinsurance' && S.mutual) { if (S.guide !== 'mate' || true) setSpeed(0); A.toast("Kristine: it's 1 July. The Mutual's reinsurance needs renewing.", 'alarm', 'kristine'); }
-    if (d.k === 'insolvency') { setSpeed(0); A.modal('Out of cash', `${say('leila', 'alarmed', `We have ${money(S.acc.dev.cash)} in the bank. Bills are bouncing. Options: sell a property, cut prices on unsold stock, or raise money from investors.`)}<div class="row"><button class="btn" onclick="HSJ.closeModal();HSJ.openPanel('finance')">Open finance</button></div>`); }
+    // Overdrawn: one notice when it starts and one when the bank's limit is reached, not a modal every month.
+    if (d.k === 'insolvency' && !broke && (S.campaign.neg === 1 || (atLimit && !S.campaign.limitSeen))) { setSpeed(0); if (atLimit) S.campaign.limitSeen = 1;
+      const unsold = S.projects.filter(p => p.stage === 'complete' && p.plan.tenure === 'sell' && !p.priceCut).length, held = S.props.filter(p => p.owner === 'player' && p.status === 'complete' && p.tenure !== 'sell').length, wait = Math.ceil((720 - (S.day - (S.lastRaise ?? -1e9))) / 30);
+      const opts = [unsold ? `cut prices on unsold stock (${unsold} project${unsold > 1 ? 's' : ''})` : null, held ? `sell one of the ${held} propert${held > 1 ? 'ies' : 'y'} we hold` : null, wait <= 0 ? 'raise $2m from investors' : null, S.projects.some(p => GM.workoutOffer(S, p)?.ok) ? 'ask the bank to fund the rest of a stalled build (it costs a fee and a dearer rate)' : null].filter(Boolean);
+      A.modal(atLimit ? "At the bank's limit" : 'Overdrawn', `${say('leila', 'alarmed', `We have ${money(S.acc.dev.cash)} in the bank, so we're living on the overdraft. The bank charges ${pct(D_overdraftRate(S), 2)} a year on it. ${atLimit ? `We've reached its limit of ${money(odLim)}: it has stopped paying our bills, so building work, premiums and repairs wait until money comes in.` : `At ${money(odLim)} it stops paying our bills and the builders go home.`} ${opts.length ? 'What we can do now: ' + opts.join(', ') + '.' : `Nothing can be sold or raised right now${wait > 0 ? ` (investors will talk again in ${wait} month${wait > 1 ? 's' : ''})` : ''}. Money comes in as buildings sell and rents are paid, so let time run and watch the cash.`} Six months overdrawn while owing more than we own ${S.link ? 'hands the company to new owners' : 'ends the company'}.`)}<div class="row"><button class="btn" onclick="HSJ.closeModal();HSJ.openPanel('finance')">Open finance</button></div>`); }
     if (d.k === 'mutual-insolvent' && S.mutual && !S.mutual.dead) { setSpeed(0); A.modal('The Mutual is insolvent', `${say('kristine', 'alarmed', `The Mutual's capital is ${money(GM.capOf(S))}: it owes more than it has. Either Harry's company puts in more capital, or the Mutual is wound up and its policyholders lose their cover.`)}<div class="row"><button class="btn" id="mInj">Inject capital to restore 100% solvency</button><button class="btn warn" id="mWind">Wind it up</button></div>`, m => {
       $('#mInj', m).onclick = () => { const need = Math.max(1e6, -GM.capOf(S) + 2e6); if (S.acc.dev.cash < need) { A.toast(`We need ${money(need)} and have ${money(S.acc.dev.cash)}.`, 'alarm', 'leila'); return; } GM.transfer(S, 'dev', 'mutual', need, 'capital', 'Emergency capital injection'); A.closeModal(); A.toast('Capital injected.', 'good', 'kristine'); };
       $('#mWind', m).onclick = () => { windUp(); A.closeModal(); }; }); }
@@ -386,13 +397,13 @@ function onMonth() {
   const ed = publish(S); if (ed.lead.w >= 40 && S.guide !== 'mate') A.toast(`<b>The Alpine Chronicle:</b> ${esc(ed.lead.h)}. <a href="#" onclick="HSJ.sound('paper');HSJ.chronicle();return false">Read it</a>`, 'info');
   // the annual review and board meeting every January
   if (monthOf(S.day) === 0 && S.day > 30 && S.guide !== 'mate' && !S.rc2050) later(() => SC.annualReview(A, () => A.after()));
-  // failure: a temporary shortfall is survivable; six months overdrawn while owing more than we own is not
-  S.campaign.neg = S.acc.dev.cash < 0 ? (S.campaign.neg || 0) + 1 : 0;
+  if (S.acc.dev.cash >= 0) S.campaign.limitSeen = 0;
+  if (S.campaign.neg === 4 && (S.stats.netWorth || 0) < 0) A.toast(`We've been overdrawn for four months and owe more than we own. Two more months like this and ${S.link ? 'new owners take the company over' : 'the company is finished'}.`, 'alarm', 'leila');
   // In the hub the town keeps its developer: new owners buy a failed company out of trouble.
-  if (S.link && S.campaign.neg >= 6 && (S.stats.netWorth || 0) < 0) {
+  if (S.link && broke) {
     setSpeed(0); AUDIO.motif('sombre'); const amt = linkRescue(S); GM.stats(S, T);
     later(() => A.modal('New owners', `${say('leila', 'alarmed', `We could not pay our debts, and we owed more than we owned. New investors have put in <b>${money(amt)}</b> and taken most of the shares. Harry keeps his desk, and so do you. Let's not need them twice.`)}<div class="row"><button class="btn" onclick="HSJ.closeModal();HSJ.openPanel('finance')">Open finance</button></div>`)); }
-  else if (S.campaign.neg >= 6 && (S.stats.netWorth || 0) < 0 && !S.campaign.failed) { S.campaign.failed = S.day; setSpeed(0); AUDIO.motif('sombre'); later(() => SC.collapse(A, { pick: k => { if (k === 'load') savesModal(true); if (k === 'new') guideModal(g => newGame({ mode: 'campaign', guide: g })); if (k === 'menu') menu(); } })); }
+  else if (broke && !S.campaign.failed) { S.campaign.failed = S.day; setSpeed(0); AUDIO.motif('sombre'); later(() => SC.collapse(A, { pick: k => { if (k === 'load') savesModal(true); if (k === 'new') guideModal(g => newGame({ mode: 'campaign', guide: g })); if (k === 'menu') menu(); } })); }
   A.world.mist = seasonOf(S.day) === 'Winter' ? 1 : seasonOf(S.day) === 'Autumn' ? 0.35 : 0;
   AUDIO.setState({ season: seasonOf(S.day).toLowerCase(), building: S.projects.some(p => p.stage === 'construction') ? 1 : 0 });
   if (ui.overlay && ['market', 'landval'].includes(ui.overlay) || (['eal', 'insurable'].includes(ui.overlay) && monthOf(S.day) === 0)) A.setOverlay(ui.overlay);
