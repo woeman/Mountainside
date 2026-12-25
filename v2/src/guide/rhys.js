@@ -6,6 +6,7 @@ import { TYPES, SITES, INSURERS } from '../sim/catalog.js';
 import { has, chapter, fill } from '../story/campaign.js';
 import { capOf, overdraftLimit } from '../sim/game.js';
 import { overdraftRate } from '../sim/develop.js';
+import { FDR } from '../sim/hazard.js';
 
 // `ui` is the interface state (what is open, the planner's numbers); `app` is the application, whose functions the
 // buttons call (openPanel, showWhere, setOverlay, openSite, autoInsure, toast).
@@ -24,7 +25,7 @@ export function scan(S, ui, app = ui) {
   if (S.mode === 'campaign') { const ch = chapter(S), st = ch.steps[S.campaign.step];
     if (st) add({ id: 'obj', pri: 9, who: 'rhys', mood: 'neutral', t: fill(st.t, S, ui), obj: st.obj, where: st.where, act: st.where ? { label: 'Show me where', fn: () => app.showWhere(st.where) } : null, manual: st.manual, campaign: 1 }); }
   // 3. active hazard warnings
-  for (const ev of S.events) if (ev.state === 'warned') add({ id: 'warn' + ev.id, pri: 9.5, who: ev.p === 'fire' ? 'liam' : 'rhys', mood: 'alarmed', t: ev.p === 'fire' ? `Fire weather warning: ${['High', 'Very High', 'Severe', 'Extreme'][ev.c]} fire danger in the next couple of days. Insurers won't sell new cover now, so check who's covered and who isn't.` : ev.p === 'rain' ? 'The Bureau has issued a severe weather warning for heavy rain. Creek lines and steep cuttings are where trouble starts.' : ev.p === 'hail' ? 'Severe thunderstorm warning: large hail possible.' : 'Damaging wind warning for the alpine areas.', act: { label: ev.p === 'fire' ? 'Show the bushfire map' : 'Show the flood map', fn: () => app.setOverlay(ev.p === 'fire' ? 'fire' : ev.p === 'rain' ? 'flood' : 'eal') } });
+  for (const ev of S.events) if (ev.state === 'warned') add({ id: 'warn' + ev.id, pri: 9.5, who: ev.p === 'fire' ? 'liam' : 'rhys', mood: 'alarmed', t: ev.p === 'fire' ? `Fire weather warning: ${FDR[ev.c]} fire danger in the next couple of days. Insurers won't sell new cover now, so check who's covered and who isn't.` : ev.p === 'rain' ? 'The Bureau has issued a severe weather warning for heavy rain. Creek lines and steep cuttings are where trouble starts.' : ev.p === 'hail' ? 'Severe thunderstorm warning: large hail possible.' : 'Damaging wind warning for the alpine areas.', act: { label: ev.p === 'fire' ? 'Show the bushfire map' : 'Show the flood map', fn: () => app.setOverlay(ev.p === 'fire' ? 'fire' : ev.p === 'rain' ? 'flood' : 'eal') } });
   // 4. uninsured finished properties
   const unins = mine.filter(p => (p.status === 'complete' || p.status === 'damaged') && !p.pol && p.tenure !== undefined);
   if (unins.length && has(S, 'insurance')) add({ id: 'unins', pri: 8, who: 'alex', mood: 'concerned', t: `${unins.length} finished ${unins.length > 1 ? 'properties are' : 'property is'} uninsured. If one burns, we lose the lot, and the bank calls it a breach.`, act: { label: 'Get quotes', fn: () => app.openPanel('insurance') }, auto: () => app.autoInsure(unins) });

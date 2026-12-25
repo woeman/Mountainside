@@ -110,3 +110,10 @@ test('an insurer that says no gives its reason', () => {
   const { S } = game(7); const u = S.props.find(p => p.kind === 'home');
   for (const k of ['sag', 'meridian', 'summit']) { const w = declineReason(S, k, { fire: 0.02, flood: 0.02, total: 0.05, exp: 0.05 * u.V }, u); assert.ok(w == null || typeof w === 'string'); }
 });
+
+test('every what-if is worse than, or equal to, the base case it is compared with (playtest M21)', () => {
+  const { S } = game(7); const a = an(first);
+  for (const tenure of ['sell', 'rent']) { const p = plan(6, { tenure }), base = D.estimate(S, first, a, p, { hazRate: 0.004 });
+    for (const row of D.sensitivities(S, first, a, p, { premium: 9000, hazRate: 0.004 })) assert.ok(row.profit <= base.profit + 1, `${tenure}: "${row.k}" shows ${Math.round(row.profit)} against a base of ${Math.round(base.profit)}`);
+    const dbl = D.sensitivities(S, first, a, p, { premium: 9000, hazRate: 0.004 }).find(r => /premiums double/.test(r.k)); assert.ok(dbl.profit < base.profit, 'dearer insurance costs something'); }
+});

@@ -4,7 +4,7 @@
 import { makeCtx, geoInput } from '../sim/context.js';
 import { genLibrary } from '../sim/hazard.js';
 import * as GM from '../sim/game.js';
-import { LINK_VERSION, SITE_ID, NORMAL_OUTPUT, readEconomy, setEconomy, openCompany, loadCompany, pack, describe, report, nextDate, rescue, hasFailed } from './adapter.js';
+import { LINK_VERSION, SITE_ID, NORMAL_OUTPUT, readEconomy, setEconomy, previewEconomy, openCompany, loadCompany, pack, describe, report, nextDate, rescue, hasFailed } from './adapter.js';
 import { pilotBefore, pilotAfter } from './autopilot.js';
 
 export const LIB_SEED = 20270101; // the same event library as the game page builds
@@ -44,4 +44,4 @@ export function stepMonth(S, ctx, economy, { autopilot = true } = {}) {
 /** Play up to n days without closing a month, as a player who leaves part-way through one. The game page steps its own days. */
 export function playDays(S, ctx, n) { for (let i = 0; i < n && (S.day + 1) % 30 !== 0; i++) { const o = GM.stepDay(S, ctx); for (const ev of o.events) GM.strike(S, ctx.G, ctx.lib, ev); } return S.day; }
 
-export { LINK_VERSION, SITE_ID, NORMAL_OUTPUT, readEconomy, setEconomy, openCompany, loadCompany, pack, describe, report, nextDate, rescue, hasFailed, pilotBefore, pilotAfter };
+export { LINK_VERSION, SITE_ID, NORMAL_OUTPUT, readEconomy, setEconomy, previewEconomy, openCompany, loadCompany, pack, describe, report, nextDate, rescue, hasFailed, pilotBefore, pilotAfter };

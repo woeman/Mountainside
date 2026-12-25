@@ -116,3 +116,5 @@ ul.plain{margin:6px 0 10px 18px;padding:0}ul.plain li{margin:4px 0}
 #tourBox .thl{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(10,14,20,.55);outline:3px solid #e8c46a;transition:all .25s}#tourBox .thl.full{left:50%;top:50%;width:0;height:0;outline:0}
 #tourBox .tcard{position:fixed;pointer-events:auto;background:rgba(255,253,248,.98);border-radius:16px;padding:12px 14px;box-shadow:0 14px 40px rgba(0,0,0,.35)}#tourBox .tcard .say{margin:0 0 8px}#tourBox .row{align-items:center;gap:6px}
 body.nojg .jg{text-decoration:none;cursor:inherit}
+/* the clock buttons keep to one line when the weather chip beside them is long (playtest M20) */
+.tb.time{flex:none}.tb.time button{white-space:nowrap;flex:none}

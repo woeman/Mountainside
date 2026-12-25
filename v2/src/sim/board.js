@@ -44,7 +44,8 @@ export function views(S) {
     community: ['for', 'Retrofitted homes are cheaper to insure. That helps the Mutual directly.'], capital: solv != null && solv < 1.5 ? ['for', `Solvency is ${pct(solv, 0)}. I would like it above 150%.`] : ['caution', 'We are adequately capitalised for now.'] };
   return V;
 }
-export function agenda(S) { return Object.entries(RESOLUTIONS).map(([k, r]) => ({ k, ...r, cost: r.cost(S), ok: r.ok(S) })); }
+// A resolution about the Mutual is not on the agenda until there is a Mutual.
+export function agenda(S) { return Object.entries(RESOLUTIONS).filter(([k]) => k !== 'capital' || (S.mutual && !S.mutual.dead)).map(([k, r]) => ({ k, ...r, cost: r.cost(S), ok: r.ok(S) })); }
 // one resolution per year at the annual meeting
 export const boardDue = S => (S.policy.boardYear || 0) < yearOf(S.day);
 export function resolve(S, k) { const r = RESOLUTIONS[k]; if (!r || !r.ok(S)) return null; S.policy.boardYear = yearOf(S.day); const t = r.apply(S); (S.policy.minutes = S.policy.minutes || []).unshift({ d: S.day, k, t }); if (S.policy.minutes.length > 30) S.policy.minutes.length = 30; return t; }

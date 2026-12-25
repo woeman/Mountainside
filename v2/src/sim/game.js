@@ -258,7 +258,7 @@ function completeProject(S, T, pr, units) {
   pr.stage = 'complete'; pr.doneDay = S.day; pr.progress = 1;
   let cont = pr.contLeft; // leftover contingency simply isn't spent
   for (const u of units) { u.status = 'complete'; u.progress = 1; u.built = S.day; u.mv = marketValue(S, TYPES[u.type], u, u.a) * (u.type === 'apartments' ? TYPES.apartments.dwellings : 1); }
-  note(S, `${pr.name} is finished: ${units.length} ${units.length > 1 ? TYPES[pr.plan.type].plural : TYPES[pr.plan.type].name.toLowerCase()} built ${pr.delays ? 'with ' + pr.delays + ' delays' : 'on schedule'}.`, 'good', 'Ollie', { proj: pr.id });
+  note(S, `${pr.name} is finished: ${units.length} ${units.length > 1 ? TYPES[pr.plan.type].plural : TYPES[pr.plan.type].name.toLowerCase()} built ${pr.delays ? 'with ' + pr.delays + (pr.delays > 1 ? ' delays' : ' delay') : 'on schedule'}.`, 'good', 'Ollie', { proj: pr.id });
   S.campaign.flags.completed = (S.campaign.flags.completed || 0) + 1;
   const L = S.loans.find(l => l.id === pr.loanId);
   if (pr.plan.tenure !== 'sell' && L) { L.kind = 'investment'; L.rate = D.invRate(S); L.limit = L.bal; note(S, `The construction loan on ${pr.name} has been converted to an investment loan at ${(L.rate * 100).toFixed(2)}%.`, 'info', 'Leila'); }
@@ -338,7 +338,7 @@ export function scheduleMonth(S, lib, r, m) {
 export function evObj(lib, ev) { return ev.p === 'fire' ? lib.fires[ev.lib] : lib[ev.p + 's'][ev.lib]; }
 export function evTitle(lib, ev) {
   const e = evObj(lib, ev);
-  if (ev.p === 'fire') return `${FDR[e.c]} fire danger: the ${ev.name || 'bushfire'}`;
+  if (ev.p === 'fire') return `${FDR[e.c]} fire danger: the ${ev.name ? ev.name + ' fire' : 'bushfire'}`;
   if (ev.p === 'rain') return `Heavy rain: ${e.mm} mm in 24 hours`;
   if (ev.p === 'hail') return `Hailstorm: stones up to ${e.z.toFixed(1)} cm`;
   return `Severe wind: gusts to ${Math.round(e.g)} km/h`;

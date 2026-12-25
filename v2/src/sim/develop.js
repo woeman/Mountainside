@@ -105,7 +105,7 @@ export function estimate(S, site, a, plan, opts = {}) {
   const grant = plan.type === 'worker' && S.campaign?.flags?.workerGrant ? Math.round(build * 0.3) : 0; // Key Worker Housing grant from the regional fund
   const fees = build * FEES, cont = build * CONTING;
   const cwRate = 0.0042 * (1 + (opts.hazRate || 0) * 40);
-  const cwIns = build * cwRate * (1 + (buildMonths(S, plan.type, n) - 12) / 24);
+  const cwIns = build * cwRate * (1 + (buildMonths(S, plan.type, n) - 12) / 24) * (opts.premF || 1);
   const months = buildMonths(S, plan.type, n) + Math.round(opts.delay || 0), approvals = n > 12 ? 4 : n > 4 ? 3 : 2;
   const uv = unitValue(S, a, plan.type) * (opts.priceF || 1), grv = uv * n;
   const pre = land + stamp + eng.siteworks + eng.road + eng.services + build + mit.up + fees + cont + cwIns - grant;
@@ -116,10 +116,10 @@ export function estimate(S, site, a, plan, opts = {}) {
   const sellCosts = plan.tenure === 'sell' ? grv * SELL_COST : 0;
   const tdc = pre + finance + sellCosts;
   let revenue = grv, noi = 0, value = grv;
-  if (plan.tenure !== 'sell') { const inc = heldIncome(S, a, plan.type, plan.tenure, n); noi = inc.gross * (1 - inc.opexF) - mit.upkeep - (opts.premium || 0) * (opts.premF || 1);
+  if (plan.tenure !== 'sell') { const inc = heldIncome(S, a, plan.type, plan.tenure, n); noi = inc.gross * (1 - inc.opexF) - mit.upkeep - (opts.premium || 0) * ((opts.premF || 1) - 1); // premF: a what-if; the base case leaves the premium out, so only the extra counts
     // dwellings are valued on comparable sales; businesses on capitalised income
     value = (plan.tenure === 'operate' || plan.tenure === 'lease' || plan.type === 'worker') ? Math.max(0, noi / CAP_RATE[plan.tenure]) : grv; revenue = value; }
-  else revenue = grv - (opts.premium || 0) * (opts.premF || 1) * 0.5;
+  else revenue = grv - (opts.premium || 0) * ((opts.premF || 1) - 1) * 0.5;
   const profit = revenue - tdc, margin = profit / tdc, equity = tdc - debt - (plan.tenure === 'sell' ? sellCosts : 0);
   return {
     n, T, land, stamp, eng, grant, unitBuild, build, mit, fees, cont, cwIns, finance, sellCosts, tdc, pre, months, approvals, uv, grv, debt, rate, noi, value, revenue, profit, margin,
@@ -129,7 +129,7 @@ export function estimate(S, site, a, plan, opts = {}) {
   };
 }
 export function sensitivities(S, site, a, plan, base) {
-  const run = o => estimate(S, site, a, plan, o);
+  const run = o => estimate(S, site, a, plan, { hazRate: base.hazRate, ...o }); // the same hazard loading as the base case, so each row differs from it only by its own change
   return [
     ['Construction costs +15%', run({ costF: 1.15 })], ['Sale prices −10%', run({ priceF: 0.9 })], ['Six-month delay', run({ delay: 6 })],
     ['Interest rates +2 points', run({ rateBump: 0.02 })], ['Insurance premiums double', run({ premium: base.premium || 0, premF: 2 })],
