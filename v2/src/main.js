@@ -112,7 +112,7 @@ A.render = () => {
   root.classList.add('open'); $('.pb', root).scrollTop = sc;
   $('[data-close]', root).onclick = () => A.closePanel();
   $$('[data-tab]', root).forEach(b => b.onclick = () => p.setTab(b.dataset.tab));
-  $$('[data-act]', root).forEach(b => b.onclick = e => { e.preventDefault(); A.sound('click'); p.acts?.[b.dataset.act]?.(b.dataset.v, e); refreshHUD(); });
+  $$('[data-act]', root).forEach(b => b.onclick = e => { e.preventDefault(); A.sound('click'); p.acts?.[b.dataset.act]?.(b.dataset.v, e); refreshHUD(); campaignTick(); /* a step that this press completes ticks straight away */ });
   $$('[data-in]', root).forEach(i => { const f = p.inputs?.[i.dataset.in]; if (!f) return; const ev = i.type === 'range' ? 'change' : 'change'; i.addEventListener(ev, e => f(i.value, e)); if (i.type === 'range') i.addEventListener('input', () => { const lab = i.nextElementSibling; }); });
   p.mount?.(root); if (ui.selSite && (ui.panel === 'site' || ui.panel === 'plan')) A.world.setSiteHighlight(ui.selSite); else A.world.setSiteHighlight(null);
   $$('#tools button').forEach(b => b.classList.toggle('on', b.dataset.p === ui.panel));
@@ -126,7 +126,7 @@ A.autoInsure = list => { const n = P.autoInsure(A, list); A.render(); return n; 
 // ---------------------------------------------------------------- overlays ----
 A.setOverlay = key => { const ui = A.ui; ui.overlay = key || null; $('#ovmenu').classList.remove('on');
   if (!key) { A.world.setOverlay(null); $('#legend').classList.remove('on'); ui.ovVals = null; campaignTick(); return; }
-  const r = computeOverlay(key, A.S, A.ctx); ui.ovVals = r.vals; A.world.setOverlay(r.rgba); $('#legend').innerHTML = legendHTML(key) + `<div style="margin-top:4px"><a href="#" id="ovoff">Hide map</a> · <span class="sub">Modelled for the game, not a real hazard assessment.</span></div>`; $('#legend').classList.add('on'); $('#ovoff').onclick = e => { e.preventDefault(); A.setOverlay(null); }; campaignTick(); };
+  const r = computeOverlay(key, A.S, A.ctx); ui.ovVals = r.vals; A.world.setOverlay(r.rgba); $('#legend').innerHTML = legendHTML(key) + `<div style="margin-top:4px"><a href="#" id="ovoff">Hide map</a> · <span class="sub">Modelled for the game, not a real hazard assessment.</span></div>`; $('#legend').classList.add('on'); $('#app').style.setProperty('--legH', $('#legend').offsetHeight + 'px'); $('#ovoff').onclick = e => { e.preventDefault(); A.setOverlay(null); }; campaignTick(); };
 function overlayMenu() {
   const S = A.S, m = $('#ovmenu'); if (m.classList.contains('on') && m.dataset.k === 'ov') { m.classList.remove('on'); return; } m.dataset.k = 'ov';
   const groups = {}; for (const [k, o] of Object.entries(OVERLAYS)) { const ok = o.g === 'Insurance' ? (k === 'fire' ? has(S, 'overlays') : has(S, 'insuranceMaps')) : o.g === 'Development' ? has(S, 'plan') : true; (groups[o.g] = groups[o.g] || []).push([k, o, ok]); }
@@ -210,7 +210,7 @@ function setSpeed(i) { A.speed = i; A.world && (A.world.timeScale = Math.max(1, 
 let lastRhys = '', rhysIdx = 0;
 function renderRhys(force) {
   const S = A.S, ui = A.ui, R = $('#rhys'); if (!S) return; const mode = S.guide;
-  let recs = scan(S, ui); if (mode === 'mate') recs = recs.filter(r => r.pri >= 8 && !r.campaign); A.recs = recs;
+  let recs = scan(S, ui, A); if (mode === 'mate') recs = recs.filter(r => r.pri >= 8 && !r.campaign); A.recs = recs;
   const ch = S.mode === 'campaign' ? chapter(S) : null, st = ch?.steps[S.campaign.step];
   const top = recs.filter(r => !r.campaign)[0], obj = recs.find(r => r.campaign);
   const show = obj && mode !== 'mate' ? (top && top.pri > 9 ? top : obj) : top;
@@ -220,7 +220,7 @@ function renderRhys(force) {
   const said = ui.rhysSay; const card = said || show;
   if (card) { const who = card.who || 'rhys', txt = said ? said.t : (mode === 'nudge' && card.campaign ? card.obj + '. ' + (card.t.split('. ')[0] + '.') : card.t);
     h += `<div class="rcard">${face(who, card.mood || 'neutral', 56)}<div class="rtext"><div class="nm">${nameOf(who)}${recs.length > 1 && !said ? ` <span class="badge">${recs.length} ideas</span>` : ''}</div><p>${txt}</p><div class="rbtns">${!said && card.act ? `<button class="pri" id="rAct">${esc(card.act.label)}</button>` : ''}${!said && card.auto ? '<button class="pri" id="rAuto">Do it for me</button>' : ''}${said ? '<button id="rOk">OK</button>' : ''}</div>
-    <div class="rbtns" style="margin-top:4px">${[['what', 'What should I do?'], ['where', 'Show me where'], ['explain', 'Explain this']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}<button class="tog" id="rMore" aria-expanded="${!!ui.rhysMore}">${ui.rhysMore ? 'Fewer' : 'More…'}</button></div>
+    <div class="rbtns" style="margin-top:4px">${[['what', 'What should I do?'], ['where', 'Show me where'], ['explain', 'Explain this']].filter(([k]) => !(k === 'where' && !said && card.act?.label === 'Show me where')).map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}<button class="tog" id="rMore" aria-expanded="${!!ui.rhysMore}">${ui.rhysMore ? 'Fewer' : 'More…'}</button></div>
     <div class="rbtns more" style="margin-top:4px">${[['goal', "What's the point?"], ['why', 'Why is this happening?'], ['mean', 'Jargon buster'], ['rec', 'Recommend'], ['cmp', 'Compare sites'], ['fix', 'Help me fix this'], ['nums', 'Show me the numbers'], ['do', 'Do this for me'], ['alone', 'Leave me alone']].map(([k, l]) => `<button data-r="${k}">${l}</button>`).join('')}</div></div></div>`; }
   else h += `<div class="rcard">${face('rhys', 'neutral', 40)}<div class="rtext"><div class="nm">Rhys</div><p>All quiet. Ask me anything.</p><div class="rbtns">${['goal', 'what', 'explain', 'mean', 'cmp', 'nums'].map(k => `<button data-r="${k}">${{ goal: "What's the point?", what: 'What should I do?', explain: 'Explain this', mean: 'What does this mean?', cmp: 'Compare', nums: 'Show me the numbers' }[k]}</button>`).join('')}</div></div></div>`;
   R.innerHTML = h; R.classList.toggle('min', !!ui.rhysMin); R.classList.toggle('open', !!ui.rhysMore); R.hidden = !$('#menu').classList.contains('off');
@@ -252,7 +252,7 @@ function rhysButton(k, show, recs) {
   if (k === 'goal') return A.goal();
   if (k === 'what') { const r = show || recs[0]; if (!r) return sayR('rhys', S.projects.length ? "Let time run and keep an eye on the cash. Or pick a new site with the Sites button." : "Have a look at the sites around the lake. The Sites button lists them all."); ui.rhysSay = null; rhysIdx = (rhysIdx + 1) % Math.max(1, recs.length); const r2 = recs[rhysIdx] || r; return sayR(r2.who, (r2.obj ? `<b>${esc(r2.obj)}.</b> ` : '') + r2.t, r2.mood); }
   if (k === 'explain') { A.explainMode = true; document.body.style.cursor = 'help'; return sayR('rhys', "Click anything with a number or a <b>?</b> on it and I'll explain it. Or press What does this mean? for the full list."); }
-  if (k === 'where') { const r = show; if (r?.where) return A.showWhere(r.where); if (r?.act) return r.act.fn(); return sayR('rhys', "Nothing in particular to point at right now."); }
+  if (k === 'where') { const r = show?.where ? show : recs.find(x => x.where) || show; if (r?.where) return A.showWhere(r.where); if (r?.act) return r.act.fn(); return sayR('rhys', "Nothing in particular to point at right now."); }
   if (k === 'why') { const w = why(S); return sayR(w.who, w.t, 'thoughtful'); }
   if (k === 'mean') return A.glossary();
   if (k === 'rec') { const r = recs.find(r => !r.campaign && r.act) || recs.find(r => r.act); if (r) return sayR(r.who, `My recommendation: ${r.t}`, r.mood); const best = SITES.filter(s => (S.mode !== 'campaign' || s.ch <= S.unlocked.ch) && !S.sites[s.id].owned)[0]; return sayR('harry', best ? `Have a look at ${best.name}. ${best.pitch}` : "Keep doing what you're doing.", 'enthusiastic'); }
@@ -262,18 +262,25 @@ function rhysButton(k, show, recs) {
   if (k === 'do') { const r = show; if (r?.auto) { r.auto(); return sayR('rhys', 'Done.', 'relieved'); } if (r?.campaign && doStep()) return; if (r?.act) { r.act.fn(); return; } return sayR('rhys', "I can't do that one for you, but I can show you where.", 'neutral'); }
   if (k === 'alone') { if (show && !show.campaign) S.snooze[show.id] = S.day + 90; ui.rhysMin = true; ui.rhysSay = null; renderRhys(true); A.toast('Rhys: righto. Click my face if you want me back.', 'info', 'rhys'); }
 }
+// "Show me where": fly to the place, open whatever screen holds the control, and ring the control or the map tag.
+// It only points. It never does the step itself, so in "Hold my hand" the player still makes every move.
+const pulsePin = id => { const d = A.world.siteMarks.get(id)?.d; if (!d) return; d.classList.add('hl'); clearTimeout(d._hl); d._hl = setTimeout(() => d.classList.remove('hl'), 6000); };
 A.showWhere = w => {
-  const ui = A.ui; if (!w) return;
+  const ui = A.ui, S = A.S; if (!w || !S) return;
   if (w.fly) A.world.flyTo(...w.fly);
-  if (w.site && !w.el) A.openSite(w.site);
-  if (w.el) { let e = $(w.el);
-    if (!e) { const siteEls = ['#btnBuy', '#btnPlan', '#btnLiam', '#siteFacts'], planEls = { '#planType': 'design', '#planStd': 'design', '#planMargin': null, '#btnAlex': 'insure', '#planCover': 'insure', '#btnLodge': null };
-      const sid = w.site || ui.selSite; if (siteEls.includes(w.el) && sid) A.openSite(sid);
-      else if (w.el in planEls && (sid)) { ui.selSite = sid; if (planEls[w.el]) ui.planTab = planEls[w.el]; A.openSite(sid, 'plan'); }
-      else if (w.el === '#mutPrice') A.openPanel('mutual', 'price');
-      e = $(w.el); }
+  const site = w.site && GM.siteById(S, w.site);
+  if (site && !w.el) { A.world.flyTo(site.x, site.y, 2200, 0.85); pulsePin(w.site); return; }
+  if (w.el) {
+    const siteEls = ['#btnBuy', '#btnPlan', '#btnLiam', '#siteFacts'], planEls = { '#planType': 'design', '#planStd': 'design', '#planMargin': null, '#btnAlex': 'insure', '#planCover': 'insure', '#btnLodge': null };
+    const sid = w.site || ui.selSite || Object.keys(S.sites).find(k => S.sites[k].owned) || 'harrys-hill';
+    // the control lives in a site's panel: make sure it is that site's panel, not the one that happens to be open
+    if (siteEls.includes(w.el) && (ui.panel !== 'site' || ui.selSite !== sid)) A.openSite(sid);
+    else if (w.el in planEls && (ui.panel !== 'plan' || ui.selSite !== sid || (planEls[w.el] && (ui.planTab || 'design') !== planEls[w.el]))) { if (planEls[w.el]) ui.planTab = planEls[w.el]; if (S.sites[sid]?.owned) A.openSite(sid, 'plan'); else A.openSite(sid); }
+    else if (w.el === '#mutPrice' && !$(w.el)) A.openPanel('mutual', 'price');
+    else if (site) A.world.flyTo(site.x, site.y, 2200, 0.85);
+    const e = $(w.el);
     if (e) { e.scrollIntoView({ block: 'center', behavior: SET.reduced ? 'auto' : 'smooth' }); e.classList.add('hlx'); setTimeout(() => { if (!e.classList.contains('hlx-auto')) e.classList.remove('hlx'); }, 4000); }
-    if (w.site) { const s = GM.siteById(A.S, w.site); if (s) A.world.flyTo(s.x, s.y, 2200, 0.85); } }
+    else if (site) pulsePin(w.site); }
 };
 // "Do this for me" for campaign steps that are a single action
 function doStep() {
@@ -559,11 +566,12 @@ function startGame(S, fresh) {
 function bindInput() {
   const keys = {};
   /* The camera: the same controls as every other OzBot map (render/oz-nav.js). Buttons bottom right. */
-  const pad = document.createElement('div'); pad.id = 'navPad'; pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Camera controls'); document.body.appendChild(pad);
-  const st = document.createElement('style'); st.textContent = OZ_NAV_CSS + '#navPad.oz-nav{position:fixed;left:auto;right:16px;bottom:110px;z-index:20}#navPad .oz-nav-help{left:auto;right:0}body.menu-open #navPad{display:none}@media (pointer:coarse){#navPad.oz-nav{display:none}}'; document.head.appendChild(st);
+  const pad = document.createElement('div'); pad.id = 'navPad'; pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Camera controls'); $('#app').appendChild(pad);
+  /* The pad never sits on a panel: it slides left of the open side panel, sits above the map legend, and lies under panels, dialogue and modals. */
+  const st = document.createElement('style'); st.textContent = OZ_NAV_CSS + '#navPad.oz-nav{position:fixed;left:auto;right:16px;bottom:110px;z-index:5;transition:right .28s ease,bottom .2s ease}#navPad .oz-nav-help{left:auto;right:0}body.menu-open #navPad{display:none}#legend.on~#navPad.oz-nav{bottom:calc(94px + var(--legH,96px))}#panel.open~#navPad.oz-nav{right:calc(min(440px,100vw - 24px) + 22px)}@media (max-width:640px){#panel.open~#navPad.oz-nav{display:none}}@media (pointer:coarse){#navPad.oz-nav{display:none}}body.reduced #navPad.oz-nav{transition:none}'; document.head.appendChild(st);
   const W = A.world, camFree = () => !!A.S && $('#menu').classList.contains('off') && !A.inScene && !A.inDlg && !A.inHeli && !$('#modal').classList.contains('on') && !W.menuFly && !W.pathAnim;
   W.nav = ozNav({ THREE, controls: W.controls, camera: W.camera, dom: W.renderer.domElement, pad, keysOn: camFree, home: () => W.flyTo(262, 420, 9000, 0.8, 0.4, 2.5) });
-  const padShow = () => { pad.style.display = A.S && $('#menu').classList.contains('off') && !A.inScene ? '' : 'none'; }; setInterval(padShow, 500); padShow();
+  const padShow = () => { pad.style.display = A.S && $('#menu').classList.contains('off') && !A.inScene ? '' : 'none'; const lg = $('#legend'); if (lg.classList.contains('on')) $('#app').style.setProperty('--legH', lg.offsetHeight + 'px'); }; setInterval(padShow, 500); padShow();
   addEventListener('keydown', e => {
     if (e.target.matches('input,select,textarea')) return; const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveGame('1'); return; }
